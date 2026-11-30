@@ -22,7 +22,8 @@ export default function NewTenantPage() {
     name: "", email: "", phone: "", unitId: defaultUnitId,
     moveInDate: new Date().toISOString().split("T")[0],
     dueDay: "5",
-    depositAmount: "", portalPin: "", emergencyContact: "", notes: ""
+    depositAmount: "", portalPin: "", emergencyContact: "", notes: "",
+    sendLoginEmail: true,
   });
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export default function NewTenantPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          sendLoginEmail: form.sendLoginEmail && !!form.email.trim(),
           dueDay: form.dueDay ? parseInt(form.dueDay, 10) : undefined,
           depositAmount: form.depositAmount ? parseFloat(form.depositAmount) : null,
         }),
@@ -52,7 +54,15 @@ export default function NewTenantPage() {
         throw new Error(err.message ?? "Failed");
       }
       const data = await res.json();
-      toast({ title: "Tenant added!", description: `Portal PIN: ${form.portalPin}`, variant: "success" });
+      const emailNote =
+        data.loginEmail === "sent" ? `Login details emailed to ${form.email.trim()}.`
+        : data.loginEmail === "failed" ? "The welcome email couldn't be sent. Give the tenant their phone number and PIN yourself."
+        : "Give the tenant their phone number and PIN.";
+      toast({
+        title: "Tenant added!",
+        description: `Portal PIN: ${form.portalPin}. ${emailNote}`,
+        variant: data.loginEmail === "failed" ? "destructive" : "success",
+      });
       router.push(`/dashboard/tenants/${data.id}`);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -106,6 +116,12 @@ export default function NewTenantPage() {
             <Label htmlFor="email">Email (optional)</Label>
             <Input id="email" type="email" placeholder="juan@email.com" value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <label className="flex items-start gap-2 pt-1 text-sm text-th-muted">
+              <input type="checkbox" className="mt-0.5" checked={form.sendLoginEmail && !!form.email.trim()}
+                disabled={!form.email.trim()}
+                onChange={(e) => setForm({ ...form, sendLoginEmail: e.target.checked })} />
+              <span>Email the tenant a welcome message with their portal login{!form.email.trim() && " (add an email first)"}</span>
+            </label>
           </div>
           <div className="space-y-2">
             <Label htmlFor="moveInDate">Move-in Date *</Label>

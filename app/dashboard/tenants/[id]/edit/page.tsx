@@ -21,7 +21,7 @@ export default function EditTenantPage() {
     name: "", email: "", phone: "",
     moveInDate: "", moveOutDate: "", dueDay: "5",
     depositAmount: "", depositPaid: false,
-    portalPin: "", emergencyContact: "", notes: "",
+    portalPin: "", emergencyContact: "", notes: "", sendLoginEmail: true,
     isActive: true,
   });
 
@@ -39,6 +39,7 @@ export default function EditTenantPage() {
           depositAmount: data.depositAmount != null ? String(data.depositAmount) : "",
           depositPaid: data.depositPaid ?? false,
           portalPin: "",
+          sendLoginEmail: true,
           emergencyContact: data.emergencyContact ?? "",
           notes: data.notes ?? "",
           isActive: data.isActive ?? true,
@@ -56,7 +57,7 @@ export default function EditTenantPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { portalPin, ...rest } = form;
+      const { portalPin, sendLoginEmail, ...rest } = form;
       const res = await fetch(`/api/tenants/${tenantId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -66,7 +67,7 @@ export default function EditTenantPage() {
           // a new one — otherwise omit it entirely so the existing PIN is
           // left untouched (sending back a stale/empty value would either
           // re-hash garbage or fail validation).
-          ...(portalPin ? { portalPin } : {}),
+          ...(portalPin ? { portalPin, sendLoginEmail: sendLoginEmail && !!form.email.trim() } : {}),
           dueDay: form.dueDay ? parseInt(form.dueDay, 10) : undefined,
           depositAmount: form.depositAmount ? parseFloat(form.depositAmount) : null,
           moveOutDate: form.moveOutDate || null,
@@ -76,10 +77,15 @@ export default function EditTenantPage() {
         const err = await res.json();
         throw new Error(err.error ?? "Failed");
       }
+      const data = await res.json().catch(() => ({}));
+      const emailNote =
+        data.loginEmail === "sent" ? ` Emailed to ${form.email.trim()}.`
+        : data.loginEmail === "failed" ? " The email couldn't be sent. Give it to the tenant yourself."
+        : "";
       toast({
         title: "Tenant updated!",
-        description: portalPin ? `New Portal PIN: ${portalPin}` : undefined,
-        variant: "success",
+        description: portalPin ? `New Portal PIN: ${portalPin}.${emailNote}` : undefined,
+        variant: data.loginEmail === "failed" ? "destructive" : "success",
       });
       router.push(`/dashboard/tenants/${tenantId}`);
     } catch (err: any) {
@@ -160,6 +166,14 @@ export default function EditTenantPage() {
             <p className="text-xs text-th-faint">
               For security, the current PIN can&apos;t be displayed. Only fill this in to set a new one.
             </p>
+            {form.portalPin && (
+              <label className="flex items-start gap-2 text-sm text-th-muted">
+                <input type="checkbox" className="mt-0.5" checked={form.sendLoginEmail && !!form.email.trim()}
+                  disabled={!form.email.trim()}
+                  onChange={(e) => setForm({ ...form, sendLoginEmail: e.target.checked })} />
+                <span>Email the new PIN to the tenant{!form.email.trim() && " (add an email first)"}</span>
+              </label>
+            )}
           </div>
         </div>
 
