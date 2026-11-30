@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { accountsWithFeatureOff } from "@/lib/features";
 import type { Account, Automation, MonthlyLedger, Payment, Property, Tenant, Unit } from "@prisma/client";
 import { sendAutomationEmail, APP_URL } from "@/lib/email";
 import { sendSMS } from "@/lib/sms";
@@ -188,8 +189,15 @@ export const tenantInclude = (now: Date) => {
 export async function runAutomationSweep(now: Date = new Date(), onlyAccountId?: string): Promise<AutomationSweepResult> {
   const result: AutomationSweepResult = { sent: 0, skipped: 0, failed: 0 };
 
+  // Owners who switched Automations off in Settings › Features.
+  const paused = await accountsWithFeatureOff("automations");
   const automations = await prisma.automation.findMany({
-    where: { isActive: true, account: { isActive: true }, ...(onlyAccountId ? { accountId: onlyAccountId } : {}) },
+    where: {
+      isActive: true,
+      account: { isActive: true },
+      ...(onlyAccountId ? { accountId: onlyAccountId } : {}),
+      ...(paused.length ? { NOT: { accountId: { in: paused } } } : {}),
+    },
     include: { account: true },
     orderBy: { accountId: "asc" },
   });

@@ -68,6 +68,7 @@ model Account {
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
   properties            Property[]
+  featureSettings       AccountFeature[]
   users                 User[]
   billingRecords        BillingRecord[]
   pushSubscriptions     PushSubscription[]
@@ -1354,4 +1355,16 @@ model PettyCashTransaction {
   createdAt      DateTime @default(now())
 
   @@index([propertyId, occurredOn])
+}
+
+// Per-account on/off switches for optional dashboard features
+// (Settings › Features). No row means the feature is on.
+model AccountFeature {
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  feature   String
+  enabled   Boolean
+  updatedAt DateTime @updatedAt
+
+  @@id([accountId, feature])
 }

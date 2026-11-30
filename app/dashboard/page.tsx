@@ -1,3 +1,4 @@
+import { FeatureHelp } from "@/components/dashboard/feature-help";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getMonthLabel, getCurrentMonth } from "@/lib/utils";
@@ -87,6 +88,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
+      <FeatureHelp feature="overview" />
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-th-ink">Dashboard</h1>

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { accountsWithFeatureOff } from "@/lib/features";
 import { sendPaymentReminder } from "@/lib/email";
 import { sendSMS, buildReminderMessage } from "@/lib/sms";
 import { logMessage, type LogContext } from "@/lib/message-log";
@@ -35,7 +36,11 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
     where: { OR: [{ smsEnabled: true }, { emailEnabled: true }, { inAppEnabled: true }] },
   });
 
+  // Owners who switched Reminders off in Settings › Features.
+  const paused = new Set(await accountsWithFeatureOff("reminders"));
+
   for (const config of configs) {
+    if (paused.has(config.accountId)) continue;
     const account = await prisma.account.findUnique({ where: { id: config.accountId } });
     if (!account || !account.isActive) continue;
 
