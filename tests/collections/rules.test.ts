@@ -10,7 +10,7 @@ import { assessPenalty, penaltyConfigProblem } from "@/lib/collections/penalties
 import { computeStatementTotals, settlementStatus } from "@/lib/collections/statement-math";
 import { excessProposal } from "@/lib/collections/meters";
 import { expectedVecoMonths } from "@/lib/collections/veco";
-import { electricAmountCentavos, parseRate } from "@/lib/collections/electric";
+import { electricAmountCentavos, parseRate, rateFromBill } from "@/lib/collections/electric";
 
 const DAWSON = {
   cycles: [{ key: "A", day: 15 }, { key: "B", day: 30 }],
@@ -97,6 +97,8 @@ test("electricity sub-meter: usage × typed rate, rounded to the centavo", () =>
   assert.equal(parseRate("₱12.50").toString(), "12.5");
   assert.throws(() => parseRate("0"), /more than zero/);
   assert.throws(() => parseRate("abc"), /number/);
+  assert.equal(rateFromBill(330725, new D("227")).toString(), "14.5694", "₱3,307.25 ÷ 227 kWh");
+  assert.throws(() => rateFromBill(330725, new D("0")), /kWh/);
 });
 
 const rc = (over: Partial<RecurringChargeInput>): RecurringChargeInput => ({

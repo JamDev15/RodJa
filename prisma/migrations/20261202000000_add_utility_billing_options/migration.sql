@@ -51,6 +51,8 @@ CREATE TABLE "ElectricCharge" (
     "decidedAt" TIMESTAMP(3),
     "decisionNote" TEXT,
     "chargeId" TEXT,
+    "billId" TEXT,
+    "emailedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "ElectricCharge_pkey" PRIMARY KEY ("id")
 );
@@ -59,3 +61,21 @@ CREATE UNIQUE INDEX "ElectricCharge_chargeId_key" ON "ElectricCharge"("chargeId"
 CREATE INDEX "ElectricCharge_propertyId_status_idx" ON "ElectricCharge"("propertyId", "status");
 CREATE INDEX "ElectricCharge_tenantId_status_idx" ON "ElectricCharge"("tenantId", "status");
 ALTER TABLE "ElectricCharge" ADD CONSTRAINT "ElectricCharge_readingId_fkey" FOREIGN KEY ("readingId") REFERENCES "ElectricReading"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- One month's main electricity bill: rate = amount ÷ kWh.
+CREATE TABLE "ElectricBill" (
+    "id" TEXT NOT NULL,
+    "accountId" TEXT NOT NULL,
+    "propertyId" TEXT NOT NULL,
+    "billingMonth" TEXT NOT NULL,
+    "readingDate" DATE NOT NULL,
+    "billAmountCentavos" INTEGER NOT NULL,
+    "billKwh" DECIMAL(12,3) NOT NULL,
+    "rate" DECIMAL(12,4) NOT NULL,
+    "createdBy" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "ElectricBill_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "ElectricBill_amounts_positive" CHECK ("billAmountCentavos" > 0 AND "billKwh" > 0)
+);
+CREATE INDEX "ElectricBill_propertyId_billingMonth_idx" ON "ElectricBill"("propertyId", "billingMonth");
+ALTER TABLE "ElectricCharge" ADD CONSTRAINT "ElectricCharge_billId_fkey" FOREIGN KEY ("billId") REFERENCES "ElectricBill"("id") ON DELETE SET NULL ON UPDATE CASCADE;

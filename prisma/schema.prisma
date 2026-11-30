@@ -1428,8 +1428,29 @@ model ElectricCharge {
   decidedAt    DateTime?
   decisionNote String?
   chargeId     String?         @unique
+  // The monthly bill this charge was calculated from, when entered that way.
+  billId       String?
+  bill         ElectricBill?   @relation(fields: [billId], references: [id], onDelete: SetNull)
+  emailedAt    DateTime?
   createdAt    DateTime        @default(now())
 
   @@index([propertyId, status])
   @@index([tenantId, status])
+}
+
+// One month's main electricity bill for a property: rate = amount ÷ kWh.
+model ElectricBill {
+  id                String           @id @default(cuid())
+  accountId         String
+  propertyId        String
+  billingMonth      String // YYYY-MM the bill is for
+  readingDate       DateTime         @db.Date
+  billAmountCentavos Int
+  billKwh           Decimal          @db.Decimal(12, 3)
+  rate              Decimal          @db.Decimal(12, 4)
+  createdBy         String
+  createdAt         DateTime         @default(now())
+  charges           ElectricCharge[]
+
+  @@index([propertyId, billingMonth])
 }

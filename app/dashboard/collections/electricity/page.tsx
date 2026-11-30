@@ -4,7 +4,8 @@ import { Money, Pill, Section, SubNav } from "@/components/collections/bits";
 import { PropertyPicker } from "@/components/collections/property-picker";
 import { MeterEntry } from "@/components/collections/meter-entry";
 import { formatDateOnly, fromDbDate, todayIn } from "@/lib/collections/calendar";
-import { electricEntryView } from "@/lib/collections/electric";
+import { billSheetView, electricEntryView } from "@/lib/collections/electric";
+import { ElectricBillSheet } from "@/components/collections/electric-bill-sheet";
 import { adminPageContext } from "@/lib/collections/page-context";
 import { getProfile } from "@/lib/collections/profile";
 import { prisma } from "@/lib/prisma";
@@ -16,14 +17,19 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
   const profile = await getProfile(propertyId);
   if (!profile) redirect(`/dashboard/collections?propertyId=${propertyId}`);
   const unit = profile.electricUnitLabel;
-  const [view, charges] = await Promise.all([
+  const today = todayIn(profile.timezone);
+  const [y, mo] = today.split("-").map(Number);
+  const lastMonth = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+  const [view, sheet, charges, bills] = await Promise.all([
     electricEntryView(actor, propertyId),
+    billSheetView(actor, propertyId),
     prisma.electricCharge.findMany({
       where: { propertyId },
       include: { reading: { include: { unit: { select: { unitNumber: true } } } } },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       take: 80,
     }),
+    prisma.electricBill.findMany({ where: { propertyId }, orderBy: { createdAt: "desc" }, take: 6, include: { charges: { select: { status: true, amountCentavos: true, emailedAt: true } } } }),
   ]);
   const tenantNames = new Map(
     (await prisma.tenant.findMany({ where: { id: { in: charges.map((c) => c.tenantId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]),
@@ -48,7 +54,29 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
         <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">Electricity sub-meter billing is off. Turn it on in Setup (Custom setup style).</p>
       )}
 
-      <Section title="To approve">
+      <Section title="This month's bill">
+        <p className="text-sm text-th-muted">Type the main bill and each room&apos;s new reading. Rate = bill ÷ {unit}; each room pays its usage × rate, exact to the centavo.</p>
+        <ElectricBillSheet propertyId={propertyId} rooms={sheet} unit={unit} defaultMonth={lastMonth} today={today} />
+        {bills.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {bills.map((b) => {
+              const charged = b.charges.filter((c) => c.status === "APPROVED");
+              return (
+                <li key={b.id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-th-line bg-th-surface px-3 py-2">
+                  <span className="text-th-ink">
+                    {b.billingMonth}: <Money c={b.billAmountCentavos} /> ÷ {b.billKwh.toString()} {unit} = ₱{b.rate.toString()}/{unit}
+                  </span>
+                  <span className="text-th-muted">
+                    {charged.length} rooms · <Money c={charged.reduce((s, c) => s + (c.amountCentavos ?? 0), 0)} /> · {charged.filter((c) => c.emailedAt).length} emailed
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
+
+      <Section title="Other readings to approve">
         {pending.length === 0 ? (
           <p className="text-sm text-th-muted">Nothing waiting. Enter this month&apos;s readings below; each room&apos;s usage appears here.</p>
         ) : (
@@ -84,8 +112,8 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
         )}
       </Section>
 
-      <Section title="Enter readings">
-        <MeterEntry view={view} today={todayIn(profile.timezone)} utility="ELECTRICITY" />
+      <Section title="Enter a single reading">
+        <MeterEntry view={view} today={today} utility="ELECTRICITY" />
         <p className="text-xs text-th-faint">Add each room&apos;s electric sub-meter ID in Setup → Rooms first. Caretakers can enter readings too.</p>
       </Section>
 

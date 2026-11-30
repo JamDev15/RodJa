@@ -171,6 +171,51 @@ function run() {
       assert.equal(c.status, "REJECTED");
     });
 
+    test("monthly bill sheet: Jam's November bill (₱3,307.25 ÷ 227 kWh), room 6 unticked", async () => {
+      const units7: Record<string, string> = {};
+      const nov = await prisma.property.create({ data: { accountId: admin.accountId, name: "Notebook building (test)", address: "Cebu", type: "apartment" } });
+      await profile.upsertProfile(admin, nov.id, { enabled: true, setupStyle: "CUSTOM", electricSubmeterEnabled: true });
+      const readings: [string, string, string][] = [["1", "2443", "2456"], ["2", "762", "771"], ["3", "1416", "1456"], ["4", "1013", "1057"], ["5", "2983", "3005"], ["6", "2918", "2919"], ["7", "2188", "2204"]];
+      for (const [n] of readings) {
+        units7[n] = (await prisma.unit.create({ data: { propertyId: nov.id, unitNumber: n, rentAmount: 3000, status: "occupied" } })).id;
+        await rooms.updateRoomSettings(admin, units7[n], { electricMeterId: `N-${n}` });
+        await prisma.tenant.create({ data: { unitId: units7[n], name: `Room ${n} tenant`, email: null, phone: `+63919${tag}${n}`.slice(0, 30), moveInDate: new Date("2026-10-01T00:00:00+08:00"), portalPin: "x", occupantCount: 1 } });
+      }
+      await assert.rejects(
+        electric.submitElectricBill(admin, nov.id, { billAmount: "3,307.25", billKwh: "227", billingMonth: "2026-11", readingDate: "2026-12-01", rooms: [{ unitId: units7["1"], newValue: "2456" }] }),
+        /old reading/,
+        "first reading needs the old value",
+      );
+      const res = await electric.submitElectricBill(admin, nov.id, {
+        billAmount: "3,307.25",
+        billKwh: "227",
+        billingMonth: "2026-11",
+        readingDate: "2026-12-01",
+        sendEmail: true,
+        rooms: readings.map(([n, o, nw]) => ({ unitId: units7[n], oldValue: o, newValue: nw, include: n !== "6" })),
+      });
+      assert.equal(res.rate, "14.5694");
+      const byRoom = Object.fromEntries(res.results.map((r) => [r.unitNumber, r]));
+      assert.deepEqual(
+        ["1", "2", "3", "4", "5", "7"].map((n) => byRoom[n].amountCentavos),
+        [18940, 13112, 58278, 64105, 32053, 23311],
+        "13, 9, 40, 44, 22, 16 kWh × ₱14.5694",
+      );
+      assert.equal(byRoom["6"].charged, false);
+      assert.equal(res.chargedTotalCentavos, 18940 + 13112 + 58278 + 64105 + 32053 + 23311);
+      assert.equal(res.emailed, 0, "no tenant emails on file");
+      // Next month: old readings come from the database; a lower new reading is refused before anything is saved.
+      await assert.rejects(
+        electric.submitElectricBill(admin, nov.id, { billAmount: "3000", billKwh: "200", billingMonth: "2026-12", readingDate: "2027-01-01", rooms: [{ unitId: units7["1"], newValue: "2500" }, { unitId: units7["2"], newValue: "700" }] }),
+        /lower than the old/,
+      );
+      assert.equal(await prisma.electricReading.count({ where: { unitId: units7["1"], readingDate: new Date("2027-01-01") } }), 0, "nothing half-saved");
+      // It lands on the statement.
+      await statements.generateStatements(admin, nov.id, "2026-12-B", { now: new Date("2026-12-27T02:00:00Z") });
+      const lines = await prisma.charge.findMany({ where: { propertyId: nov.id, type: "ELECTRICITY" } });
+      assert.equal(lines.length, 6);
+    });
+
     test("turning sub-meter billing off blocks new readings", async () => {
       await profile.upsertProfile(admin, propertyId, { electricSubmeterEnabled: false });
       await assert.rejects(electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2027-01-10", value: "1300" }), /turned off/);
