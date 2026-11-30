@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { tenantCreateSchema, formatZodError } from "@/lib/validations";
 import { triggerOwnerWorkflows } from "@/lib/owner-workflows";
+import { sendTenantLoginEmail, type LoginEmailResult } from "@/lib/tenant-welcome";
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -52,5 +53,10 @@ export async function POST(req: Request) {
   // Start any "When a tenant is added" workflows (e.g. a welcome sequence).
   await triggerOwnerWorkflows(accountId, tenant.id, "tenant_added");
 
-  return NextResponse.json(tenant, { status: 201 });
+  // Welcome email with the portal login, unless the owner unticked it.
+  let loginEmail: LoginEmailResult | "skipped" = "skipped";
+  if (body?.sendLoginEmail !== false) loginEmail = await sendTenantLoginEmail(tenant.id, portalPin, "welcome");
+
+  const { portalPin: _pin, ...safe } = tenant;
+  return NextResponse.json({ ...safe, loginEmail }, { status: 201 });
 }

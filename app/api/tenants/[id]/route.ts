@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { tenantUpdateSchema, formatZodError } from "@/lib/validations";
+import { sendTenantLoginEmail, type LoginEmailResult } from "@/lib/tenant-welcome";
 import { applyTenantUpdate, PhoneTakenError } from "@/lib/tenants";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -44,5 +45,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (err instanceof PhoneTakenError) return NextResponse.json({ error: err.message }, { status: 400 });
     throw err;
   }
-  return NextResponse.json(updated);
+
+  // New PIN set: email it to the tenant unless the owner unticked it.
+  let loginEmail: LoginEmailResult | "skipped" = "skipped";
+  if (parsed.data.portalPin && body?.sendLoginEmail !== false) {
+    loginEmail = await sendTenantLoginEmail(id, parsed.data.portalPin, "pin_reset");
+  }
+  const { portalPin: _pin, ...safe } = updated as any;
+  return NextResponse.json({ ...safe, loginEmail });
 }
