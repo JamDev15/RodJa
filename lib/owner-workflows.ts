@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { accountsWithFeatureOff } from "@/lib/features";
 import type { Account, OwnerWorkflow } from "@prisma/client";
 import { sendAutomationEmail } from "@/lib/email";
 import { sendSMS } from "@/lib/sms";
@@ -154,6 +155,7 @@ export async function enrollTenant(workflowId: string, tenantId: string, periodK
 /** Event hook (e.g. tenant added). Never throws. */
 export async function triggerOwnerWorkflows(accountId: string, tenantId: string, trigger: OwnerWorkflowTrigger): Promise<void> {
   try {
+    if ((await accountsWithFeatureOff("workflows")).includes(accountId)) return;
     const workflows = await prisma.ownerWorkflow.findMany({ where: { accountId, isActive: true, trigger } });
     const monthKey = monthKeyOf(new Date());
     for (const w of workflows) await enrollTenant(w.id, tenantId, trigger === "tenant_added" ? "added" : `event:${Date.now()}`, monthKey);
@@ -175,9 +177,14 @@ export interface OwnerWorkflowSweepResult {
  */
 export async function runOwnerWorkflowSweep(now: Date = new Date(), onlyAccountId?: string): Promise<OwnerWorkflowSweepResult> {
   const result: OwnerWorkflowSweepResult = { started: 0, advanced: 0, errors: 0 };
+  // Owners who switched Workflows off in Settings › Features: nothing starts
+  // and active sequences wait where they are until it's turned back on.
+  const paused = await accountsWithFeatureOff("workflows");
+  const notPaused = paused.length ? { NOT: { accountId: { in: paused } } } : {};
 
   const workflows = await prisma.ownerWorkflow.findMany({
     where: {
+      ...notPaused,
       isActive: true,
       account: { isActive: true },
       trigger: { in: ["before_due", "on_due", "after_due", "day_of_month", "lease_end"] },
@@ -212,7 +219,7 @@ export async function runOwnerWorkflowSweep(now: Date = new Date(), onlyAccountI
     where: {
       status: "active",
       nextRunAt: { lte: now },
-      workflow: { isActive: true, ...(onlyAccountId ? { accountId: onlyAccountId } : {}) },
+      workflow: { isActive: true, ...notPaused, ...(onlyAccountId ? { accountId: onlyAccountId } : {}) },
     },
     select: { id: true },
     orderBy: { nextRunAt: "asc" },

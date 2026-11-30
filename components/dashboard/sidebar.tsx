@@ -30,9 +30,11 @@ const navItems = [
 
 interface SidebarProps {
   accountName?: string;
+  /** Menu items for features switched off in Settings › Features. */
+  hiddenHrefs?: string[];
 }
 
-export function Sidebar({ accountName }: SidebarProps) {
+export function Sidebar({ accountName, hiddenHrefs = [] }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -110,7 +112,7 @@ export function Sidebar({ accountName }: SidebarProps) {
 
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-          {navItems.map(({ href, label, icon: Icon }) => {
+          {navItems.filter((item) => !hiddenHrefs.includes(item.href)).map(({ href, label, icon: Icon }) => {
             const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
             return (
               <Link
