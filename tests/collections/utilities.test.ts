@@ -1,0 +1,180 @@
+// Database-backed tests for the custom utility options: per-head water,
+// electricity by sub-meter, provider name, and the Dawson setup staying fixed.
+//
+//   TEST_DATABASE_URL=postgresql://... node --import tsx --test tests/collections/utilities.test.ts
+
+import { before, after, describe, test } from "node:test";
+import assert from "node:assert/strict";
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url) {
+  test("utility tests skipped (set TEST_DATABASE_URL)", { skip: true }, () => {});
+} else {
+  process.env.DATABASE_URL = url;
+  delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  run();
+}
+
+function run() {
+  let prisma: typeof import("@/lib/prisma").prisma;
+  let profile: typeof import("@/lib/collections/profile");
+  let rooms: typeof import("@/lib/collections/rooms");
+  let statements: typeof import("@/lib/collections/statements");
+  let electric: typeof import("@/lib/collections/electric");
+  type Actor = import("@/lib/collections/actor").Actor;
+  const tag = `u${Date.now().toString(36)}`;
+  let admin: Actor, caretaker: Actor, otherAdmin: Actor;
+  let propertyId: string, dawsonPropertyId: string;
+  const units: Record<string, string> = {};
+  const tenants: Record<string, string> = {};
+  const DEC = new Date("2026-12-12T02:00:00Z");
+
+  before(async () => {
+    prisma = (await import("@/lib/prisma")).prisma;
+    profile = await import("@/lib/collections/profile");
+    rooms = await import("@/lib/collections/rooms");
+    statements = await import("@/lib/collections/statements");
+    electric = await import("@/lib/collections/electric");
+    (await import("@/lib/collections/clock")).setClockForTests(new Date("2027-03-01T02:00:00Z"));
+    const plan = await prisma.plan.create({ data: { name: `Test ${tag}`, price: 499, maxUnits: 100, maxTenants: 100, maxProperties: 10, features: [] } });
+    const acct = await prisma.account.create({ data: { name: `RYC ${tag}`, ownerName: "Owner", email: `o.${tag}@example.test`, password: "x", planId: plan.id } });
+    const other = await prisma.account.create({ data: { name: `Other ${tag}`, ownerName: "Other", email: `x.${tag}@example.test`, password: "x", planId: plan.id } });
+    admin = { kind: "ADMIN", id: acct.id, role: "LANDLORD", accountId: acct.id };
+    otherAdmin = { kind: "ADMIN", id: other.id, role: "LANDLORD", accountId: other.id };
+    propertyId = (await prisma.property.create({ data: { accountId: acct.id, name: "RYC Dormittelle (test)", address: "Cebu", type: "dormitory" } })).id;
+    dawsonPropertyId = (await prisma.property.create({ data: { accountId: acct.id, name: "Dawson-style (test)", address: "Cebu", type: "apartment" } })).id;
+    for (const u of ["1", "2", "3"]) units[u] = (await prisma.unit.create({ data: { propertyId, unitNumber: u, rentAmount: 3000, status: "occupied" } })).id;
+    units.d = (await prisma.unit.create({ data: { propertyId: dawsonPropertyId, unitNumber: "D1", rentAmount: 5000, status: "occupied" } })).id;
+    const ct = await prisma.user.create({ data: { accountId: acct.id, email: `c.${tag}@example.test`, password: "x", name: "Caretaker", role: "CARETAKER" } });
+    await prisma.caretakerProperty.create({ data: { userId: ct.id, propertyId } });
+    caretaker = { kind: "CARETAKER", id: ct.id, role: "CARETAKER", accountId: acct.id };
+    for (const [key, unit, occ] of [["a", "1", 3], ["b", "2", 1], ["c", "3", 2], ["d", "d", 2]] as const) {
+      tenants[key] = (
+        await prisma.tenant.create({
+          data: { unitId: units[unit], name: `Tenant ${key}`, email: `${key}.${tag}@example.test`, phone: `+63918${tag}${key}`.slice(0, 30), moveInDate: new Date("2026-10-01T00:00:00+08:00"), portalPin: "x", occupantCount: occ },
+        })
+      ).id;
+    }
+    for (const u of ["1", "2", "3"]) {
+      await rooms.addRecurringCharge(admin, units[u], { type: "RENT", description: "Room rent", amountCentavos: 300000, amountBasis: "MONTHLY_SPLIT", frequency: "EVERY_CYCLE", intervalMonths: 1, startMonth: "2026-10" });
+    }
+    await rooms.addRecurringCharge(admin, units.d, { type: "RENT", description: "Room rent", amountCentavos: 500000, amountBasis: "PER_CYCLE", frequency: "EVERY_CYCLE", intervalMonths: 1, startMonth: "2026-10" });
+  });
+
+  after(async () => {
+    await prisma?.$disconnect();
+  });
+
+  describe("setup style", () => {
+    test("new properties default to the Dawson setup and can't switch on sub-meter billing in it", async () => {
+      await profile.upsertProfile(admin, dawsonPropertyId, { enabled: true, waterEnabled: true, electricSubmeterEnabled: true, waterMode: "PER_HEAD", electricProvider: "MERALCO" });
+      const p = await prisma.billingProfile.findUniqueOrThrow({ where: { propertyId: dawsonPropertyId } });
+      assert.equal(p.setupStyle, "DAWSON");
+      assert.equal(p.waterMode, "TIERED");
+      assert.equal(p.electricSubmeterEnabled, false);
+      assert.equal(p.electricProvider, "VECO");
+    });
+
+    test("Dawson water is unchanged: ₱350 + ₱200 × (occupants − 1)", async () => {
+      await statements.generateStatements(admin, dawsonPropertyId, "2026-12-A", { now: DEC });
+      const w = await prisma.charge.findFirstOrThrow({ where: { tenantId: tenants.d, type: "WATER" } });
+      assert.equal(w.amountCentavos, 55000);
+    });
+
+    test("custom: per-head water needs an amount before it can be switched on", async () => {
+      await assert.rejects(profile.upsertProfile(admin, propertyId, { enabled: true, setupStyle: "CUSTOM", waterEnabled: true, waterMode: "PER_HEAD" }), /per person/);
+      await profile.upsertProfile(admin, propertyId, {
+        enabled: true,
+        setupStyle: "CUSTOM",
+        waterEnabled: true,
+        waterMode: "PER_HEAD",
+        waterPerHeadCentavos: 15000,
+        electricProvider: "CEBECO",
+        electricSubmeterEnabled: true,
+      });
+      const p = await prisma.billingProfile.findUniqueOrThrow({ where: { propertyId } });
+      assert.equal(p.electricProvider, "CEBECO");
+      assert.ok(p.electricSubmeterEnabled);
+    });
+  });
+
+  describe("electricity by sub-meter", () => {
+    test("needs a meter id; first reading is the baseline; usage becomes a pending charge", async () => {
+      await assert.rejects(electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2026-11-30", value: "1180" }), /meter ID/);
+      for (const u of ["1", "2", "3"]) await rooms.updateRoomSettings(admin, units[u], { electricMeterId: `EM-${u}` });
+      await electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2026-11-30", value: "1180" });
+      await electric.addElectricReading(caretaker, { unitId: units["2"], readingDate: "2026-11-30", value: "500" });
+      await electric.addElectricReading(admin, { unitId: units["3"], readingDate: "2026-11-30", value: "20" });
+      const r = await electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2026-12-10", value: "1250" });
+      assert.equal(r.reading.usage!.toString(), "70");
+      assert.ok(r.chargeProposalId);
+      await electric.addElectricReading(caretaker, { unitId: units["2"], readingDate: "2026-12-10", value: "533.3" });
+      await assert.rejects(electric.addElectricReading(caretaker, { unitId: units["3"], readingDate: "2026-12-10", value: "10" }), /lower than the last/);
+      await assert.rejects(electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2026-12-05", value: "1300" }), /date order/);
+      assert.equal(await prisma.electricCharge.count({ where: { propertyId, status: "PENDING" } }), 2);
+    });
+
+    test("nothing is billed before approval", async () => {
+      await statements.generateStatements(admin, propertyId, "2026-12-A", { now: DEC });
+      assert.equal(await prisma.charge.count({ where: { propertyId, type: "ELECTRICITY" } }), 0);
+    });
+
+    test("per-head water on the custom property: 3 people × ₱150 = ₱450", async () => {
+      const w = await prisma.charge.findFirstOrThrow({ where: { tenantId: tenants.a, type: "WATER" } });
+      assert.equal(w.amountCentavos, 45000);
+      const w2 = await prisma.charge.findFirstOrThrow({ where: { tenantId: tenants.c, type: "WATER" } });
+      assert.equal(w2.amountCentavos, 30000);
+    });
+
+    test("only the owner approves, at the rate they type; caretakers and other accounts can't", async () => {
+      await assert.rejects(electric.approveElectricCharges(caretaker, propertyId, "12.50"), /access|permission|office/i);
+      await assert.rejects(electric.approveElectricCharges(otherAdmin, propertyId, "12.50"));
+      await assert.rejects(electric.approveElectricCharges(admin, propertyId, "-1"));
+      const res = await electric.approveElectricCharges(admin, propertyId, "12.50");
+      assert.equal(res.approved, 2);
+      const a = await prisma.electricCharge.findFirstOrThrow({ where: { tenantId: tenants.a } });
+      assert.equal(a.amountCentavos, 87500, "70 kWh × ₱12.50 = ₱875");
+      const b = await prisma.electricCharge.findFirstOrThrow({ where: { tenantId: tenants.b } });
+      assert.equal(b.amountCentavos, 41625, "33.3 kWh × ₱12.50 = ₱416.25");
+      const p = await prisma.billingProfile.findUniqueOrThrow({ where: { propertyId } });
+      assert.equal(p.electricLastRate!.toString(), "12.5", "rate is remembered for next month");
+      await assert.rejects(electric.approveElectricCharges(admin, propertyId, "12.50"), /no pending/);
+    });
+
+    test("approved charges go on the next draft exactly once, even when regenerated", async () => {
+      await statements.generateStatements(admin, propertyId, "2026-12-A", { now: DEC });
+      await statements.generateStatements(admin, propertyId, "2026-12-A", { now: DEC });
+      await statements.generateStatements(admin, propertyId, "2026-12-B", { now: new Date("2026-12-27T02:00:00Z") });
+      const lines = await prisma.charge.findMany({ where: { tenantId: tenants.a, type: "ELECTRICITY" } });
+      assert.equal(lines.length, 1);
+      assert.equal(lines[0].amountCentavos, 87500);
+      assert.match(lines[0].description, /70 kWh × ₱12\.5/);
+      const linked = await prisma.electricCharge.findFirstOrThrow({ where: { tenantId: tenants.a } });
+      assert.equal(linked.chargeId, lines[0].id);
+    });
+
+    test("removing the draft line frees it for the next draft; voiding a billed reading is refused", async () => {
+      const line = await prisma.charge.findFirstOrThrow({ where: { tenantId: tenants.b, type: "ELECTRICITY" } });
+      const reading = await prisma.electricReading.findFirstOrThrow({ where: { unitId: units["2"], readingDate: new Date("2026-12-10") } });
+      await assert.rejects(electric.voidElectricReading(admin, reading.id, "typo"), /already on a bill/);
+      await statements.removeDraftCharge(admin, line.id);
+      assert.equal((await prisma.electricCharge.findFirstOrThrow({ where: { tenantId: tenants.b } })).chargeId, null);
+      await statements.generateStatements(admin, propertyId, "2026-12-B", { now: new Date("2026-12-27T02:00:00Z") });
+      assert.equal(await prisma.charge.count({ where: { tenantId: tenants.b, type: "ELECTRICITY" } }), 1);
+    });
+
+    test("rejecting needs a reason; a voided unbilled reading rejects its charge", async () => {
+      const r = await electric.addElectricReading(caretaker, { unitId: units["3"], readingDate: "2026-12-20", value: "45" });
+      await assert.rejects(electric.rejectElectricCharge(admin, r.chargeProposalId!, " "), /reason/);
+      await electric.voidElectricReading(admin, r.reading.id, "Misread meter");
+      const c = await prisma.electricCharge.findUniqueOrThrow({ where: { id: r.chargeProposalId! } });
+      assert.equal(c.status, "REJECTED");
+    });
+
+    test("turning sub-meter billing off blocks new readings", async () => {
+      await profile.upsertProfile(admin, propertyId, { electricSubmeterEnabled: false });
+      await assert.rejects(electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2027-01-10", value: "1300" }), /turned off/);
+      await profile.upsertProfile(admin, propertyId, { electricSubmeterEnabled: true });
+    });
+  });
+}

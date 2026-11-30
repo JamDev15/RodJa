@@ -24,13 +24,13 @@ export default async function VecoPage({ searchParams }: { searchParams: Promise
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-th-ink">VECO receipts</h1>
-          <p className="text-sm text-th-muted">Tenants pay VECO directly. These receipts are proof only — they never count as rent collections or income.</p>
+          <h1 className="text-2xl font-bold text-th-ink">{profile.electricProvider} receipts</h1>
+          <p className="text-sm text-th-muted">Tenants pay {profile.electricProvider} directly. These receipts are proof only — they never count as rent collections or income.</p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />
       </div>
       <SubNav propertyId={propertyId} active="veco" />
-      {!profile.vecoEnabled && <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">VECO tracking is off. Turn it on in Setup.</p>}
+      {!profile.vecoEnabled && <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">{profile.electricProvider} receipt tracking is off. Turn it on in Setup.</p>}
 
       <Section title="Missing receipts">
         <ul className="space-y-2 text-sm">
@@ -38,7 +38,7 @@ export default async function VecoPage({ searchParams }: { searchParams: Promise
           {missing.map((m) => (
             <li key={m.tenantId} className="rounded-lg border border-th-line bg-th-surface px-3 py-2">
               <Link href={`/dashboard/collections/tenants/${m.tenantId}`} className="text-th-accent hover:underline">{m.tenantName}</Link> · Room {m.unitNumber}
-              {m.vecoAccountNumber ? ` · VECO ${m.vecoAccountNumber}` : ""} — missing {m.months.map(formatMonth).join(", ")}
+              {m.vecoAccountNumber ? ` · ${profile.electricProvider} ${m.vecoAccountNumber}` : ""} — missing {m.months.map(formatMonth).join(", ")}
               {!m.email && <span className="text-xs text-th-faint"> (no email on file — remind them in person)</span>}
             </li>
           ))}

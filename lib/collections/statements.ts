@@ -194,7 +194,35 @@ async function generateForTenant(
     });
   }
 
+  // Approved electricity sub-meter charges not yet on any bill.
+  const electric = await tx.electricCharge.findMany({ where: { tenantId: tenant.id, status: "APPROVED", chargeId: null, amountCentavos: { gt: 0 } } });
+  for (const e of electric) {
+    rows.push({
+      accountId: profile.accountId,
+      propertyId: profile.propertyId,
+      unitId: tenant.unitId,
+      tenantId: tenant.id,
+      statementId: statement.id,
+      type: "ELECTRICITY",
+      description: `Electricity (${e.usage.toString()} ${profile.electricUnitLabel} × ₱${e.rate?.toString() ?? "?"})`,
+      amountCentavos: e.amountCentavos!,
+      billingMonth: s.month,
+      periodKey: s.periodKey,
+      dueDate: toDbDate(s.dueDate),
+      sourceKey: `electric:${e.id}`,
+      sourceId: e.id,
+      calc: { usage: e.usage.toString(), rate: e.rate?.toString() ?? null, unit: profile.electricUnitLabel } as Prisma.InputJsonValue,
+      status: "DRAFT",
+      createdBy: actor.id,
+    });
+  }
+
   const inserted = rows.length ? await tx.charge.createMany({ data: rows, skipDuplicates: true }) : { count: 0 };
+
+  for (const e of electric) {
+    const charge = await tx.charge.findUnique({ where: { tenantId_sourceKey: { tenantId: tenant.id, sourceKey: `electric:${e.id}` } }, select: { id: true } });
+    if (charge) await tx.electricCharge.updateMany({ where: { id: e.id, chargeId: null }, data: { chargeId: charge.id } });
+  }
 
   for (const p of excess) {
     const charge = await tx.charge.findUnique({ where: { tenantId_sourceKey: { tenantId: tenant.id, sourceKey: `excess:${p.id}` } }, select: { id: true } });
@@ -280,6 +308,7 @@ export async function removeDraftCharge(actor: Actor, chargeId: string) {
     const fresh = await tx.charge.findUniqueOrThrow({ where: { id: chargeId } });
     if (fresh.status !== "DRAFT") throw conflict("Issued charges can't be removed — waive or reduce them instead");
     await tx.waterExcessProposal.updateMany({ where: { chargeId }, data: { chargeId: null } });
+    await tx.electricCharge.updateMany({ where: { chargeId }, data: { chargeId: null } });
     await tx.charge.delete({ where: { id: chargeId } });
     await audit(tx, actor, {
       entityType: "Charge",
@@ -302,6 +331,7 @@ export async function discardDraft(actor: Actor, statementId: string) {
     const charges = await tx.charge.findMany({ where: { statementId: st.id } });
     if (charges.some((c) => c.status !== "DRAFT")) throw conflict("Statement has issued charges");
     await tx.waterExcessProposal.updateMany({ where: { chargeId: { in: charges.map((c) => c.id) } }, data: { chargeId: null } });
+    await tx.electricCharge.updateMany({ where: { chargeId: { in: charges.map((c) => c.id) } }, data: { chargeId: null } });
     await tx.charge.deleteMany({ where: { statementId: st.id, status: "DRAFT" } });
     await tx.statement.delete({ where: { id: st.id } });
     await audit(tx, actor, { entityType: "Statement", entityId: st.id, action: "draft_discarded", propertyId: st.propertyId, tenantId: st.tenantId, details: { periodKey: st.periodKey, lines: charges.length } });

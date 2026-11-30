@@ -4,6 +4,7 @@ import { MeterEntry } from "@/components/collections/meter-entry";
 import { caretakerPropertyIds, currentActor } from "@/lib/collections/actor";
 import { todayIn } from "@/lib/collections/calendar";
 import { meterEntryView } from "@/lib/collections/meters";
+import { electricEntryView } from "@/lib/collections/electric";
 import { prisma } from "@/lib/prisma";
 import { ActionForm } from "@/components/collections/action-form";
 import { formatDateOnly, fromDbDate } from "@/lib/collections/calendar";
@@ -18,7 +19,7 @@ export default async function CaretakerPage({ searchParams }: { searchParams: Pr
     return <p className="rounded-xl border border-th-line bg-th-surface p-6 text-sm text-th-muted">No properties are assigned to you yet. Ask the office to add you.</p>;
   }
   const property = properties.find((p) => p.id === sp.propertyId) ?? properties[0];
-  const view = await meterEntryView(actor, property.id);
+  const [view, electric] = await Promise.all([meterEntryView(actor, property.id), electricEntryView(actor, property.id)]);
   return (
     <div className="space-y-4">
       {properties.length > 1 && (
@@ -29,7 +30,14 @@ export default async function CaretakerPage({ searchParams }: { searchParams: Pr
         </div>
       )}
       <h1 className="text-xl font-bold text-th-ink">{property.name}</h1>
+      <h2 className="font-semibold text-th-ink">Water meters</h2>
       <MeterEntry view={view} today={todayIn("Asia/Manila")} />
+      {electric.enabled && (
+        <>
+          <h2 className="pt-2 font-semibold text-th-ink">Electric sub-meters</h2>
+          <MeterEntry view={electric} today={todayIn("Asia/Manila")} utility="ELECTRICITY" />
+        </>
+      )}
       <BuildingMeters propertyId={property.id} />
     </div>
   );

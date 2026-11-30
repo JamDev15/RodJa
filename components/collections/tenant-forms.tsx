@@ -97,7 +97,7 @@ export function PaymentProofForm({ suggestedCentavos, today }: { suggestedCentav
 }
 
 /** Tenant: upload a VECO electricity receipt. */
-export function VecoReceiptForm({ months, defaultMonth }: { months: { value: string; label: string }[]; defaultMonth: string }) {
+export function VecoReceiptForm({ months, defaultMonth, provider = "VECO" }: { months: { value: string; label: string }[]; defaultMonth: string; provider?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +110,7 @@ export function VecoReceiptForm({ months, defaultMonth }: { months: { value: str
       const res = await fetch("/api/tenant/billing/veco", { method: "POST", body: new FormData(e.currentTarget) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setError(data.error ?? "Could not upload");
-      toast({ title: "VECO receipt uploaded", variant: "success" });
+      toast({ title: `${provider} receipt uploaded`, variant: "success" });
       (e.target as HTMLFormElement).reset();
       router.refresh();
     } finally {
@@ -135,11 +135,11 @@ export function VecoReceiptForm({ months, defaultMonth }: { months: { value: str
         </label>
       </div>
       <label className="block text-xs text-th-muted">
-        Photo of the VECO receipt *
+        Photo of the {provider} receipt *
         <input name="receipt" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" className="mt-1 block w-full text-sm text-th-ink file:mr-3 file:rounded-lg file:border-0 file:bg-th-raised file:px-3 file:py-2 file:text-th-ink" />
       </label>
       {error && <p className="text-sm text-th-danger" role="alert">{error}</p>}
-      <Button type="submit" disabled={busy} variant="outline" className="w-full">{busy ? "Uploading…" : "Upload VECO receipt"}</Button>
+      <Button type="submit" disabled={busy} variant="outline" className="w-full">{busy ? "Uploading…" : `Upload ${provider} receipt`}</Button>
     </form>
   );
 }

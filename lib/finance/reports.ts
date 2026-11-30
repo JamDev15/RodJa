@@ -104,6 +104,7 @@ export async function runReport(actor: Actor, name: ReportName, params: { proper
 const INCOME_GROUPS: [string, string, string[]][] = [
   ["rent", "Rent", ["RENT"]],
   ["water", "Water", ["WATER", "WATER_EXCESS"]],
+  ["electricity", "Electricity", ["ELECTRICITY"]],
   ["internet", "Internet", ["INTERNET"]],
   ["parking", "Parking", ["PARKING"]],
   ["penalties", "Penalties", ["PENALTY"]],

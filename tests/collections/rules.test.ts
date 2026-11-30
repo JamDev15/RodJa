@@ -10,6 +10,7 @@ import { assessPenalty, penaltyConfigProblem } from "@/lib/collections/penalties
 import { computeStatementTotals, settlementStatus } from "@/lib/collections/statement-math";
 import { excessProposal } from "@/lib/collections/meters";
 import { expectedVecoMonths } from "@/lib/collections/veco";
+import { electricAmountCentavos, parseRate } from "@/lib/collections/electric";
 
 const DAWSON = {
   cycles: [{ key: "A", day: 15 }, { key: "B", day: 30 }],
@@ -80,6 +81,22 @@ test("water: ₱350 + ₱200 per extra occupant, 1–4 occupants", () => {
   assert.ok("error" in occupantWaterCharge(5, WATER));
   assert.ok("error" in occupantWaterCharge(0, WATER));
   assert.ok("error" in occupantWaterCharge(null, WATER), "no occupant count → no automatic charge");
+});
+
+test("water per head (custom): same amount × each person, max occupants still applies", () => {
+  const perHead = { ...WATER, waterMode: "PER_HEAD", waterPerHeadCentavos: 15000 };
+  assert.deepEqual([1, 2, 3, 4].map((n) => (occupantWaterCharge(n, perHead) as { amountCentavos: number }).amountCentavos), [15000, 30000, 45000, 60000]);
+  assert.ok("error" in occupantWaterCharge(5, perHead));
+  assert.ok("error" in occupantWaterCharge(2, { ...perHead, waterPerHeadCentavos: null }), "no per-head amount → no charge");
+});
+
+test("electricity sub-meter: usage × typed rate, rounded to the centavo", () => {
+  const D = Prisma.Decimal;
+  assert.equal(electricAmountCentavos(new D("70"), new D("12.50")), 87500, "(1,250 − 1,180) × ₱12.50 = ₱875");
+  assert.equal(electricAmountCentavos(new D("33.3"), new D("11.7543")), 39142, "₱391.418… rounds to ₱391.42");
+  assert.equal(parseRate("₱12.50").toString(), "12.5");
+  assert.throws(() => parseRate("0"), /more than zero/);
+  assert.throws(() => parseRate("abc"), /number/);
 });
 
 const rc = (over: Partial<RecurringChargeInput>): RecurringChargeInput => ({

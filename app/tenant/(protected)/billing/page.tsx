@@ -32,7 +32,7 @@ export default async function TenantBillingPage() {
 
       {v.missingVecoMonths.length > 0 && (
         <a href="#veco" className="block rounded-xl border border-th-due/40 bg-th-due-soft p-4 text-sm text-th-due">
-          Please upload your VECO receipt for {v.missingVecoMonths.map(formatMonth).join(", ")}.
+          Please upload your {v.electricProvider} receipt for {v.missingVecoMonths.map(formatMonth).join(", ")}.
         </a>
       )}
 
@@ -96,9 +96,9 @@ export default async function TenantBillingPage() {
 
       {v.vecoEnabled && (
         <section id="veco" className="space-y-2">
-          <h2 className="text-sm font-semibold text-th-ink">VECO electricity receipts</h2>
-          <p className="text-xs text-th-muted">You pay VECO directly{v.vecoAccountNumber ? ` (account ${v.vecoAccountNumber})` : ""}. Upload each month&apos;s receipt here — it doesn&apos;t change your rent balance.</p>
-          <VecoReceiptForm months={vecoMonths} defaultMonth={v.missingVecoMonths[0] ?? vecoMonths[1]?.value ?? vecoMonths[0].value} />
+          <h2 className="text-sm font-semibold text-th-ink">{v.electricProvider} electricity receipts</h2>
+          <p className="text-xs text-th-muted">You pay {v.electricProvider} directly{v.vecoAccountNumber ? ` (account ${v.vecoAccountNumber})` : ""}. Upload each month&apos;s receipt here — it doesn&apos;t change your rent balance.</p>
+          <VecoReceiptForm provider={v.electricProvider} months={vecoMonths} defaultMonth={v.missingVecoMonths[0] ?? vecoMonths[1]?.value ?? vecoMonths[0].value} />
           {v.veco.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-th-line bg-th-surface px-4 py-3 text-sm">
               <span className="text-th-ink">{formatMonth(r.billingMonth)}{r.amountCentavos != null && <> · <Money c={r.amountCentavos} /></>}</span>
