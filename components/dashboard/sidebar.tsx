@@ -6,7 +6,7 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard, Building2, Users, CreditCard, Bell,
   Settings, LogOut, ChevronRight, Globe, Receipt, Home, HelpCircle, Menu, X, ArrowLeft,
-  History, Zap, FileSignature, Workflow, Wallet, ClipboardList, Download } from "lucide-react";
+  History, Zap, FileSignature, Workflow, Wallet, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
 
@@ -22,7 +22,6 @@ const navItems = [
   { href: "/dashboard/automations", label: "Automations", icon: Zap },
   { href: "/dashboard/workflows", label: "Workflows", icon: Workflow },
   { href: "/dashboard/messages", label: "Message History", icon: History },
-  { href: "/dashboard/export", label: "Export data", icon: Download },
   { href: "/dashboard/listings", label: "Listings", icon: Globe },
   { href: "/dashboard/billing", label: "Billing", icon: Receipt },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },

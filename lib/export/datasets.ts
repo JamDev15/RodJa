@@ -327,3 +327,12 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
     }
   }
 }
+
+/** This month (Manila time) and the years offered in the export picker, newest first. */
+export function exportPickerOptions(accountCreatedAt: Date | null | undefined): { thisMonth: string; years: string[] } {
+  const now = new Date(Date.now() + 8 * 3600_000);
+  const firstYear = Math.min(now.getUTCFullYear(), (accountCreatedAt ?? now).getUTCFullYear() - 1);
+  const years: string[] = [];
+  for (let y = now.getUTCFullYear(); y >= firstYear; y--) years.push(String(y));
+  return { thisMonth: now.toISOString().slice(0, 7), years };
+}

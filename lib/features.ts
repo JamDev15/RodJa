@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 export type FeatureKey =
   | "overview" | "properties" | "tenants" | "payments" | "billing" | "settings"
   | "collections" | "operations" | "contracts" | "reminders"
-  | "automations" | "workflows" | "messages" | "listings" | "export";
+  | "automations" | "workflows" | "messages" | "listings";
 
 export interface FeatureInfo {
   key: FeatureKey;
@@ -74,6 +74,7 @@ export const FEATURES: FeatureInfo[] = [
       "Tenancies: household members, move-in checklists, deposits, lease terms and move-outs.",
       "Maintenance and work orders for caretakers, private messages with tenants, and announcements.",
       "Money out: expenses, petty cash and building utility bills, with 8 downloadable reports.",
+      "Reports also has \"Download all your data\": every record as Excel or CSV, for one month, one year or all time.",
     ],
   },
   {
@@ -127,14 +128,6 @@ export const FEATURES: FeatureInfo[] = [
     summary: "Advertise vacant units publicly.",
     details: [
       "Submit a property or vacant unit to the public TenantHub listings page so new tenants can find it.",
-    ],
-  },
-  {
-    key: "export", label: "Export data", href: "/dashboard/export", optional: false,
-    summary: "Download your records as Excel or CSV.",
-    details: [
-      "Pick a month, a year or all time, tick what to include (tenants, monthly bill tracker, payments, expenses, maintenance and more) and download.",
-      "Excel puts each kind of data on its own tab with totals; CSV gives one file per kind of data. Portal PINs and signatures are never included.",
     ],
   },
   {
