@@ -4,6 +4,8 @@ import { CheckCircle2, Download, FileSignature } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { SignForm } from "./sign-form";
+import { PdfSignForm } from "./pdf-sign-form";
+import { PdfPages } from "@/components/contracts/pdf-pages";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sign contract", robots: { index: false, follow: false } };
@@ -22,6 +24,7 @@ export default async function SignContractPage({ params }: { params: Promise<{ t
 
   const signed = contract.status === "signed";
   const voided = contract.status === "void";
+  const isPdf = contract.kind === "pdf";
 
   return (
     <div className="min-h-screen bg-gray-100 text-gray-900">
@@ -64,6 +67,13 @@ export default async function SignContractPage({ params }: { params: Promise<{ t
             {contract.monthlyRent != null && <div><dt className="inline text-gray-500">Rent: </dt><dd className="inline font-medium">{formatCurrency(contract.monthlyRent)}/month</dd></div>}
             {contract.deposit != null && <div><dt className="inline text-gray-500">Deposit: </dt><dd className="inline font-medium">{formatCurrency(contract.deposit)}</dd></div>}
           </dl>
+          {isPdf ? (
+            <p className="mt-4 text-sm text-gray-600">
+              {contract.pageCount} page{contract.pageCount === 1 ? "" : "s"} · {contract.account.ownerName} has signed {contract.signEveryPage ? "every page" : "the last page"}.
+              {signed ? " Both of you have signed." : ""}
+            </p>
+          ) : (
+          <>
           <hr className="my-5 border-gray-200" />
           <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-gray-800">{contract.body}</div>
           <hr className="my-5 border-gray-200" />
@@ -81,9 +91,15 @@ export default async function SignContractPage({ params }: { params: Promise<{ t
               </div>
             ))}
           </div>
+          </>
+          )}
         </article>
 
-        {contract.status === "sent" && <SignForm token={token} defaultName={contract.tenant.name} />}
+        {isPdf && contract.status === "sent" && (
+          <PdfSignForm token={token} defaultName={contract.tenant.name} pageCount={contract.pageCount ?? 1} signEveryPage={contract.signEveryPage} />
+        )}
+        {isPdf && signed && <PdfPages url={`/api/sign/${token}/pdf?inline=1`} pageCount={contract.pageCount ?? undefined} />}
+        {!isPdf && contract.status === "sent" && <SignForm token={token} defaultName={contract.tenant.name} />}
       </main>
     </div>
   );

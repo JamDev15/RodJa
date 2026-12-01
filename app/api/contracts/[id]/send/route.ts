@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getClientIp } from "@/lib/rate-limit";
 import { signContractSchema, formatZodError } from "@/lib/validations";
-import { contractHash, contractInclude, deliverForSignature } from "@/lib/contracts";
+import { contractHash, contractInclude, deliverForSignature, pdfContractHash } from "@/lib/contracts";
 
 /** Owner signs the draft, which freezes the text, then it's sent to the tenant. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -21,12 +21,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const parsed = signContractSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
 
+  if (contract.kind === "pdf" && (!contract.sourceSha256 || !contract.pageCount)) {
+    return NextResponse.json({ error: "The uploaded PDF is missing. Delete this draft and upload it again." }, { status: 409 });
+  }
+  const documentHash = contract.kind === "pdf" ? pdfContractHash(contract.title, contract.sourceSha256!) : contractHash(contract.title, contract.body);
+
   const now = new Date();
   const updated = await prisma.contract.update({
     where: { id },
     data: {
       status: "sent",
-      documentHash: contractHash(contract.title, contract.body),
+      documentHash,
       ownerSignature: parsed.data.signature,
       ownerSignedName: parsed.data.signedName,
       ownerSignedAt: now,

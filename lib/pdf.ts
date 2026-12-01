@@ -57,8 +57,9 @@ export class Writer {
   pageNo = 0;
   safe: (t: string) => string;
 
-  constructor(public doc: PDFDocument, public font: PDFFont, public bold: PDFFont, private footer: string) {
+  constructor(public doc: PDFDocument, public font: PDFFont, public bold: PDFFont, private footer: string, firstPageNo = 1) {
     this.safe = makeSanitizer(font);
+    this.pageNo = firstPageNo - 1;
     this.newPage();
   }
 
@@ -135,7 +136,7 @@ export class Writer {
   }
 }
 
-async function embedSignature(doc: PDFDocument, dataUrl: string | null): Promise<PDFImage | null> {
+export async function embedSignature(doc: PDFDocument, dataUrl: string | null): Promise<PDFImage | null> {
   if (!dataUrl?.startsWith("data:image/png;base64,")) return null;
   try {
     return await doc.embedPng(Buffer.from(dataUrl.split(",")[1], "base64"));
@@ -232,28 +233,51 @@ export async function buildContractPdf(c: ContractPdfInput): Promise<Buffer> {
   drawSig(MARGIN + colW + 24, "Lessee (Tenant)", tenantImg, c.tenantSignedName, c.tenantSignedAt);
   w.y = top - 130;
 
-  // Audit trail
   w.newPage();
+  writeContractAuditTrail(w, c);
+
+  return Buffer.from(await doc.save());
+}
+
+/** Details of an uploaded-PDF contract, printed on its audit page. */
+export interface UploadedContractInfo {
+  pageCount: number;
+  signEveryPage: boolean;
+  tenantPagesSigned: number | null;
+}
+
+/** The "Signature audit trail" page, on the Writer's current page. */
+export function writeContractAuditTrail(w: Writer, c: ContractPdfInput, uploaded?: UploadedContractInfo) {
   w.text("Signature audit trail", { size: 14, bold: true, gap: 4 });
   w.text("Electronic signatures captured by TenantHub. Each party drew their signature and typed their full name, and agreed to sign electronically.", {
     size: 9, color: MUTED, gap: 10,
   });
   const rows: [string, string][] = [
+    ["Contract", c.title],
     ["Contract ID", c.id],
-    ["Document fingerprint", c.documentHash ? `SHA-256 ${c.documentHash}` : "—"],
+    ["Parties", `${c.ownerName} (${c.businessName}) and ${c.tenantName}`],
+    ["Premises", `${c.propertyName}, Unit ${c.unitNumber}`],
   ];
+  if (uploaded) {
+    rows.push(["Document", `Uploaded PDF, ${uploaded.pageCount} page${uploaded.pageCount === 1 ? "" : "s"}`]);
+    rows.push(["Signatures placed on", uploaded.signEveryPage ? "Every page" : "The last page"]);
+  }
+  rows.push(["Document fingerprint", c.documentHash ? `SHA-256 ${c.documentHash}` : "—"]);
   if (c.ownerSignedAt) rows.push(["Owner signed", `${c.ownerSignedName} · ${c.ownerEmail} · ${pdfDate(c.ownerSignedAt, true)}${c.ownerSignedIp ? ` · IP ${c.ownerSignedIp}` : ""}`]);
   if (c.sentAt) rows.push(["Sent to tenant", pdfDate(c.sentAt, true)]);
   if (c.viewedAt) rows.push(["First opened by tenant", pdfDate(c.viewedAt, true)]);
-  if (c.tenantSignedAt) rows.push(["Tenant signed", `${c.tenantSignedName} · ${pdfDate(c.tenantSignedAt, true)}${c.tenantSignedIp ? ` · IP ${c.tenantSignedIp}` : ""}`]);
+  if (c.tenantSignedAt) {
+    const pages = uploaded?.tenantPagesSigned ? ` · confirmed ${uploaded.tenantPagesSigned} page${uploaded.tenantPagesSigned === 1 ? "" : "s"} one by one` : "";
+    rows.push(["Tenant signed", `${c.tenantSignedName} · ${pdfDate(c.tenantSignedAt, true)}${c.tenantSignedIp ? ` · IP ${c.tenantSignedIp}` : ""}${pages}`]);
+  }
   w.kv(rows, 150);
   w.rule(8);
   w.text(
-    "The document fingerprint is computed from the contract title and text at the moment the owner signed. The text cannot be edited after it is sent, so a matching fingerprint shows both parties signed the same terms. Electronic signatures are recognized under the Philippine Electronic Commerce Act (R.A. 8792).",
+    uploaded
+      ? "The document fingerprint is computed from the contract title and the exact bytes of the uploaded PDF at the moment the owner signed. The file cannot be replaced after it is sent, so a matching fingerprint shows both parties signed the same document. Electronic signatures are recognized under the Philippine Electronic Commerce Act (R.A. 8792)."
+      : "The document fingerprint is computed from the contract title and text at the moment the owner signed. The text cannot be edited after it is sent, so a matching fingerprint shows both parties signed the same terms. Electronic signatures are recognized under the Philippine Electronic Commerce Act (R.A. 8792).",
     { size: 8.5, color: MUTED }
   );
-
-  return Buffer.from(await doc.save());
 }
 
 // ─── Invoices & receipts ─────────────────────────────────────────────────────

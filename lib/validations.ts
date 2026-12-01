@@ -269,6 +269,8 @@ export const signContractSchema = z.object({
   signature: signatureDataUrl,
   signedName: z.string().trim().min(2).max(200),
   agree: z.literal(true, { message: "You must agree to sign electronically" }),
+  /** Uploaded-PDF contracts: the page numbers the signer confirmed one by one. */
+  pagesSigned: z.array(z.number().int().min(1).max(1000)).max(1000).optional(),
 });
 
 export const invoiceSendSchema = z.object({

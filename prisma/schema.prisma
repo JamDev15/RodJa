@@ -501,6 +501,14 @@ model Contract {
   tenantSignedAt   DateTime?
   tenantSignedIp   String?
   tenantUserAgent  String?
+  // "text" = typed in TenantHub; "pdf" = an uploaded PDF (body holds a short note).
+  kind              String   @default("text")
+  sourceFileId      String? // StoredFile (purpose CONTRACT_DOCUMENT) with the original PDF
+  sourceSha256      String?
+  pageCount         Int?
+  // Signatures are stamped on every page, or only on the last page.
+  signEveryPage     Boolean  @default(true)
+  tenantPagesSigned Int?
   sentAt           DateTime?
   viewedAt         DateTime?
   createdAt        DateTime  @default(now())
@@ -977,7 +985,7 @@ model StoredFile {
   accountId      String
   propertyId     String?
   tenantId       String?
-  purpose        String // PAYMENT_PROOF | VECO_RECEIPT | PROPERTY_LOGO | OCCUPANT_ID | OCCUPANT_PHOTO | LEASE_DOCUMENT | MOVEOUT_PHOTO | MAINTENANCE_PHOTO | MESSAGE_ATTACHMENT | CHECKLIST_PHOTO
+  purpose        String // CONTRACT_DOCUMENT | PAYMENT_PROOF | VECO_RECEIPT | PROPERTY_LOGO | OCCUPANT_ID | OCCUPANT_PHOTO | LEASE_DOCUMENT | MOVEOUT_PHOTO | MAINTENANCE_PHOTO | MESSAGE_ATTACHMENT | CHECKLIST_PHOTO
   // Phase 3 adds EXPENSE_RECEIPT and UTILITY_BILL (office-only).
   fileName       String
   mimeType       String

@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { RotateCcw, Save, Send, Trash2 } from "lucide-react";
+import { RotateCcw, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { SignaturePad } from "@/components/signature-pad";
 import { toast } from "@/hooks/use-toast";
+import { OwnerSignPanel } from "./owner-sign-panel";
 import { defaultContractBody, defaultContractTitle } from "@/lib/contract-template";
 
 export interface TenantOption {
@@ -60,10 +60,6 @@ export function ContractEditor({
   const isNew = !initial.id;
   const [v, setV] = useState<DraftValues>(initial);
   const [saving, setSaving] = useState(false);
-  const [signature, setSignature] = useState<string | null>(null);
-  const [signedName, setSignedName] = useState(owner.ownerName);
-  const [agree, setAgree] = useState(false);
-  const [sending, setSending] = useState(false);
 
   const tenant = useMemo(() => tenants.find((t) => t.id === v.tenantId), [tenants, v.tenantId]);
 
@@ -156,38 +152,6 @@ export function ContractEditor({
     }
   }
 
-  async function signAndSend() {
-    if (!signature) return toast({ title: "Please draw your signature", variant: "destructive" });
-    if (!agree) return toast({ title: "Please tick the agreement box", variant: "destructive" });
-    if (!confirm("Once you sign and send, the contract text can no longer be edited. Continue?")) return;
-    setSending(true);
-    try {
-      const id = await saveDraft(true);
-      if (!id) return;
-      const res = await fetch(`/api/contracts/${id}/send`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ signature, signedName, agree }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Couldn't send");
-      toast({
-        title: "Signed and sent ✍️",
-        description: data.emailed
-          ? `${tenant?.name ?? "The tenant"} got an email with the signing link.`
-          : data.hasEmail
-          ? "The email failed — copy the signing link and send it another way."
-          : "This tenant has no email. It's in their portal, and you can copy the signing link to send by SMS or Messenger.",
-        variant: data.emailed ? "success" : "default",
-      });
-      router.refresh();
-    } catch (err: any) {
-      toast({ title: err.message, variant: "destructive" });
-    } finally {
-      setSending(false);
-    }
-  }
-
   async function deleteDraft() {
     if (!confirm("Delete this draft?")) return;
     const res = await fetch(`/api/contracts/${initial.id}`, { method: "DELETE" });
@@ -257,24 +221,15 @@ export function ContractEditor({
         </div>
       </div>
 
-      <div className="rounded-xl border border-th-accent/30 bg-th-brand-soft p-5 space-y-4">
-        <div>
-          <h2 className="font-semibold text-th-ink">Sign &amp; send to tenant</h2>
-          <p className="text-sm text-th-muted mt-1">You sign first. The tenant then gets a private link to review and sign — no account needed. Both of you get the signed PDF.</p>
-        </div>
-        <SignaturePad onChange={setSignature} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="c-name">Your full name</Label>
-            <Input id="c-name" value={signedName} onChange={(e) => setSignedName(e.target.value)} />
-          </div>
-        </div>
-        <label className="flex items-start gap-2 text-sm text-th-ink/80">
-          <input type="checkbox" className="mt-1" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-          I agree that my electronic signature is the legal equivalent of my handwritten signature on this contract.
-        </label>
-        <Button onClick={signAndSend} disabled={sending || saving || !v.tenantId}><Send className="h-4 w-4" />{sending ? "Sending…" : "Sign & send"}</Button>
-      </div>
+      <OwnerSignPanel
+        ownerName={owner.ownerName}
+        tenantName={tenant?.name}
+        description="You sign first. The tenant then gets a private link to review and sign — no account needed. Both of you get the signed PDF."
+        confirmText="Once you sign and send, the contract text can no longer be edited. Continue?"
+        disabled={!v.tenantId}
+        busy={saving}
+        prepare={() => saveDraft(true)}
+      />
     </div>
   );
 }
