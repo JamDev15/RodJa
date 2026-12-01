@@ -4,6 +4,9 @@ import { Empty, OpsNav } from "@/components/operations/bits";
 import { isValidMonth } from "@/lib/collections/calendar";
 import { BillingError } from "@/lib/collections/errors";
 import { adminPageContext } from "@/lib/collections/page-context";
+import { ExportForm } from "@/components/operations/export-form";
+import { DATASETS, DATASET_KEYS, exportPickerOptions } from "@/lib/export/datasets";
+import { prisma } from "@/lib/prisma";
 import { defaultRange, parseReportName, REPORTS, runReport, type ReportColumn, type ReportName, type Row } from "@/lib/finance/reports";
 
 function Cell({ c, v }: { c: ReportColumn; v: Row[string] | undefined }) {
@@ -36,6 +39,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     else throw e;
   }
   const csv = `/api/operations/reports/${name}?propertyId=${propertyId}&from=${from}&to=${to}&format=csv`;
+  // "Download all your data" (every record in the account, not just this property).
+  const account = await prisma.account.findUnique({ where: { id: actor.accountId }, select: { createdAt: true } });
+  const { thisMonth, years } = exportPickerOptions(account?.createdAt);
   const inputClass = "rounded-lg border border-th-line bg-th-surface px-3 py-2 text-base text-th-ink sm:text-sm";
 
   return (
@@ -116,6 +122,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </ul>
         </section>
       )}
+
+      <section id="export" className="scroll-mt-20 space-y-3 border-t border-th-line pt-6">
+        <div>
+          <h2 className="text-lg font-semibold text-th-ink">Download all your data</h2>
+          <p className="text-sm text-th-muted">Every record in your account (all properties) as Excel or CSV, for one month, one year or all time.</p>
+        </div>
+        <div className="max-w-3xl">
+          <ExportForm datasets={DATASET_KEYS.map((k) => ({ key: k, ...DATASETS[k] }))} thisMonth={thisMonth} years={years} />
+        </div>
+      </section>
     </div>
   );
 }
