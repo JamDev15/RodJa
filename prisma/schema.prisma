@@ -1556,3 +1556,24 @@ model ChannelSchedule {
 
   @@index([active, nextRunAt])
 }
+
+// ─── How tenants pay the owner ──────────────────────────────────────────────
+
+// A way to pay: GCash, Maya, a bank account or other, with an optional QR
+// image (StoredFile, purpose PAYMENT_QR, readable by the account's tenants).
+model PaymentMethod {
+  id            String   @id @default(cuid())
+  accountId     String
+  type          String // GCASH | MAYA | BANK | OTHER
+  bankName      String? // BANK: e.g. BDO, BPI; OTHER: the service name
+  accountName   String
+  accountNumber String
+  qrFileId      String?
+  instructions  String?
+  sortOrder     Int      @default(0)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([accountId, sortOrder])
+}

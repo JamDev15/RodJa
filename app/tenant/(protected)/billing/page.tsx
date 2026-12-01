@@ -5,6 +5,8 @@ import { PaymentProofForm, VecoReceiptForm } from "@/components/collections/tena
 import { currentActor } from "@/lib/collections/actor";
 import { addMonths, formatDateOnly, formatMonth, monthOf } from "@/lib/collections/calendar";
 import { tenantBillingView } from "@/lib/collections/views";
+import { PaymentMethodsList } from "@/components/payments/payment-methods-list";
+import { paymentMethodsFor } from "@/lib/payment-methods";
 
 const METHOD: Record<string, string> = { gcash: "GCash", maya: "Maya", bank: "Bank", cash: "Cash", other: "Other" };
 
@@ -12,6 +14,7 @@ export default async function TenantBillingPage() {
   const actor = await currentActor();
   if (!actor || actor.kind !== "TENANT") redirect("/tenant/login");
   const v = await tenantBillingView(actor);
+  const methods = await paymentMethodsFor(actor.accountId);
   if (!v.enabled) redirect("/tenant/pay");
   const b = v.balance;
   const vecoMonths = Array.from({ length: 6 }, (_, i) => addMonths(monthOf(v.today), -i)).map((m) => ({ value: m, label: formatMonth(m) }));
@@ -55,15 +58,11 @@ export default async function TenantBillingPage() {
 
       <section className="space-y-2">
         <h2 className="text-sm font-semibold text-th-ink">Send a payment</h2>
-        {(v.paymentInstructions || v.account?.gcashNumber || v.account?.mayaNumber || v.account?.bankDetails) && (
-          <div className="rounded-xl border border-th-line bg-th-surface p-4 text-sm">
-            <p className="text-xs font-semibold text-th-muted">How to pay</p>
-            {v.paymentInstructions && <p className="whitespace-pre-line text-th-ink">{v.paymentInstructions}</p>}
-            {!v.paymentInstructions && v.account?.gcashNumber && <p className="text-th-ink">GCash {v.account.gcashNumber}</p>}
-            {!v.paymentInstructions && v.account?.mayaNumber && <p className="text-th-ink">Maya {v.account.mayaNumber}</p>}
-            {!v.paymentInstructions && v.account?.bankDetails && <p className="text-th-ink">{v.account.bankDetails}</p>}
-          </div>
-        )}
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-th-muted">How to pay</p>
+          {v.paymentInstructions && <p className="whitespace-pre-line rounded-xl border border-th-line bg-th-surface p-3 text-sm text-th-ink">{v.paymentInstructions}</p>}
+          <PaymentMethodsList methods={methods} />
+        </div>
         <PaymentProofForm suggestedCentavos={Math.max(0, b.netBalanceCentavos)} today={v.today} />
       </section>
 

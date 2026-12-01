@@ -6,11 +6,14 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { Upload, CheckCircle } from "lucide-react";
 import { formatCurrency, getCurrentMonth } from "@/lib/utils";
+import { PaymentMethodsList } from "@/components/payments/payment-methods-list";
+import type { PaymentMethodView } from "@/lib/payment-methods";
 
 interface PaymentInfo {
   rentAmount: number;
   currentPayment: { id: string; status: string; month: string } | null;
   account: { gcashNumber: string | null; mayaNumber: string | null; bankDetails: string | null };
+  methods?: PaymentMethodView[];
 }
 
 export function TenantPayForm() {
@@ -81,17 +84,9 @@ export function TenantPayForm() {
 
       {/* Payment Details */}
       {info && (
-        <div className="rounded-xl border border-th-line bg-th-surface p-4 space-y-2">
+        <div className="space-y-2">
           <p className="text-xs font-semibold text-th-muted uppercase tracking-wide">Send to</p>
-          {info.account.gcashNumber && (
-            <div className="flex justify-between text-sm"><span className="text-th-muted">GCash</span><span className="font-mono text-th-ink">{info.account.gcashNumber}</span></div>
-          )}
-          {info.account.mayaNumber && (
-            <div className="flex justify-between text-sm"><span className="text-th-muted">Maya</span><span className="font-mono text-th-ink">{info.account.mayaNumber}</span></div>
-          )}
-          {info.account.bankDetails && (
-            <div className="text-sm"><span className="text-th-muted">Bank: </span><span className="text-th-ink">{info.account.bankDetails}</span></div>
-          )}
+          <PaymentMethodsList methods={info.methods ?? []} />
         </div>
       )}
 

@@ -10,6 +10,8 @@ import { todayIn } from "@/lib/collections/calendar";
 import { formatCentavos } from "@/lib/collections/money";
 import { MessageSquare, Users } from "lucide-react";
 import { isUnread } from "@/lib/operations/messages";
+import { PaymentMethodsList } from "@/components/payments/payment-methods-list";
+import { paymentMethodsFor } from "@/lib/payment-methods";
 
 export default async function TenantDashboardPage() {
   const session = await auth();
@@ -26,6 +28,7 @@ export default async function TenantDashboardPage() {
   if (!tenant) return null;
 
   const account = tenant.unit.property.account;
+  const methods = await paymentMethodsFor(account.id);
   const currentMonth = getCurrentMonth();
   const currentPayment = tenant.payments.find((p) => p.month === currentMonth);
   const overduePayments = tenant.payments.filter((p) => p.status === "late");
@@ -90,27 +93,7 @@ export default async function TenantDashboardPage() {
       {/* Landlord Payment Info */}
       <div className="rounded-xl border border-th-line bg-th-surface p-5 space-y-3">
         <h2 className="text-sm font-semibold text-th-ink">Payment Details</h2>
-        {account.gcashNumber && (
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-th-faint">GCash</span>
-            <span className="text-th-ink font-mono">{account.gcashNumber}</span>
-          </div>
-        )}
-        {account.mayaNumber && (
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-th-faint">Maya</span>
-            <span className="text-th-ink font-mono">{account.mayaNumber}</span>
-          </div>
-        )}
-        {account.bankDetails && (
-          <div className="text-sm">
-            <span className="text-th-faint">Bank</span>
-            <p className="text-th-ink mt-0.5">{account.bankDetails}</p>
-          </div>
-        )}
-        {!account.gcashNumber && !account.mayaNumber && !account.bankDetails && (
-          <p className="text-sm text-th-faint">Contact your landlord for payment details.</p>
-        )}
+        <PaymentMethodsList methods={methods} compact />
       </div>
 
       {/* Recent Payments */}
