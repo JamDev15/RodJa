@@ -63,8 +63,7 @@ export async function SubNav({ propertyId, active }: { propertyId: string; activ
     ["water", "Water meters", `/dashboard/collections/water?propertyId=${propertyId}`],
     ["electric-bill", "Electric bill", `/dashboard/collections/electric-bill?propertyId=${propertyId}`],
     ...(profile?.electricSubmeterEnabled ? [["electricity", "Sub-meter readings", `/dashboard/collections/electricity?propertyId=${propertyId}`]] : []),
-    // Only when tenants pay the provider themselves and upload receipts (turned on in Setup).
-    ...(profile?.vecoEnabled ? [["veco", `${provider} receipts`, `/dashboard/collections/veco?propertyId=${propertyId}`]] : []),
+    ...(profile?.vecoEnabled || provider === "VECO" ? [["veco", `${provider} receipts`, `/dashboard/collections/veco?propertyId=${propertyId}`]] : []),
     ["settings", "Setup", `/dashboard/collections/settings?propertyId=${propertyId}`],
   ];
   return (
