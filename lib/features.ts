@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 export type FeatureKey =
   | "overview" | "properties" | "tenants" | "payments" | "billing" | "settings"
   | "collections" | "operations" | "contracts" | "reminders"
-  | "automations" | "workflows" | "messages" | "listings";
+  | "automations" | "workflows" | "messages" | "listings" | "channels";
 
 export interface FeatureInfo {
   key: FeatureKey;
@@ -85,6 +85,17 @@ export const FEATURES: FeatureInfo[] = [
       "You sign first, then the tenant reads and signs from their phone, with no account needed. For an uploaded PDF you can choose signatures on every page or only the last page.",
       "When the tenant signs, you and the tenant both get the signed PDF by email. It can also be downloaded anytime.",
     ],
+  },
+  {
+    key: "channels", label: "Channels", href: "/dashboard/channels", optional: true,
+    summary: "Group chats with your tenants.",
+    details: [
+      "Create a channel with a name and photo (e.g. \"Building A\" or \"2nd floor\") and add the tenants who should be in it.",
+      "Everyone in the channel sees the messages. Tenants reply from their portal under Chat; you can make a channel announcement-only.",
+      "Schedule a message for later, set an automatic update that posts every week or month, and tick \"Also email everyone\" for important news.",
+      "For a private conversation with one tenant use Operations › Inbox instead.",
+    ],
+    offNote: "Tenants can't open channels while this is off; nothing is deleted.",
   },
   {
     key: "reminders", label: "Reminders", href: "/dashboard/reminders", optional: true,
