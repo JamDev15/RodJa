@@ -47,6 +47,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
         <ChannelAdminPanel
           channel={d.channel}
           memberIds={memberIds}
+          memberNames={d.members.map((m) => `${m.name} (Room ${m.room})`)}
           tenants={tenants}
           scheduled={d.scheduled.map(iso)}
           schedules={d.schedules.map((s) => ({ ...s, nextRunAt: s.nextRunAt.toISOString() }))}

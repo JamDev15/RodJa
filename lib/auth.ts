@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
+const MEMBER_RECHECK_MS = 5 * 60 * 1000;
 import bcrypt from "bcryptjs";
 import { isRateLimited, recordFailedAttempt, clearAttempts, getClientIp } from "@/lib/rate-limit";
 
@@ -163,6 +164,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           include: { unit: { include: { property: true } } },
         });
         if (!tenant || !tenant.isActive) {
+          // Not a tenant: maybe a household member with their own login.
+          // They sign in to the tenant's portal under their own name.
+          const { verifyMemberLogin } = await import("@/lib/household"); // lazy: avoids an import cycle via actor.ts
+          const member = await verifyMemberLogin(phone, pin);
+          if (member) {
+            await clearAttempts(identifier);
+            return {
+              id: member.tenant.id,
+              name: member.name,
+              email: member.email ?? undefined,
+              role: "TENANT",
+              tenantId: member.tenant.id,
+              occupantId: member.id,
+              unitId: member.tenant.unitId,
+              accountId: member.tenant.unit.property.accountId,
+            };
+          }
           await recordFailedAttempt(identifier);
           return null;
         }
@@ -204,7 +222,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = (user as any).role;
         token.accountId = (user as any).accountId;
         token.tenantId = (user as any).tenantId;
+        token.occupantId = (user as any).occupantId;
         token.accountName = (user as any).accountName;
+        if (token.occupantId) token.memberCheckedAt = Date.now();
+      }
+      // A household member's login ends as soon as the owner turns it off or
+      // they move out (checked at most every few minutes).
+      if (token.occupantId && Date.now() - Number(token.memberCheckedAt ?? 0) > MEMBER_RECHECK_MS) {
+        const { memberStillActive } = await import("@/lib/household");
+        if (!(await memberStillActive(String(token.occupantId), String(token.tenantId)))) return null;
+        token.memberCheckedAt = Date.now();
       }
       return token;
     },
@@ -214,6 +241,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         (session.user as any).id = token.sub;
         (session.user as any).accountId = token.accountId;
         (session.user as any).tenantId = token.tenantId;
+        (session.user as any).occupantId = token.occupantId;
         (session.user as any).accountName = token.accountName;
       }
       return session;

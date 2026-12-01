@@ -33,7 +33,7 @@ export default async function TenantChannelPage({ params }: { params: Promise<{ 
       <ChannelChat
         channelId={d.channel.id}
         viewer="TENANT"
-        viewerId={actor.tenantId}
+        viewerId={actor.occupantId ?? actor.tenantId}
         initial={d.messages.map((m) => ({ ...m, sentAt: m.sentAt.toISOString() }))}
         canPost={d.canPost}
       />

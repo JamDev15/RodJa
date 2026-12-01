@@ -8,6 +8,7 @@ import { formatDateOnly, formatMonth, fromDbDate } from "./calendar";
 import { notFound } from "./errors";
 import { formatCentavos } from "./money";
 import { buildStatementPdf } from "./documents";
+import { copyToHousehold } from "@/lib/household";
 
 export async function sendStatementEmail(statementId: string): Promise<{ sent: boolean; reason?: string }> {
   const st = await prisma.statement.findUnique({ where: { id: statementId }, include: { tenant: { include: { unit: { include: { property: true } } } } } });
@@ -43,6 +44,11 @@ export async function sendStatementEmail(statementId: string): Promise<{ sent: b
     log: { accountId: st.accountId, tenantId: st.tenantId, recipientType: "tenant", recipientName: st.tenant.name, category: "invoice" },
   });
   await prisma.statement.update({ where: { id: st.id }, data: ok ? { sentAt: new Date(), sendError: null } : { sendError: "Email failed — will retry" } });
+  if (ok) {
+    await copyToHousehold(st.tenantId, { accountId: st.accountId, tenantId: st.tenantId, recipientType: "tenant", recipientName: st.tenant.name, category: "invoice" }, {
+      email: (to, log) => sendEmail({ to, attachments: pdf ? [{ filename: pdf.fileName, content: pdf.bytes }] : undefined, subject: `Statement ${st.number} — ${formatCentavos(st.totalDueCentavos ?? 0)} due ${formatDateOnly(fromDbDate(st.dueDate))}`, html, log }),
+    });
+  }
   return ok ? { sent: true } : { sent: false, reason: "Email failed" };
 }
 
@@ -70,6 +76,9 @@ export async function sendVecoReminder(tenant: { tenantId: string; tenantName: s
     log: { accountId, tenantId: tenant.tenantId, recipientType: "tenant", recipientName: tenant.tenantName, category: "reminder" },
   });
   if (ok) {
+    await copyToHousehold(tenant.tenantId, { accountId, tenantId: tenant.tenantId, recipientType: "tenant", recipientName: tenant.tenantName, category: "reminder" }, {
+      email: (to, log) => sendEmail({ to, subject: `Please upload your ${provider} receipt for ${formatMonth(month)}`, html: emailLayout(`<p>Hi,</p><p>The ${escapeHtml(provider)} electricity receipt for room ${escapeHtml(tenant.unitNumber)} (${escapeHtml(propertyName)}) for ${tenant.months.map(formatMonth).map(escapeHtml).join(", ")} hasn't been uploaded yet. Please upload a photo of it in the tenant portal.</p>${button(`${APP_URL}/tenant/billing#veco`, "Upload receipt")}`), log }),
+    });
     await prisma.vecoReminderLog.create({ data: { tenantId: tenant.tenantId, billingMonth: month, channel: "email" } }).catch(() => undefined);
   }
   return ok;

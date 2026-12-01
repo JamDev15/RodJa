@@ -10,7 +10,9 @@ import type { ChannelTenantOption } from "@/lib/channel-tenants";
 import { TenantPicker } from "./tenant-picker";
 
 interface Props {
-  channel: { id: string; name: string; description: string | null; photoFileId: string | null; tenantsCanPost: boolean; archived: boolean };
+  channel: { id: string; name: string; description: string | null; photoFileId: string | null; tenantsCanPost: boolean; archived: boolean; roomChannel?: boolean };
+  /** For room channels: who's in it (read-only). */
+  memberNames?: string[];
   memberIds: string[];
   tenants: ChannelTenantOption[];
   scheduled: { id: string; body: string; sentAt: string; emailMembers: boolean }[];
@@ -38,7 +40,7 @@ async function call(url: string, init: RequestInit): Promise<boolean> {
 }
 
 /** Office side panel: members, scheduled posts, automatic updates, settings. */
-export function ChannelAdminPanel({ channel, memberIds, tenants, scheduled, schedules }: Props) {
+export function ChannelAdminPanel({ channel, memberIds, memberNames = [], tenants, scheduled, schedules }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<"members" | "auto" | "settings">("members");
   const base = `/api/channels/${channel.id}`;
@@ -119,7 +121,15 @@ export function ChannelAdminPanel({ channel, memberIds, tenants, scheduled, sche
         {tabBtn("settings", "Settings")}
       </div>
 
-      {tab === "members" && (
+      {tab === "members" && channel.roomChannel && (
+        <section className="space-y-2 rounded-xl border border-th-line bg-th-surface p-4">
+          <p className="text-sm text-th-muted">This is a room channel: it always has whoever lives in the room. Household members with their own login see it too.</p>
+          <ul className="list-disc pl-5 text-sm text-th-ink">{memberNames.map((n) => <li key={n}>{n}</li>)}</ul>
+          {memberNames.length === 0 && <p className="text-sm text-th-faint">No one lives in this room right now.</p>}
+        </section>
+      )}
+
+      {tab === "members" && !channel.roomChannel && (
         <section className="space-y-3 rounded-xl border border-th-line bg-th-surface p-4">
           <p className="flex items-center gap-1.5 text-sm text-th-muted"><Users className="h-4 w-4" /> Tick who should be in this channel.</p>
           <TenantPicker tenants={tenants} selected={selected} onChange={setSelected} />
