@@ -45,7 +45,8 @@ export type FilePurpose =
   | "UTILITY_BILL"
   | "CONTRACT_DOCUMENT"
   | "CHANNEL_PHOTO"
-  | "CHANNEL_ATTACHMENT";
+  | "CHANNEL_ATTACHMENT"
+  | "PAYMENT_QR";
 
 /** Purposes a tenant may read when the file belongs to their tenancy. IDs, inspection and checklist photos are office-only. */
 const TENANT_READABLE = new Set(["PAYMENT_PROOF", "VECO_RECEIPT", "LEASE_DOCUMENT", "MAINTENANCE_PHOTO", "MESSAGE_ATTACHMENT"]);
@@ -122,7 +123,7 @@ export function canReadFile(actor: Actor | null, file: { accountId: string; tena
   if (actor.kind === "ADMIN") return file.accountId === actor.accountId;
   if (actor.kind === "TENANT") {
     if (file.accountId !== actor.accountId) return false;
-    if (file.purpose === "PROPERTY_LOGO") return true;
+    if (file.purpose === "PROPERTY_LOGO" || file.purpose === "PAYMENT_QR") return true; // shown to every tenant of the account
     if (file.purpose && !TENANT_READABLE.has(file.purpose)) return false;
     return file.tenantId === actor.tenantId;
   }
