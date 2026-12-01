@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { ElectricBillSheet } from "@/components/collections/electric-bill-sheet";
 import { SubNav } from "@/components/collections/bits";
+import { ElectricMethodPicker } from "@/components/collections/electric-method";
+import Link from "next/link";
 import { PropertyPicker } from "@/components/collections/property-picker";
 import { todayIn } from "@/lib/collections/calendar";
 import { billSheetView } from "@/lib/collections/electric";
@@ -16,6 +18,8 @@ export default async function ElectricBillPage({ searchParams }: { searchParams:
   const property = await prisma.property.findFirst({ where: { id: propertyId, accountId: actor.accountId }, include: { billingProfile: true } });
   if (!property) redirect("/dashboard/collections");
   const statementMode = !!property.billingProfile?.enabled;
+  const provider = property.billingProfile?.electricProvider || "VECO";
+  const method: "SPLIT" | "DIRECT" = property.billingProfile?.vecoEnabled ? "DIRECT" : "SPLIT";
   const unit = property.billingProfile?.electricUnitLabel ?? "kWh";
   const today = todayIn(property.billingProfile?.timezone ?? "Asia/Manila");
   const [y, mo] = today.split("-").map(Number);
@@ -39,7 +43,19 @@ export default async function ElectricBillPage({ searchParams }: { searchParams:
       </div>
       <SubNav propertyId={propertyId} active="electric-bill" />
 
-      {rooms.length === 0 ? (
+      <ElectricMethodPicker propertyId={propertyId} provider={provider} method={method} />
+
+      {method === "DIRECT" ? (
+        <div className="space-y-2 rounded-xl border border-th-line bg-th-surface p-5 text-sm">
+          <p className="text-th-ink">
+            Tenants pay {provider} themselves, so there&apos;s no bill to split here. Each month they upload a photo of their {provider} receipt in the
+            tenant portal, and missing receipts get a reminder.
+          </p>
+          <Link href={`/dashboard/collections/veco?propertyId=${propertyId}`} className="inline-block font-medium text-th-accent hover:underline">
+            Open {provider} receipts →
+          </Link>
+        </div>
+      ) : rooms.length === 0 ? (
         <p className="rounded-xl border border-th-line bg-th-surface p-4 text-sm text-th-muted">Add units to this property first.</p>
       ) : (
         <ElectricBillSheet propertyId={propertyId} rooms={rooms} unit={unit} defaultMonth={lastMonth} today={today} mode={statementMode ? "STATEMENT" : "LEDGER"} />
