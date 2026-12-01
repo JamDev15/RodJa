@@ -79,6 +79,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     prisma.paymentAllocation.deleteMany({ where: { payment: { accountId: id } } }),
     prisma.chargeAdjustment.deleteMany({ where: { accountId: id } }),
     prisma.waterExcessProposal.deleteMany({ where: { accountId: id } }),
+    prisma.electricCharge.deleteMany({ where: { accountId: id } }),
+    prisma.electricReading.deleteMany({ where: { accountId: id } }),
     prisma.rentPayment.deleteMany({ where: { accountId: id } }),
     prisma.charge.deleteMany({ where: { accountId: id } }),
     prisma.statement.deleteMany({ where: { accountId: id } }),

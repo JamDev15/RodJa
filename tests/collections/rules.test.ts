@@ -10,6 +10,8 @@ import { assessPenalty, penaltyConfigProblem } from "@/lib/collections/penalties
 import { computeStatementTotals, settlementStatus } from "@/lib/collections/statement-math";
 import { excessProposal } from "@/lib/collections/meters";
 import { expectedVecoMonths } from "@/lib/collections/veco";
+import { electricAmountCentavos, parseRate, rateFromBill } from "@/lib/collections/electric";
+import { tenantOutstanding } from "@/lib/ledger-balance";
 
 const DAWSON = {
   cycles: [{ key: "A", day: 15 }, { key: "B", day: 30 }],
@@ -80,6 +82,24 @@ test("water: ₱350 + ₱200 per extra occupant, 1–4 occupants", () => {
   assert.ok("error" in occupantWaterCharge(5, WATER));
   assert.ok("error" in occupantWaterCharge(0, WATER));
   assert.ok("error" in occupantWaterCharge(null, WATER), "no occupant count → no automatic charge");
+});
+
+test("water per head (custom): same amount × each person, max occupants still applies", () => {
+  const perHead = { ...WATER, waterMode: "PER_HEAD", waterPerHeadCentavos: 15000 };
+  assert.deepEqual([1, 2, 3, 4].map((n) => (occupantWaterCharge(n, perHead) as { amountCentavos: number }).amountCentavos), [15000, 30000, 45000, 60000]);
+  assert.ok("error" in occupantWaterCharge(5, perHead));
+  assert.ok("error" in occupantWaterCharge(2, { ...perHead, waterPerHeadCentavos: null }), "no per-head amount → no charge");
+});
+
+test("electricity sub-meter: usage × typed rate, rounded to the centavo", () => {
+  const D = Prisma.Decimal;
+  assert.equal(electricAmountCentavos(new D("70"), new D("12.50")), 87500, "(1,250 − 1,180) × ₱12.50 = ₱875");
+  assert.equal(electricAmountCentavos(new D("33.3"), new D("11.7543")), 39142, "₱391.418… rounds to ₱391.42");
+  assert.equal(parseRate("₱12.50").toString(), "12.5");
+  assert.throws(() => parseRate("0"), /more than zero/);
+  assert.throws(() => parseRate("abc"), /number/);
+  assert.equal(rateFromBill(330725, new D("227")).toString(), "14.5694", "₱3,307.25 ÷ 227 kWh");
+  assert.throws(() => rateFromBill(330725, new D("0")), /kWh/);
 });
 
 const rc = (over: Partial<RecurringChargeInput>): RecurringChargeInput => ({
@@ -283,4 +303,19 @@ test("checklist template text: '*' marks required, blank lines ignored, limits e
   assert.deepEqual(items, [{ label: "Keys returned", required: true }, { label: "Room photos", required: false }, { label: "Final reading", required: true }]);
   assert.equal(itemsToLines(items), "* Keys returned\nRoom photos\n* Final reading");
   assert.throws(() => parseItemLines("   \n "), /at least one/);
+});
+
+test("monthly bill tracker: outstanding = unpaid bills from move-in to this month; paid bills drop off", () => {
+  const row = (month: string, over: Record<string, unknown> = {}) => ({
+    month, rentAmount: 0, rentPaidAmount: null, rentPaid: true, electricAmount: null, electricPaidAmount: null, electricPaid: false,
+    waterAmount: null, waterPaidAmount: null, waterPaid: false, otherAmount: null, otherPaidAmount: null, otherPaid: false, balance: 0, balancePaid: false, ...over,
+  });
+  const nov = row("2026-11", { electricAmount: 582.78 });
+  const dec = row("2026-12", { rentAmount: 8000, rentPaid: false, rentPaidAmount: 3000 });
+  const old = row("2026-05", { rentAmount: 8000, rentPaid: false });
+  const o = tenantOutstanding([nov, dec, old], "2026-09", "2026-12");
+  assert.equal(o.electric, 582.78);
+  assert.equal(o.rent, 5000, "partial payment counts");
+  assert.equal(o.all, 5582.78, "months before move-in are ignored");
+  assert.equal(tenantOutstanding([{ ...nov, electricPaid: true }], "2026-09", "2026-12").all, 0, "marked paid → nothing owed");
 });

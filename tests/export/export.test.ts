@@ -78,7 +78,7 @@ function run() {
     const sheets = [await ds.buildSheet(accountA, "ledger", { kind: "all" }), await ds.buildSheet(accountA, "expenses", { kind: "all" })];
     const buf = await w.sheetsToXlsx(sheets, { accountName: "A", period: "all-time" });
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(buf);
+    await wb.xlsx.load(buf as unknown as ArrayBuffer);
     assert.deepEqual(wb.worksheets.map((s) => s.name), ["Monthly bill tracker", "Expenses", "About"]);
     const ws = wb.getWorksheet("Monthly bill tracker")!;
     const header = (ws.getRow(1).values as unknown[]).slice(1);

@@ -11,6 +11,7 @@ export type ChargeType =
   | "INTERNET"
   | "WATER"
   | "WATER_EXCESS"
+  | "ELECTRICITY"
   | "PARKING"
   | "MISC"
   | "PENALTY"
@@ -23,6 +24,7 @@ export const CHARGE_LABELS: Record<ChargeType, string> = {
   INTERNET: "Internet",
   WATER: "Water",
   WATER_EXCESS: "Water excess usage",
+  ELECTRICITY: "Electricity",
   PARKING: "Parking",
   MISC: "Miscellaneous",
   PENALTY: "Late penalty",
@@ -50,6 +52,9 @@ export interface WaterConfig {
   waterBaseCentavos: Centavos;
   waterPerExtraCentavos: Centavos;
   waterMaxOccupants: number;
+  /** TIERED (default): base + perExtra × (n − 1). PER_HEAD: perHead × n. */
+  waterMode?: string;
+  waterPerHeadCentavos?: Centavos | null;
 }
 
 export interface PlanInput {
@@ -101,6 +106,10 @@ export function occupantWaterCharge(occupants: number | null | undefined, cfg: W
   if (occupants == null) return { error: "No occupant count recorded" };
   if (!Number.isInteger(occupants) || occupants < 1) return { error: "Occupant count must be at least 1" };
   if (occupants > cfg.waterMaxOccupants) return { error: `More than ${cfg.waterMaxOccupants} occupants is not allowed` };
+  if (cfg.waterMode === "PER_HEAD") {
+    if (cfg.waterPerHeadCentavos == null) return { error: "No per-head water amount set" };
+    return { amountCentavos: cfg.waterPerHeadCentavos * occupants };
+  }
   return { amountCentavos: cfg.waterBaseCentavos + cfg.waterPerExtraCentavos * (occupants - 1) };
 }
 
@@ -199,7 +208,10 @@ export function planCycleCharges(input: PlanInput): PlanResult {
           amountCentavos: w.amountCentavos,
           sourceKey: `water:${month}`,
           sourceId: null,
-          calc: { occupants: input.occupantCount, baseCentavos: input.water.waterBaseCentavos, perExtraCentavos: input.water.waterPerExtraCentavos },
+          calc:
+            input.water.waterMode === "PER_HEAD"
+              ? { occupants: input.occupantCount, perHeadCentavos: input.water.waterPerHeadCentavos }
+              : { occupants: input.occupantCount, baseCentavos: input.water.waterBaseCentavos, perExtraCentavos: input.water.waterPerExtraCentavos },
         });
       }
     }

@@ -84,6 +84,7 @@ export async function endRecurringCharge(actor: Actor, recurringId: string, endM
 
 export const roomSettingsSchema = z.object({
   meterId: z.string().trim().max(60).nullable().optional(),
+  electricMeterId: z.string().trim().max(60).nullable().optional(),
   vecoAccountNumber: z.string().trim().max(60).nullable().optional(),
   waterOverrideCentavos: z.number().int().min(0).max(10_000_000).nullable().optional(),
   waterOverrideReason: z.string().trim().max(300).nullable().optional(),
@@ -100,6 +101,7 @@ export async function updateRoomSettings(actor: Actor, unitId: string, raw: z.in
   const data = {
     ...input,
     meterId: input.meterId === "" ? null : input.meterId,
+    electricMeterId: input.electricMeterId === "" ? null : input.electricMeterId,
     vecoAccountNumber: input.vecoAccountNumber === "" ? null : input.vecoAccountNumber,
     ...(input.waterOverrideCentavos === null ? { waterOverrideReason: null } : {}),
     ...(overrideChanged ? { waterOverrideBy: actor.id, waterOverrideAt: new Date() } : {}),
