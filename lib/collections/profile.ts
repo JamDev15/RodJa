@@ -60,6 +60,12 @@ export const profileUpdateSchema = z.object({
   meterAllowance: z.string().regex(/^\d{1,9}(\.\d{1,3})?$/).nullable().optional(),
   meterExcessRateCentavos: centavos.nullable().optional(),
   meterReadingFrequency: z.string().trim().max(60).nullable().optional(),
+  setupStyle: z.enum(["DAWSON", "CUSTOM"]).optional(),
+  waterMode: z.enum(["TIERED", "PER_HEAD"]).optional(),
+  waterPerHeadCentavos: centavos.nullable().optional(),
+  electricProvider: z.string().trim().min(1).max(40).optional(),
+  electricSubmeterEnabled: z.boolean().optional(),
+  electricUnitLabel: z.string().trim().min(1).max(10).optional(),
   vecoEnabled: z.boolean().optional(),
   vecoReceiptDueDay: z.number().int().min(1).max(28).optional(),
   paymentInstructions: z.string().trim().max(2000).nullable().optional(),
@@ -94,6 +100,15 @@ export async function upsertProfile(actor: Actor, propertyId: string, raw: Profi
     if (problem) throw invalid(`Can't turn on late penalties: ${problem}`);
   }
   if (next.meterExcessRateCentavos != null && next.meterAllowance == null) throw invalid("Set a water allowance before an excess rate");
+  // The Dawson setup is fixed: tiered water, VECO receipts, no sub-meter electricity.
+  if ((update.setupStyle ?? existing?.setupStyle ?? "DAWSON") === "DAWSON") {
+    update.waterMode = "TIERED";
+    update.electricProvider = "VECO";
+    update.electricSubmeterEnabled = false;
+  }
+  if (next.waterEnabled && (update.waterMode ?? existing?.waterMode) === "PER_HEAD" && (next.waterPerHeadCentavos ?? null) == null) {
+    throw invalid("Set the water amount per person before charging water per head");
+  }
 
   const data = {
     ...update,

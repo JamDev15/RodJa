@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
+import { billBalance, entryTotalBalance, entryTotalBilled } from "@/lib/ledger-balance";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Check, X, Zap, Droplets, Home, MoreHorizontal, Trash2, RefreshCw, AlertCircle, FileText, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,27 +43,6 @@ function getMonths(start: Date): { month: string; label: string }[] {
     cur.setMonth(cur.getMonth() + 1);
   }
   return rows.reverse();
-}
-
-// Per-bill balance = billed - paid (0 if paid in full or overpaid)
-function billBalance(billed: number | null, paid: number | null, isPaid: boolean): number {
-  if (!billed) return 0;
-  if (paid != null) return Math.max(0, billed - paid);
-  return isPaid ? 0 : billed;
-}
-
-function entryTotalBalance(e: LedgerEntry) {
-  return (
-    billBalance(e.rentAmount, e.rentPaidAmount, e.rentPaid) +
-    billBalance(e.electricAmount, e.electricPaidAmount, e.electricPaid) +
-    billBalance(e.waterAmount, e.waterPaidAmount, e.waterPaid) +
-    billBalance(e.otherAmount, e.otherPaidAmount, e.otherPaid) +
-    (e.balancePaid ? 0 : e.balance)
-  );
-}
-
-function entryTotalBilled(e: LedgerEntry) {
-  return (e.rentAmount || 0) + (e.electricAmount || 0) + (e.waterAmount || 0) + (e.otherAmount || 0) + (e.balance || 0);
 }
 
 // ─── Small bill cell for the table ──────────────────────────────────────────

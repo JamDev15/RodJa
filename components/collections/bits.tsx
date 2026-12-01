@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatCentavos } from "@/lib/collections/money";
 import { formatDateOnly, formatMonth, parsePeriodKey } from "@/lib/collections/calendar";
 import { cn } from "@/lib/utils";
+import { getProfile } from "@/lib/collections/profile";
 
 export function Money({ c, className }: { c: number | null | undefined; className?: string }) {
   return <span className={cn("tabular-nums", className)}>{formatCentavos(c ?? 0)}</span>;
@@ -53,12 +54,15 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
   );
 }
 
-export function SubNav({ propertyId, active }: { propertyId: string; active: string }) {
+export async function SubNav({ propertyId, active }: { propertyId: string; active: string }) {
+  const profile = await getProfile(propertyId);
+  const provider = profile?.electricProvider ?? "VECO";
   const items = [
     ["overview", "Overview", `/dashboard/collections?propertyId=${propertyId}`],
     ["statements", "Statements", `/dashboard/collections/statements?propertyId=${propertyId}`],
     ["water", "Water meters", `/dashboard/collections/water?propertyId=${propertyId}`],
-    ["veco", "VECO receipts", `/dashboard/collections/veco?propertyId=${propertyId}`],
+    ...(profile?.electricSubmeterEnabled ? [["electricity", "Electricity", `/dashboard/collections/electricity?propertyId=${propertyId}`]] : []),
+    ...(profile?.vecoEnabled || provider === "VECO" ? [["veco", `${provider} receipts`, `/dashboard/collections/veco?propertyId=${propertyId}`]] : []),
     ["settings", "Setup", `/dashboard/collections/settings?propertyId=${propertyId}`],
   ];
   return (

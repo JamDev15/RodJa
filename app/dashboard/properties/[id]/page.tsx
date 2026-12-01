@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Plus, Home, MapPin } from "lucide-react";
+import { ArrowLeft, Plus, Home, MapPin, Zap } from "lucide-react";
 import { UnitCard } from "@/components/dashboard/unit-card";
 
 export default async function PropertyDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -42,13 +42,22 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
             {property.address}
           </div>
         </div>
-        <Link
-          href={`/dashboard/properties/${id}/units/new`}
-          className="flex items-center gap-2 rounded-lg bg-th-brand px-4 py-2 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-          Add Unit
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/dashboard/properties/${id}/electricity`}
+            className="flex items-center gap-2 rounded-lg border border-th-line bg-th-surface px-4 py-2 text-sm font-medium text-th-ink hover:bg-th-raised transition-colors"
+          >
+            <Zap className="h-4 w-4" />
+            Electric bill
+          </Link>
+          <Link
+            href={`/dashboard/properties/${id}/units/new`}
+            className="flex items-center gap-2 rounded-lg bg-th-brand px-4 py-2 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            Add Unit
+          </Link>
+        </div>
       </div>
 
       {/* Stats */}

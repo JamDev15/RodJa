@@ -6,6 +6,7 @@ import { PropertyPicker } from "@/components/collections/property-picker";
 import { addMonths, cyclesForMonth, formatDateOnly, formatMonth } from "@/lib/collections/calendar";
 import { adminPageContext } from "@/lib/collections/page-context";
 import { scheduleOf } from "@/lib/collections/profile";
+import { prisma } from "@/lib/prisma";
 import { collectionsOverview } from "@/lib/collections/views";
 
 type Search = { propertyId?: string; month?: string; periodKey?: string; unitId?: string; tenantId?: string; paymentStatus?: string };
@@ -26,7 +27,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
         <div className="rounded-xl border border-th-line bg-th-surface p-6 space-y-3">
           <h2 className="font-semibold text-th-ink">Statement billing isn&apos;t set up for {data.property.name}</h2>
           <p className="text-sm text-th-muted">
-            Twice-monthly statements, verified payments, occupant-based water and VECO receipt tracking. Other properties keep using the monthly ledger as they do now.
+            Twice-monthly statements, verified payments, and water and electricity billing: use the Dawson setup or set up your own. Other properties keep using the monthly ledger as they do now.
           </p>
           <ActionForm url="/api/collections/profile" body={{ propertyId }} submitLabel="Set up billing for this property" successMessage="Billing set up — review the settings next" redirectTo={`/dashboard/collections/settings?propertyId=${propertyId}`} />
         </div>
@@ -37,6 +38,8 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
   const t = data.totals;
   const months = [addMonths(data.month, -2), addMonths(data.month, -1), data.month, addMonths(data.month, 1)];
   const cycles = cyclesForMonth(scheduleOf(data.profile), data.month);
+  const provider = data.profile.electricProvider;
+  const electricPending = data.profile.electricSubmeterEnabled ? await prisma.electricCharge.count({ where: { propertyId, status: "PENDING" } }) : 0;
   const filterLabel = data.periodKey ? periodLabel(data.periodKey, cycles.find((c) => c.periodKey === data.periodKey)?.cycleDate) : formatMonth(data.month);
 
   return (
@@ -83,7 +86,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={`Charges issued · ${filterLabel}`} value={<Money c={t.chargesIssuedCentavos} />} hint={t.adjustmentsCentavos ? `Waivers/reductions on these: ${formatAdj(t.adjustmentsCentavos)}` : "Issued statement lines for the period (excludes carried balances)"} />
-        <Stat label={`Payments received · ${formatMonth(data.month)}`} value={<Money c={t.paymentsReceivedCentavos} />} hint={`${t.paymentsReceivedCount} approved, by paid-on date. VECO excluded.`} tone="paid" />
+        <Stat label={`Payments received · ${formatMonth(data.month)}`} value={<Money c={t.paymentsReceivedCentavos} />} hint={`${t.paymentsReceivedCount} approved, by paid-on date. ${provider} receipts excluded.`} tone="paid" />
         <Stat label={`Outstanding · as of ${formatDateOnly(data.today)}`} value={<Money c={t.outstandingCentavos} />} hint={t.creditCentavos ? `Unapplied credit: ${formatAdj(t.creditCentavos)}` : "All unpaid issued charges"} tone={t.outstandingCentavos ? "due" : undefined} />
         <Stat label="Overdue" value={<Money c={t.overdueCentavos} />} hint={`${t.overdueAccounts} account${t.overdueAccounts === 1 ? "" : "s"} past due`} tone={t.overdueCentavos ? "danger" : undefined} />
       </div>
@@ -91,7 +94,12 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Alert icon={<FileText className="h-4 w-4" />} n={t.pendingApprovals} label="payments to review" href="#payments" />
         <Alert icon={<FileText className="h-4 w-4" />} n={t.drafts} label="draft statements" href={`/dashboard/collections/statements?propertyId=${propertyId}`} />
-        <Alert icon={<Zap className="h-4 w-4" />} n={t.missingVecoTenants + t.pendingVeco} label={`VECO (${t.missingVecoTenants} missing, ${t.pendingVeco} to check)`} href={`/dashboard/collections/veco?propertyId=${propertyId}`} />
+        {data.profile.electricSubmeterEnabled && (
+          <Alert icon={<Zap className="h-4 w-4" />} n={electricPending} label="electricity charges to approve" href={`/dashboard/collections/electricity?propertyId=${propertyId}`} />
+        )}
+        {(data.profile.vecoEnabled || !data.profile.electricSubmeterEnabled) && (
+          <Alert icon={<Zap className="h-4 w-4" />} n={t.missingVecoTenants + t.pendingVeco} label={`${provider} receipts (${t.missingVecoTenants} missing, ${t.pendingVeco} to check)`} href={`/dashboard/collections/veco?propertyId=${propertyId}`} />
+        )}
         <Alert icon={<Droplets className="h-4 w-4" />} n={t.waterAlerts} label="water usage alerts" href={`/dashboard/collections/water?propertyId=${propertyId}`} />
       </div>
 

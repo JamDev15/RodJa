@@ -1,4 +1,4 @@
-import { ActionForm } from "@/components/collections/action-form";
+import { ActionForm, type Field } from "@/components/collections/action-form";
 import { LogoUpload } from "@/components/collections/logo-upload";
 import { Money, Section, SubNav } from "@/components/collections/bits";
 import { PropertyPicker } from "@/components/collections/property-picker";
@@ -27,6 +27,35 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
   });
   const caretakers = (await listCaretakers(actor)).filter((c) => c.caretakerProperties.some((p) => p.propertyId === propertyId));
   const example = cyclesForMonth(scheduleOf(profile), "2027-02");
+  const custom = profile.setupStyle === "CUSTOM";
+  const provider = profile.electricProvider;
+  const waterFields: Field[] = custom
+    ? [
+        { name: "waterEnabled", label: "Charge water monthly", type: "checkbox" as const, defaultValue: profile.waterEnabled },
+        { name: "waterMode", label: "How water is charged", type: "select" as const, defaultValue: profile.waterMode, options: [{ value: "PER_HEAD", label: "Same amount for each person in the room" }, { value: "TIERED", label: "First person, then a different amount for each extra person" }] },
+        { name: "waterPerHeadCentavos", label: "Water per person (₱)", type: "pesos" as const, defaultValue: centavosToInput(profile.waterPerHeadCentavos), hint: "Used when water is the same amount for each person. 3 people × this amount = the room's water." },
+        { name: "waterBaseCentavos", label: "Water for the first person (₱)", type: "pesos" as const, defaultValue: centavosToInput(profile.waterBaseCentavos), hint: "Only used for \"first person, then each extra person\"." },
+        { name: "waterPerExtraCentavos", label: "Each extra person (₱)", type: "pesos" as const, defaultValue: centavosToInput(profile.waterPerExtraCentavos) },
+        { name: "waterMaxOccupants", label: "Maximum occupants per room", type: "number" as const, defaultValue: String(profile.waterMaxOccupants) },
+      ]
+    : [
+        { name: "waterEnabled", label: "Charge occupant-based water monthly", type: "checkbox" as const, defaultValue: profile.waterEnabled },
+        { name: "waterBaseCentavos", label: "Water for 1 occupant (₱)", type: "pesos" as const, defaultValue: centavosToInput(profile.waterBaseCentavos) },
+        { name: "waterPerExtraCentavos", label: "Each additional occupant (₱)", type: "pesos" as const, defaultValue: centavosToInput(profile.waterPerExtraCentavos) },
+        { name: "waterMaxOccupants", label: "Maximum occupants per room", type: "number" as const, defaultValue: String(profile.waterMaxOccupants) },
+      ];
+  const electricFields: Field[] = custom
+    ? [
+        { name: "electricProvider", label: "Electricity provider", type: "text" as const, defaultValue: provider, placeholder: "e.g. VECO, MERALCO, CEBECO" },
+        { name: "electricSubmeterEnabled", label: "Bill electricity by room sub-meter", type: "checkbox" as const, defaultValue: profile.electricSubmeterEnabled, hint: "Enter each room's reading; you type the rate per kWh when approving. Charge = (this reading − last reading) × rate." },
+        { name: "electricUnitLabel", label: "Sub-meter unit", type: "text" as const, defaultValue: profile.electricUnitLabel },
+        { name: "vecoEnabled", label: `Tenants pay ${provider} directly: track their receipts`, type: "checkbox" as const, defaultValue: profile.vecoEnabled, hint: "Use this instead of sub-meter billing when tenants have their own account with the provider." },
+        { name: "vecoReceiptDueDay", label: "A month's receipt is due by this day of the next month", type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },
+      ]
+    : [
+        { name: "vecoEnabled", label: "Track VECO electricity receipts", type: "checkbox" as const, defaultValue: profile.vecoEnabled },
+        { name: "vecoReceiptDueDay", label: "A month's VECO receipt is due by this day of the next month", type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },
+      ];
 
   return (
     <div className="space-y-8">
@@ -52,6 +81,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
           successMessage="Settings saved"
           fields={[
             { name: "enabled", label: "Statement billing is on for this property", type: "checkbox", defaultValue: profile.enabled },
+            { name: "setupStyle", label: "Setup style", type: "select", defaultValue: profile.setupStyle, options: [{ value: "DAWSON", label: "Dawson setup (first person + extra person water, VECO receipts)" }, { value: "CUSTOM", label: "Custom (choose your own water and electricity billing)" }], hint: "After changing this, click Save settings to see the matching options." },
             { name: "cycleDays", label: "Billing cycle days", type: "text", defaultValue: cycles.map((c) => c.day).join(", "), hint: `Days of the month, e.g. "15, 30". In February these fall on ${example.map((c) => formatDateOnly(c.cycleDate)).join(" and ")}.` },
             { name: "shortMonthPolicy", label: "When a cycle day doesn't exist in a month", type: "select", defaultValue: profile.shortMonthPolicy, options: [{ value: "LAST_DAY", label: "Use the last day of the month (recommended)" }, { value: "NEXT_MONTH_FIRST", label: "Use the 1st of the next month" }] },
             { name: "generateDaysBefore", label: "Prepare drafts this many days before the cycle date", type: "number", defaultValue: String(profile.generateDaysBefore) },
@@ -60,10 +90,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
             { name: "monthlyCycleKey", label: "Once-a-month items (water, internet) go on", type: "select", defaultValue: profile.monthlyCycleKey, options: cycles.map((c) => ({ value: c.key, label: `The ${ordinal(c.day)} cycle` })) },
             { name: "autoGenerate", label: "Prepare drafts automatically on schedule", type: "checkbox", defaultValue: profile.autoGenerate },
             { name: "requireReview", label: "Hold drafts for my review before issuing", type: "checkbox", defaultValue: profile.requireReview, hint: "Turn off only if you want scheduled statements issued without review." },
-            { name: "waterEnabled", label: "Charge occupant-based water monthly", type: "checkbox", defaultValue: profile.waterEnabled },
-            { name: "waterBaseCentavos", label: "Water for 1 occupant (₱)", type: "pesos", defaultValue: centavosToInput(profile.waterBaseCentavos) },
-            { name: "waterPerExtraCentavos", label: "Each additional occupant (₱)", type: "pesos", defaultValue: centavosToInput(profile.waterPerExtraCentavos) },
-            { name: "waterMaxOccupants", label: "Maximum occupants per room", type: "number", defaultValue: String(profile.waterMaxOccupants) },
+            ...waterFields,
             { name: "penaltyEnabled", label: "Add late penalties automatically", type: "checkbox", defaultValue: profile.penaltyEnabled, hint: "Needs a percentage and a grace period. One penalty per unpaid statement, on that statement's own charges — never on earlier balances or penalties." },
             { name: "penaltyPercent", label: "Late penalty (%)", type: "text", defaultValue: profile.penaltyRateBps != null ? String(profile.penaltyRateBps / 100) : "", placeholder: "Awaiting owner decision" },
             { name: "penaltyGraceDays", label: "Grace period (days after due date)", type: "number", defaultValue: profile.penaltyGraceDays != null ? String(profile.penaltyGraceDays) : "", placeholder: "Awaiting owner decision" },
@@ -74,8 +101,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
             { name: "meterReadingFrequency", label: "How often readings are taken", type: "text", defaultValue: profile.meterReadingFrequency ?? "", placeholder: "e.g. Every 15th" },
             { name: "meterAllowance", label: "Usage allowance between readings", type: "text", defaultValue: profile.meterAllowance?.toString() ?? "", placeholder: "Awaiting owner decision", hint: "Readings above this are flagged. Leave blank to only record usage." },
             { name: "meterExcessRateCentavos", label: "Excess rate per unit over allowance (₱)", type: "pesos", defaultValue: centavosToInput(profile.meterExcessRateCentavos), placeholder: "Awaiting owner decision", hint: "Proposed excess charges always need your approval before billing." },
-            { name: "vecoEnabled", label: "Track VECO electricity receipts", type: "checkbox", defaultValue: profile.vecoEnabled },
-            { name: "vecoReceiptDueDay", label: "A month's VECO receipt is due by this day of the next month", type: "number", defaultValue: String(profile.vecoReceiptDueDay) },
+            ...electricFields,
             { name: "paymentInstructions", label: "Payment instructions printed on statements", type: "textarea", defaultValue: profile.paymentInstructions ?? "", placeholder: "GCash number, bank account, where to pay cash…" },
           ]}
         />
@@ -142,21 +168,23 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
                 <ActionForm
                   url={`/api/collections/rooms/${u.id}`}
                   body={{ action: "settings" }}
-                  toggleLabel="Meter, VECO & water override"
+                  toggleLabel={custom ? "Meters, account & water override" : "Meter, VECO & water override"}
                   submitLabel="Save room"
                   successMessage="Room saved"
                   fields={[
                     { name: "meterId", label: "Water meter ID", type: "text", defaultValue: u.roomBilling?.meterId ?? "" },
-                    { name: "vecoAccountNumber", label: "VECO account number", type: "text", defaultValue: u.roomBilling?.vecoAccountNumber ?? "" },
+                    ...(profile.electricSubmeterEnabled ? [{ name: "electricMeterId", label: "Electric sub-meter ID", type: "text" as const, defaultValue: u.roomBilling?.electricMeterId ?? "" }] : []),
+                    { name: "vecoAccountNumber", label: `${provider} account number`, type: "text", defaultValue: u.roomBilling?.vecoAccountNumber ?? "" },
                     { name: "waterOverrideCentavos", label: "Override monthly water (₱) — blank to use occupants", type: "pesos", defaultValue: centavosToInput(u.roomBilling?.waterOverrideCentavos) },
                     { name: "waterOverrideReason", label: "Reason for the override", type: "text", defaultValue: u.roomBilling?.waterOverrideReason ?? "" },
                   ]}
                 />
               </div>
-              {(u.roomBilling?.meterId || u.roomBilling?.vecoAccountNumber || u.roomBilling?.waterOverrideCentavos != null) && (
+              {(u.roomBilling?.meterId || u.roomBilling?.electricMeterId || u.roomBilling?.vecoAccountNumber || u.roomBilling?.waterOverrideCentavos != null) && (
                 <p className="text-xs text-th-muted">
                   {u.roomBilling?.meterId && <>Meter {u.roomBilling.meterId} · </>}
-                  {u.roomBilling?.vecoAccountNumber && <>VECO {u.roomBilling.vecoAccountNumber} · </>}
+                  {u.roomBilling?.electricMeterId && <>Electric meter {u.roomBilling.electricMeterId} · </>}
+                  {u.roomBilling?.vecoAccountNumber && <>{provider} {u.roomBilling.vecoAccountNumber} · </>}
                   {u.roomBilling?.waterOverrideCentavos != null && (
                     <>Water overridden to <Money c={u.roomBilling.waterOverrideCentavos} /> ({u.roomBilling.waterOverrideReason})</>
                   )}
@@ -168,7 +196,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
       </Section>
 
       <Section title="Caretakers">
-        <p className="text-sm text-th-muted">Caretakers sign in at the normal login page and can only enter water meter readings. They can&apos;t see payments, balances or reports.</p>
+        <p className="text-sm text-th-muted">Caretakers sign in at the normal login page and can only enter meter readings. They can&apos;t see payments, balances or reports.</p>
         <ul className="space-y-2 text-sm">
           {caretakers.length === 0 && <li className="text-th-faint">No caretakers yet.</li>}
           {caretakers.map((c) => (
