@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { runTracked, withActivity } from "@/lib/activity";
 
 // Each serverless instance keeps its own small pool. Vercel can run many
 // instances at once, so a large per-instance pool quickly uses up the
@@ -33,7 +34,33 @@ function createPrismaClient() {
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
   });
-  return new PrismaClient({ adapter } as any);
+  const base = new PrismaClient({ adapter } as any);
+  // Every add / change / removal on tracked models is written to the
+  // account's activity history (lib/activity.ts). Same connection pool.
+  const tracked = base.$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          return withActivity(base, { model, operation, args: args as Record<string, unknown>, query: query as (a: unknown) => Promise<unknown> });
+        },
+      },
+    },
+  });
+  // Interactive transactions: history is written after commit (and dropped
+  // on rollback), reading "before" values through the transaction itself.
+  const trackedTx = tracked.$transaction.bind(tracked) as (...a: unknown[]) => Promise<unknown>;
+  const client = new Proxy(tracked, {
+    get(target, prop, receiver) {
+      if (prop === "$transaction") {
+        return (arg: unknown, opts?: unknown) =>
+          typeof arg === "function"
+            ? runTracked(base, (inner) => trackedTx(inner, opts) as Promise<unknown>, arg as (tx: unknown) => Promise<unknown>)
+            : trackedTx(arg, opts);
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  return client as unknown as PrismaClient;
 }
 
 const globalForPrisma = globalThis as unknown as {

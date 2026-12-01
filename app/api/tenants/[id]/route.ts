@@ -54,3 +54,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { portalPin: _pin, ...safe } = updated as any;
   return NextResponse.json({ ...safe, loginEmail });
 }
+
+/** Move a tenant to the trash (restorable; nothing is erased). Owner/staff only. */
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { handle } = await import("@/lib/collections/http");
+  const { deleteTenant } = await import("@/lib/tenant-trash");
+  return handle((actor) => deleteTenant(actor, id));
+}

@@ -1,7 +1,8 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { Plus, Users, Phone, MapPin } from "lucide-react";
+import { Plus, Users, Phone, MapPin, Trash2 } from "lucide-react";
+import { RestoreTenantButton } from "./trash-buttons";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 
@@ -18,8 +19,10 @@ export default async function TenantsPage() {
     orderBy: { createdAt: "desc" },
   });
 
-  const active = tenants.filter((t) => t.isActive);
-  const inactive = tenants.filter((t) => !t.isActive);
+  const deleted = tenants.filter((t) => t.deletedAt);
+  const shown = tenants.filter((t) => !t.deletedAt);
+  const active = shown.filter((t) => t.isActive);
+  const inactive = shown.filter((t) => !t.isActive);
 
   return (
     <div className="space-y-6">
@@ -61,7 +64,7 @@ export default async function TenantsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-th-line">
-            {tenants.map((tenant) => {
+            {shown.map((tenant) => {
               const lastPayment = tenant.payments[0];
               return (
                 <tr key={tenant.id} className="hover:bg-th-raised transition-colors">
@@ -93,6 +96,26 @@ export default async function TenantsPage() {
           </tbody>
         </table>
       </div>
+
+      {deleted.length > 0 && (
+        <details className="rounded-xl border border-th-line bg-th-surface">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-th-muted">
+            <Trash2 className="mr-1.5 inline h-4 w-4" />Deleted tenants ({deleted.length})
+          </summary>
+          <ul className="divide-y divide-th-line border-t border-th-line">
+            {deleted.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                <span className="min-w-0">
+                  <Link href={`/dashboard/tenants/${t.id}`} className="font-medium text-th-ink hover:text-th-accent">{t.name}</Link>
+                  <span className="text-th-muted"> · {t.unit.property.name} – {t.unit.unitNumber} · deleted {formatDate(t.deletedAt!)}</span>
+                </span>
+                <RestoreTenantButton tenantId={t.id} name={t.name} />
+              </li>
+            ))}
+          </ul>
+          <p className="px-4 pb-3 text-xs text-th-faint">Their bills, payments and contracts are kept. Restore brings them back exactly as they were.</p>
+        </details>
+      )}
     </div>
   );
 }
