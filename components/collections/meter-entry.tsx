@@ -14,18 +14,18 @@ type View = {
 const input = "w-full rounded-lg border border-th-line bg-th-surface px-3 py-2 text-base text-th-ink focus:border-th-accent focus:outline-none";
 
 /** Room-by-room meter reading entry. Used by caretakers and admins. Shows no money. */
-export function MeterEntry({ view, today }: { view: View; today: string }) {
+export function MeterEntry({ view, today, utility = "WATER" }: { view: View; today: string; utility?: "WATER" | "ELECTRICITY" }) {
   return (
     <div className="space-y-3">
       {view.readingFrequency && <p className="text-sm text-th-muted">Reading schedule: {view.readingFrequency}</p>}
       {view.rooms.map((r) => (
-        <RoomReading key={r.unitId} room={r} unitLabel={view.unitLabel} today={today} />
+        <RoomReading key={r.unitId} room={r} unitLabel={view.unitLabel} today={today} utility={utility} />
       ))}
     </div>
   );
 }
 
-function RoomReading({ room, unitLabel, today }: { room: View["rooms"][number]; unitLabel: string; today: string }) {
+function RoomReading({ room, unitLabel, today, utility }: { room: View["rooms"][number]; unitLabel: string; today: string; utility: "WATER" | "ELECTRICITY" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -40,7 +40,7 @@ function RoomReading({ room, unitLabel, today }: { room: View["rooms"][number]; 
       const res = await fetch("/api/caretaker/readings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unitId: room.unitId, readingDate: f.get("readingDate"), value: f.get("value"), isMeterReset: f.get("reset") === "on", notes: f.get("notes") }),
+        body: JSON.stringify({ utility, unitId: room.unitId, readingDate: f.get("readingDate"), value: f.get("value"), isMeterReset: f.get("reset") === "on", notes: f.get("notes") }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setMsg({ ok: false, text: data.error ?? "Could not save" });
@@ -56,7 +56,7 @@ function RoomReading({ room, unitLabel, today }: { room: View["rooms"][number]; 
     <div className="rounded-xl border border-th-line bg-th-surface p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold text-th-ink">Room {room.unitNumber}</h3>
-        <span className="text-xs text-th-muted">{room.meterId ? `Meter ${room.meterId}` : "No meter ID — ask the office"}</span>
+        <span className="text-xs text-th-muted">{room.meterId ? `${utility === "ELECTRICITY" ? "Electric meter" : "Meter"} ${room.meterId}` : "No meter ID — ask the office"}</span>
       </div>
       <p className="mt-1 text-xs text-th-muted">
         {last ? <>Last reading {last.value} {unitLabel} on {formatDateOnly(last.readingDate)}{last.usage != null ? ` (used ${last.usage})` : ""}</> : "No readings yet — the first one sets the starting point."}

@@ -53,17 +53,17 @@ export async function sendStatementNow(actor: Actor, statementId: string) {
   return sendStatementEmail(st.id);
 }
 
-export async function sendVecoReminder(tenant: { tenantId: string; tenantName: string; email: string | null; unitNumber: string; months: string[] }, accountId: string, propertyName: string) {
+export async function sendVecoReminder(tenant: { tenantId: string; tenantName: string; email: string | null; unitNumber: string; months: string[] }, accountId: string, propertyName: string, provider = "VECO") {
   if (!tenant.email) return false;
   const month = tenant.months[tenant.months.length - 1];
   const already = await prisma.vecoReminderLog.findUnique({ where: { tenantId_billingMonth_channel: { tenantId: tenant.tenantId, billingMonth: month, channel: "email" } } });
   if (already) return false;
   const ok = await sendEmail({
     to: tenant.email,
-    subject: `Please upload your VECO receipt for ${formatMonth(month)}`,
+    subject: `Please upload your ${provider} receipt for ${formatMonth(month)}`,
     html: emailLayout(`
       <p>Hi ${escapeHtml(tenant.tenantName)},</p>
-      <p>We don't have your VECO electricity receipt for ${tenant.months.map(formatMonth).map(escapeHtml).join(", ")} (room ${escapeHtml(tenant.unitNumber)}, ${escapeHtml(propertyName)}).</p>
+      <p>We don't have your ${escapeHtml(provider)} electricity receipt for ${tenant.months.map(formatMonth).map(escapeHtml).join(", ")} (room ${escapeHtml(tenant.unitNumber)}, ${escapeHtml(propertyName)}).</p>
       <p>Please upload a photo of the receipt in the tenant portal.</p>
       ${button(`${APP_URL}/tenant/billing#veco`, "Upload receipt")}
     `),

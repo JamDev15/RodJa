@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getMonthLabel, getCurrentMonth } from "@/lib/utils";
 import { computeUnpaidRows } from "@/lib/unpaid";
+import { tenantOutstanding } from "@/lib/ledger-balance";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { GettingStarted } from "@/components/dashboard/getting-started";
@@ -42,6 +43,18 @@ export default async function DashboardPage() {
   const vacantUnits = allUnits.filter((u) => u.status === "vacant").length;
 
   const unpaidRows = computeUnpaidRows(tenants, allPayments, currentMonth, now);
+
+  // Unpaid bills in each tenant's Monthly Bill Tracker (rent, electric, water,
+  // other, carry-over), added up the same way as "Total outstanding" there.
+  const ledgerRows = await prisma.monthlyLedger.findMany({ where: { tenantId: { in: tenants.map((t) => t.id) } } });
+  const ledgerByTenant = new Map<string, typeof ledgerRows>();
+  for (const r of ledgerRows) ledgerByTenant.set(r.tenantId, [...(ledgerByTenant.get(r.tenantId) ?? []), r]);
+  const manilaMonth = (d: Date) => new Date(d.getTime() + 8 * 3600_000).toISOString().slice(0, 7);
+  const billsOwed = tenants
+    .map((t) => ({ t, o: tenantOutstanding(ledgerByTenant.get(t.id) ?? [], manilaMonth(t.moveInDate), manilaMonth(now)) }))
+    .filter((x) => x.o.all > 0.004)
+    .sort((a, b) => b.o.all - a.o.all);
+  const billsOwedTotal = billsOwed.reduce((s, x) => s + x.o.all, 0);
 
   const collected = allPayments.filter((p) => p.status === "approved").reduce((s, p) => s + p.amount, 0);
   const collectedCount = allPayments.filter((p) => p.status === "approved").length;
@@ -143,6 +156,53 @@ export default async function DashboardPage() {
           </table>
         </div>
       </div>
+
+      {/* Monthly Bill Tracker: unpaid bills */}
+      {billsOwed.length > 0 && (
+        <div>
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold text-th-ink">Unpaid bills</h2>
+            <span className="text-sm text-th-faint">
+              {formatCurrency(billsOwedTotal)} · {billsOwed.length} tenant{billsOwed.length === 1 ? "" : "s"} · from each tenant&apos;s Monthly Bill Tracker
+            </span>
+          </div>
+          <div className="rounded-xl border border-th-line overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-th-line bg-th-surface">
+                  <th className="text-left px-4 py-3 text-th-muted font-medium">Tenant</th>
+                  <th className="text-left px-4 py-3 text-th-muted font-medium hidden md:table-cell">Unit</th>
+                  <th className="text-left px-4 py-3 text-th-muted font-medium">What&apos;s unpaid</th>
+                  <th className="text-right px-4 py-3 text-th-muted font-medium">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-th-line">
+                {billsOwed.map(({ t, o }) => (
+                  <tr key={t.id} className="hover:bg-th-raised transition-colors">
+                    <td className="px-4 py-3 text-th-ink font-medium">
+                      <Link href={`/dashboard/tenants/${t.id}`} className="hover:text-th-accent">{t.name}</Link>
+                    </td>
+                    <td className="px-4 py-3 text-th-muted hidden md:table-cell">{t.unit.property.name} – {t.unit.unitNumber}</td>
+                    <td className="px-4 py-3 text-th-muted">
+                      {[
+                        o.rent > 0 && `Rent ${formatCurrency(o.rent)}`,
+                        o.electric > 0 && `Electric ${formatCurrency(o.electric)}`,
+                        o.water > 0 && `Water ${formatCurrency(o.water)}`,
+                        o.other > 0 && `Other ${formatCurrency(o.other)}`,
+                        o.carry > 0 && `Carry-over ${formatCurrency(o.carry)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-th-due">{formatCurrency(o.all)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-th-faint">When a tenant pays, open their page and tap &quot;mark paid&quot; on the bill. It drops off this list.</p>
+        </div>
+      )}
 
       {/* Unpaid / Pending / Overdue Tenants */}
       <div>

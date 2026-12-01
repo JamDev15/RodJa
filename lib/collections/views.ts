@@ -256,6 +256,7 @@ export async function tenantBillingView(actor: Actor, now?: Date) {
     today,
     tenant: { name: tenant.name, unitNumber: tenant.unit.unitNumber, propertyName: tenant.unit.property.name },
     vecoEnabled: profile.vecoEnabled,
+    electricProvider: profile.electricProvider,
     vecoAccountNumber: tenant.unit.roomBilling?.vecoAccountNumber ?? null,
     paymentInstructions: profile.paymentInstructions,
     account,

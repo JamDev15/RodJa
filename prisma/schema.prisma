@@ -130,6 +130,7 @@ model Unit {
   tenants          Tenant[]
   roomBilling      RoomBilling?
   recurringCharges RecurringCharge[]
+  electricReadings ElectricReading[]
   meterReadings    MeterReading[]
 }
 
@@ -689,6 +690,20 @@ model BillingProfile {
   meterAllowance          Decimal? @db.Decimal(12, 3)
   meterExcessRateCentavos Int?
   meterReadingFrequency   String?
+  // DAWSON = the Dawson setup (tiered water, VECO receipts).
+  // CUSTOM = the landlord picks water and electricity options below.
+  setupStyle              String   @default("DAWSON")
+  // Water: TIERED = base + perExtra × (occupants − 1); PER_HEAD = perHead × occupants.
+  waterMode               String   @default("TIERED")
+  waterPerHeadCentavos    Int?
+  // Electricity provider name shown to tenants (receipt tracking).
+  electricProvider        String   @default("VECO")
+  // Electricity billed by room sub-meter: (reading − previous) × the rate the
+  // owner types when approving. Off by default.
+  electricSubmeterEnabled Boolean  @default(false)
+  electricUnitLabel       String   @default("kWh")
+  // Last rate the owner approved with, in pesos per unit (prefills the form).
+  electricLastRate        Decimal? @db.Decimal(12, 4)
   // VECO (tenants pay the utility directly; we only track receipts).
   vecoEnabled             Boolean  @default(false)
   // A month's VECO receipt counts as missing after this day of the next month.
@@ -710,6 +725,7 @@ model RoomBilling {
   unitId                String    @unique
   unit                  Unit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
   meterId               String?
+  electricMeterId       String?
   vecoAccountNumber     String?
   // Administrator override of the occupant-based water charge.
   waterOverrideCentavos Int?
@@ -1375,4 +1391,77 @@ model AccountFeature {
   updatedAt DateTime @updatedAt
 
   @@id([accountId, feature])
+}
+
+// Room electricity sub-meter readings (caretaker or admin entry).
+model ElectricReading {
+  id                String          @id @default(cuid())
+  accountId         String
+  propertyId        String
+  unitId            String
+  unit              Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  meterId           String
+  readingDate       DateTime        @db.Date
+  value             Decimal         @db.Decimal(12, 3)
+  isMeterReset      Boolean         @default(false)
+  previousReadingId String?
+  usage             Decimal?        @db.Decimal(12, 3)
+  status            String          @default("ACTIVE") // ACTIVE | VOID
+  voidReason        String?
+  notes             String?
+  enteredBy         String
+  enteredByRole     String
+  createdAt         DateTime        @default(now())
+  charge            ElectricCharge?
+
+  @@index([unitId, readingDate])
+  @@index([propertyId])
+}
+
+// Proposed electricity charge from one reading's usage. The owner types the
+// rate when approving; approved ones go on the next draft statement once.
+model ElectricCharge {
+  id           String          @id @default(cuid())
+  accountId    String
+  propertyId   String
+  unitId       String
+  tenantId     String?
+  readingId    String          @unique
+  reading      ElectricReading @relation(fields: [readingId], references: [id], onDelete: Restrict)
+  usage        Decimal         @db.Decimal(12, 3)
+  rate         Decimal?        @db.Decimal(12, 4)
+  amountCentavos Int?
+  status       String          @default("PENDING") // PENDING | APPROVED | REJECTED
+  decidedBy    String?
+  decidedAt    DateTime?
+  decisionNote String?
+  chargeId     String?         @unique
+  // The monthly bill this charge was calculated from, when entered that way.
+  billId       String?
+  bill         ElectricBill?   @relation(fields: [billId], references: [id], onDelete: SetNull)
+  emailedAt    DateTime?
+  // Set when the amount went into the monthly ledger (properties without
+  // statement billing) instead of a statement. Statements skip these.
+  ledgerMonth  String?
+  createdAt    DateTime        @default(now())
+
+  @@index([propertyId, status])
+  @@index([tenantId, status])
+}
+
+// One month's main electricity bill for a property: rate = amount ÷ kWh.
+model ElectricBill {
+  id                String           @id @default(cuid())
+  accountId         String
+  propertyId        String
+  billingMonth      String // YYYY-MM the bill is for
+  readingDate       DateTime         @db.Date
+  billAmountCentavos Int
+  billKwh           Decimal          @db.Decimal(12, 3)
+  rate              Decimal          @db.Decimal(12, 4)
+  createdBy         String
+  createdAt         DateTime         @default(now())
+  charges           ElectricCharge[]
+
+  @@index([propertyId, billingMonth])
 }
