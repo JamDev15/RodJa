@@ -9,6 +9,8 @@ import { ContractEditor } from "../contract-editor";
 import { loadTenantOptions } from "../tenant-options";
 import { ContractStatusBadge } from "../status-badge";
 import { ContractActions } from "./contract-actions";
+import { PdfDraft } from "../pdf-draft";
+import { PdfPages } from "@/components/contracts/pdf-pages";
 
 const when = (d: Date) =>
   new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(d);
@@ -38,9 +40,32 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     </div>
   );
 
+  const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
+
+  if (contract.status === "draft" && contract.kind === "pdf") {
+    return (
+      <div className="space-y-6 max-w-3xl">
+        {header}
+        <PdfDraft
+          ownerName={contract.account.ownerName}
+          tenantName={contract.tenant.name}
+          initial={{
+            id: contract.id,
+            title: contract.title,
+            startDate: iso(contract.startDate),
+            endDate: iso(contract.endDate),
+            monthlyRent: contract.monthlyRent != null ? String(contract.monthlyRent) : "",
+            deposit: contract.deposit != null ? String(contract.deposit) : "",
+            signEveryPage: contract.signEveryPage,
+            pageCount: contract.pageCount ?? 1,
+          }}
+        />
+      </div>
+    );
+  }
+
   if (contract.status === "draft") {
     const tenants = await loadTenantOptions(accountId, contract.tenantId);
-    const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
     return (
       <div className="space-y-6 max-w-3xl">
         {header}
@@ -106,7 +131,19 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
           {contract.monthlyRent != null && <p className="text-th-muted">Rent: <span className="text-th-ink">{formatCurrency(contract.monthlyRent)}/mo</span></p>}
           {contract.deposit != null && <p className="text-th-muted">Deposit: <span className="text-th-ink">{formatCurrency(contract.deposit)}</span></p>}
         </div>
-        <pre className="max-h-[480px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-black/30 p-4 font-sans text-sm leading-relaxed text-th-ink/80">{contract.body}</pre>
+        {contract.kind === "pdf" ? (
+          <>
+            <p className="text-sm text-th-muted">
+              Uploaded PDF, {contract.pageCount} page{contract.pageCount === 1 ? "" : "s"} · signatures on {contract.signEveryPage ? "every page" : "the last page"}
+              {contract.tenantPagesSigned ? ` · tenant signed ${contract.tenantPagesSigned} page${contract.tenantPagesSigned === 1 ? "" : "s"} one by one` : ""}
+            </p>
+            <div className="max-h-[70vh] overflow-y-auto rounded-xl bg-th-raised p-3">
+              <PdfPages key={contract.status} url={`/api/contracts/${contract.id}/pdf?inline=1`} pageCount={contract.pageCount ?? undefined} />
+            </div>
+          </>
+        ) : (
+          <pre className="max-h-[480px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-black/30 p-4 font-sans text-sm leading-relaxed text-th-ink/80">{contract.body}</pre>
+        )}
         {contract.documentHash && (
           <p className="break-all text-[11px] text-th-faint">Document fingerprint (SHA-256): {contract.documentHash}</p>
         )}

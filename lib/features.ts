@@ -78,10 +78,11 @@ export const FEATURES: FeatureInfo[] = [
   },
   {
     key: "contracts", label: "Contracts", href: "/dashboard/contracts", optional: true,
-    summary: "Lease contracts tenants sign online.",
+    summary: "Lease contracts tenants sign online, typed or uploaded as PDF.",
     details: [
-      "Send a lease contract to a tenant; they read and sign it from their phone.",
-      "The signed PDF is stored and can be downloaded anytime.",
+      "Write a lease from the ready-made template, or upload your own PDF (drag and drop).",
+      "You sign first, then the tenant reads and signs from their phone, with no account needed. For an uploaded PDF you can choose signatures on every page or only the last page.",
+      "When the tenant signs, you and the tenant both get the signed PDF by email. It can also be downloaded anytime.",
     ],
   },
   {

@@ -2,6 +2,8 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import type { Account, Contract, Property, Tenant, Unit } from "@prisma/client";
 import { buildContractPdf, type ContractPdfInput } from "@/lib/pdf";
+import { buildUploadedContractPdf } from "@/lib/contract-pdf";
+import { readFileBytes } from "@/lib/collections/files";
 import { APP_URL, sendContractForSignature, sendSignedContract } from "@/lib/email";
 import { logMessage } from "@/lib/message-log";
 import { sendPushToAccount } from "@/lib/push";
@@ -61,7 +63,32 @@ export function toPdfInput(c: ContractFull): ContractPdfInput {
   };
 }
 
+/** Fingerprint of an uploaded-PDF contract: its title plus the file's own SHA-256. */
+export function pdfContractHash(title: string, fileSha256: string): string {
+  return contractHash(title, `pdf:${fileSha256}`);
+}
+
+/** The original uploaded PDF of a "pdf" contract, exactly as the owner uploaded it. */
+export async function contractOriginalPdf(c: Pick<Contract, "accountId" | "sourceFileId">): Promise<Uint8Array | null> {
+  if (!c.sourceFileId) return null;
+  const file = await prisma.storedFile.findFirst({
+    where: { id: c.sourceFileId, accountId: c.accountId, purpose: "CONTRACT_DOCUMENT" },
+    select: { storage: true, objectPath: true, data: true },
+  });
+  return file ? readFileBytes(file) : null;
+}
+
+/**
+ * The contract as a PDF with whatever signatures it has so far. Typed
+ * contracts are laid out from their text; uploaded ones are the original
+ * pages with the signatures stamped on.
+ */
 export async function contractPdf(c: ContractFull): Promise<Buffer> {
+  if (c.kind === "pdf") {
+    const original = await contractOriginalPdf(c);
+    if (!original) throw new Error(`Contract ${c.id}: the uploaded PDF could not be read from storage`);
+    return buildUploadedContractPdf(original, toPdfInput(c), { signEveryPage: c.signEveryPage, tenantPagesSigned: c.tenantPagesSigned });
+  }
   return buildContractPdf(toPdfInput(c));
 }
 

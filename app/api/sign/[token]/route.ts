@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getClientIp, isRateLimited, recordFailedAttempt } from "@/lib/rate-limit";
 import { signContractSchema, formatZodError } from "@/lib/validations";
 import { contractInclude, deliverSignedCopies } from "@/lib/contracts";
+import { pagesSignedComplete } from "@/lib/contract-pdf";
 
 /**
  * Tenant e-signature. Public (no login): the unguessable token in the link
@@ -29,6 +30,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const parsed = signContractSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
 
+  // Uploaded PDFs: the tenant confirms each page that carries a signature.
+  if (contract.kind === "pdf" && !pagesSignedComplete(parsed.data.pagesSigned, contract.pageCount ?? 0, contract.signEveryPage)) {
+    return NextResponse.json({ error: contract.signEveryPage ? "Please sign every page first." : "Please sign the last page first." }, { status: 400 });
+  }
+
   // Conditional update guards against a double-submit racing itself.
   const { count } = await prisma.contract.updateMany({
     where: { id: contract.id, status: "sent" },
@@ -39,6 +45,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
       tenantSignedAt: new Date(),
       tenantSignedIp: ip,
       tenantUserAgent: req.headers.get("user-agent")?.slice(0, 300) ?? null,
+      tenantPagesSigned: contract.kind === "pdf" ? parsed.data.pagesSigned?.length ?? null : null,
     },
   });
   if (count === 0) return NextResponse.json({ error: "Already signed." }, { status: 409 });
