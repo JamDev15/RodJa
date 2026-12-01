@@ -47,7 +47,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
   const electricFields: Field[] = custom
     ? [
         { name: "electricProvider", label: "Electricity provider", type: "text" as const, defaultValue: provider, placeholder: "e.g. VECO, MERALCO, CEBECO" },
-        { name: "electricSubmeterEnabled", label: "Bill electricity by room sub-meter", type: "checkbox" as const, defaultValue: profile.electricSubmeterEnabled, hint: "Enter each room's reading; you type the rate per kWh when approving. Charge = (this reading − last reading) × rate." },
+        { name: "electricSubmeterEnabled", label: "Bill electricity by room sub-meter", type: "checkbox" as const, defaultValue: profile.electricSubmeterEnabled, hint: "Only needed for twice-monthly statements. For the monthly electric bill (bill ÷ kWh × each room's usage), use the \"Electric bill\" tab above." },
         { name: "electricUnitLabel", label: "Sub-meter unit", type: "text" as const, defaultValue: profile.electricUnitLabel },
         { name: "vecoEnabled", label: `Tenants pay ${provider} directly: track their receipts`, type: "checkbox" as const, defaultValue: profile.vecoEnabled, hint: "Use this instead of sub-meter billing when tenants have their own account with the provider." },
         { name: "vecoReceiptDueDay", label: "A month's receipt is due by this day of the next month", type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },

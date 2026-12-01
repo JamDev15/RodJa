@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentMonth } from "@/lib/utils";
+import { paymentMethodsFor } from "@/lib/payment-methods";
 
 export async function GET() {
   const session = await auth();
@@ -20,6 +21,7 @@ export async function GET() {
   return NextResponse.json({
     rentAmount: tenant.unit.rentAmount,
     currentPayment: tenant.payments[0] ?? null,
+    methods: await paymentMethodsFor(tenant.unit.property.accountId),
     account: {
       gcashNumber: tenant.unit.property.account.gcashNumber,
       mayaNumber: tenant.unit.property.account.mayaNumber,

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import Link from "next/link";
-import { History } from "lucide-react";
+import { History, QrCode } from "lucide-react";
 
 interface Account {
   id: string;
@@ -24,9 +24,6 @@ export function SettingsForm({ account }: { account: Account | null }) {
     name: account?.name ?? "",
     ownerName: account?.ownerName ?? "",
     phone: account?.phone ?? "",
-    gcashNumber: account?.gcashNumber ?? "",
-    mayaNumber: account?.mayaNumber ?? "",
-    bankDetails: account?.bankDetails ?? "",
   });
 
   async function handleSubmit(e: { preventDefault(): void }) {
@@ -69,26 +66,14 @@ export function SettingsForm({ account }: { account: Account | null }) {
       </div>
 
       {/* Payment Methods */}
-      <div className="rounded-xl border border-th-line bg-th-surface p-6 space-y-4">
-        <div>
-          <h2 className="font-semibold text-th-ink">Payment Methods</h2>
-          <p className="text-xs text-th-faint mt-0.5">These details will be shown to your tenants in their portal</p>
+      <Link href="/dashboard/settings/payment-methods" className="flex items-center gap-3 rounded-xl border border-th-line bg-th-surface p-6 hover:bg-th-raised">
+        <QrCode className="h-6 w-6 shrink-0 text-th-brand" />
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold text-th-ink">Payment methods</h2>
+          <p className="text-xs text-th-faint mt-0.5">GCash, Maya and bank accounts with QR codes, shown to tenants when they pay.</p>
         </div>
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label>GCash Number</Label>
-            <Input value={form.gcashNumber} onChange={(e) => setForm({ ...form, gcashNumber: e.target.value })} placeholder="09xx-xxx-xxxx" />
-          </div>
-          <div className="space-y-2">
-            <Label>Maya Number</Label>
-            <Input value={form.mayaNumber} onChange={(e) => setForm({ ...form, mayaNumber: e.target.value })} placeholder="09xx-xxx-xxxx" />
-          </div>
-          <div className="space-y-2">
-            <Label>Bank Account Details</Label>
-            <Input value={form.bankDetails} onChange={(e) => setForm({ ...form, bankDetails: e.target.value })} placeholder="BDO – 1234567890 – Juan dela Cruz" />
-          </div>
-        </div>
-      </div>
+        <span className="text-sm font-medium text-th-accent">Manage →</span>
+      </Link>
 
       <Link href="/dashboard/settings/activity" className="flex items-center gap-3 rounded-xl border border-th-line bg-th-surface p-6 hover:bg-th-raised">
         <History className="h-6 w-6 shrink-0 text-th-brand" />

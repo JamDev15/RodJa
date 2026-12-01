@@ -21,9 +21,11 @@ export async function PATCH(req: Request) {
       name: name || undefined,
       ownerName: ownerName || undefined,
       phone: phone || null,
-      gcashNumber: gcashNumber || null,
-      mayaNumber: mayaNumber || null,
-      bankDetails: bankDetails || null,
+      // Left out of the request = unchanged (they're kept in step with
+      // Settings › Payment methods now).
+      ...(gcashNumber !== undefined ? { gcashNumber: gcashNumber || null } : {}),
+      ...(mayaNumber !== undefined ? { mayaNumber: mayaNumber || null } : {}),
+      ...(bankDetails !== undefined ? { bankDetails: bankDetails || null } : {}),
     },
   });
   return NextResponse.json(updated);
