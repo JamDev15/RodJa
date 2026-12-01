@@ -11,6 +11,7 @@ import { computeStatementTotals, settlementStatus } from "@/lib/collections/stat
 import { excessProposal } from "@/lib/collections/meters";
 import { expectedVecoMonths } from "@/lib/collections/veco";
 import { electricAmountCentavos, parseRate, rateFromBill } from "@/lib/collections/electric";
+import { tenantOutstanding } from "@/lib/ledger-balance";
 
 const DAWSON = {
   cycles: [{ key: "A", day: 15 }, { key: "B", day: 30 }],
@@ -302,4 +303,19 @@ test("checklist template text: '*' marks required, blank lines ignored, limits e
   assert.deepEqual(items, [{ label: "Keys returned", required: true }, { label: "Room photos", required: false }, { label: "Final reading", required: true }]);
   assert.equal(itemsToLines(items), "* Keys returned\nRoom photos\n* Final reading");
   assert.throws(() => parseItemLines("   \n "), /at least one/);
+});
+
+test("monthly bill tracker: outstanding = unpaid bills from move-in to this month; paid bills drop off", () => {
+  const row = (month: string, over: Record<string, unknown> = {}) => ({
+    month, rentAmount: 0, rentPaidAmount: null, rentPaid: true, electricAmount: null, electricPaidAmount: null, electricPaid: false,
+    waterAmount: null, waterPaidAmount: null, waterPaid: false, otherAmount: null, otherPaidAmount: null, otherPaid: false, balance: 0, balancePaid: false, ...over,
+  });
+  const nov = row("2026-11", { electricAmount: 582.78 });
+  const dec = row("2026-12", { rentAmount: 8000, rentPaid: false, rentPaidAmount: 3000 });
+  const old = row("2026-05", { rentAmount: 8000, rentPaid: false });
+  const o = tenantOutstanding([nov, dec, old], "2026-09", "2026-12");
+  assert.equal(o.electric, 582.78);
+  assert.equal(o.rent, 5000, "partial payment counts");
+  assert.equal(o.all, 5582.78, "months before move-in are ignored");
+  assert.equal(tenantOutstanding([{ ...nov, electricPaid: true }], "2026-09", "2026-12").all, 0, "marked paid → nothing owed");
 });
