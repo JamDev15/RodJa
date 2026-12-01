@@ -53,6 +53,7 @@ CREATE TABLE "ElectricCharge" (
     "chargeId" TEXT,
     "billId" TEXT,
     "emailedAt" TIMESTAMP(3),
+    "ledgerMonth" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "ElectricCharge_pkey" PRIMARY KEY ("id")
 );

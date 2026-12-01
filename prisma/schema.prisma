@@ -1432,6 +1432,9 @@ model ElectricCharge {
   billId       String?
   bill         ElectricBill?   @relation(fields: [billId], references: [id], onDelete: SetNull)
   emailedAt    DateTime?
+  // Set when the amount went into the monthly ledger (properties without
+  // statement billing) instead of a statement. Statements skip these.
+  ledgerMonth  String?
   createdAt    DateTime        @default(now())
 
   @@index([propertyId, status])

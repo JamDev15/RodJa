@@ -38,13 +38,17 @@ export interface ElectricReadingInput {
   notes?: string | null;
 }
 
-export async function addElectricReading(actor: Actor, input: ElectricReadingInput) {
+export async function addElectricReading(actor: Actor, input: ElectricReadingInput, opts: { fromBillSheet?: boolean } = {}) {
   const unit = await prisma.unit.findUnique({ where: { id: input.unitId }, include: { property: true, roomBilling: true } });
   if (!unit) throw notFound("Room not found");
   await requireMeterAccess(actor, unit.propertyId);
-  const profile = await getProfile(unit.propertyId);
-  if (!profile?.enabled) throw invalid("Collections billing is turned off for this property");
-  if (!profile.electricSubmeterEnabled) throw invalid("Electricity sub-meter billing is turned off for this property");
+  const found = await getProfile(unit.propertyId);
+  // The bill sheet also works for properties on the monthly ledger (no statement billing).
+  if (!opts.fromBillSheet) {
+    if (!found?.enabled) throw invalid("Collections billing is turned off for this property");
+    if (!found.electricSubmeterEnabled) throw invalid("Electricity sub-meter billing is turned off for this property");
+  }
+  const profile = { timezone: found?.timezone ?? "Asia/Manila" };
   const meterId = unit.roomBilling?.electricMeterId;
   if (!meterId) throw invalid("This room has no electric meter ID yet. Ask the administrator to add it");
   if (!isValidDate(input.readingDate)) throw invalid("Reading date must be YYYY-MM-DD");
@@ -249,6 +253,7 @@ export async function billSheetView(actor: Actor, propertyId: string) {
     unitId: u.id,
     unitNumber: u.unitNumber,
     meterId: u.roomBilling?.electricMeterId ?? null,
+    tenantId: u.tenants[0]?.id ?? null,
     tenantName: u.tenants[0]?.name ?? null,
     hasEmail: !!u.tenants[0]?.email,
     lastValue: u.electricReadings[0]?.value.toString() ?? null,
@@ -269,9 +274,11 @@ const READING_RE = /^\d{1,9}(\.\d{1,3})?$/;
 
 export async function submitElectricBill(actor: Actor, propertyId: string, input: BillSheetInput) {
   const property = await adminProperty(actor, propertyId);
-  const profile = await getProfile(propertyId);
-  if (!profile?.enabled) throw invalid("Turn on statement billing for this property first");
-  if (!profile.electricSubmeterEnabled) throw invalid("Turn on \"Bill electricity by room sub-meter\" in Setup first");
+  const found = await getProfile(propertyId);
+  // Statement billing on → charges go on the next statement.
+  // Otherwise → the amount goes in the Electric column of the monthly ledger.
+  const mode: "STATEMENT" | "LEDGER" = found?.enabled ? "STATEMENT" : "LEDGER";
+  const profile = { timezone: found?.timezone ?? "Asia/Manila" };
 
   const amountText = String(input.billAmount ?? "").replace(/[₱,\s]/g, "");
   if (!/^\d{1,9}(\.\d{1,2})?$/.test(amountText)) throw invalid("Enter the bill amount, e.g. 3,307.25");
@@ -294,7 +301,6 @@ export async function submitElectricBill(actor: Actor, propertyId: string, input
     const room = sheet.get(r.unitId);
     if (!room) throw notFound("Room not found");
     const label = `Room ${room.unitNumber}`;
-    if (!room.meterId) throw invalid(`${label} has no electric sub-meter ID. Add it in Setup → Rooms`);
     const nv = r.newValue!.trim();
     if (!READING_RE.test(nv)) throw invalid(`${label}: new reading must be a number`);
     const old = room.lastValue ?? (r.oldValue ?? "").trim();
@@ -305,6 +311,21 @@ export async function submitElectricBill(actor: Actor, propertyId: string, input
     }
     if (new D(nv).lt(old)) throw invalid(`${label}: new reading (${nv}) is lower than the old one (${old})`);
     if (room.lastDate && readingDate <= room.lastDate) throw invalid(`${label} already has a reading on ${room.lastDate}. Use a later date`);
+    if (mode === "LEDGER" && r.include !== false && room.tenantId) {
+      const row = await prisma.monthlyLedger.findUnique({ where: { tenantId_month: { tenantId: room.tenantId, month: billingMonth } } });
+      if (row && (row.electricPaid || (row.electricPaidAmount ?? 0) > 0)) {
+        throw invalid(`${label}: electricity for ${billingMonth} is already marked paid in the Monthly Bill Tracker`);
+      }
+    }
+  }
+  // Rooms without a sub-meter ID get one automatically.
+  for (const r of rows) {
+    const room = sheet.get(r.unitId)!;
+    if (!room.meterId) {
+      const id = `EM-${room.unitNumber}`;
+      await prisma.roomBilling.upsert({ where: { unitId: r.unitId }, update: { electricMeterId: id }, create: { unitId: r.unitId, electricMeterId: id } });
+      room.meterId = id;
+    }
   }
 
   const bill = await prisma.electricBill.create({
@@ -316,9 +337,9 @@ export async function submitElectricBill(actor: Actor, propertyId: string, input
     const room = sheet.get(r.unitId)!;
     if (!room.lastValue) {
       // First reading for this room: record the old value as the starting point.
-      await addElectricReading(actor, { unitId: r.unitId, readingDate: previousDay(readingDate), value: r.oldValue!.trim(), notes: "Starting reading (bill sheet)" });
+      await addElectricReading(actor, { unitId: r.unitId, readingDate: previousDay(readingDate), value: r.oldValue!.trim(), notes: "Starting reading (bill sheet)" }, { fromBillSheet: true });
     }
-    const { reading, chargeProposalId } = await addElectricReading(actor, { unitId: r.unitId, readingDate, value: r.newValue!.trim(), notes: `Bill ${billingMonth}` });
+    const { reading, chargeProposalId } = await addElectricReading(actor, { unitId: r.unitId, readingDate, value: r.newValue!.trim(), notes: `Bill ${billingMonth}` }, { fromBillSheet: true });
     const usage = reading.usage ?? new D(0);
     const amount = electricAmountCentavos(usage, rate);
     if (!chargeProposalId) {
@@ -336,8 +357,18 @@ export async function submitElectricBill(actor: Actor, propertyId: string, input
         where: { id: proposal.id },
         data: note
           ? { status: "REJECTED", rate, amountCentavos: amount, billId: bill.id, decidedBy: actor.id, decidedAt: new Date(), decisionNote: note }
-          : { status: "APPROVED", rate, amountCentavos: amount, billId: bill.id, decidedBy: actor.id, decidedAt: new Date() },
+          : { status: "APPROVED", rate, amountCentavos: amount, billId: bill.id, decidedBy: actor.id, decidedAt: new Date(), ledgerMonth: mode === "LEDGER" ? billingMonth : null },
       });
+      if (!note && mode === "LEDGER") {
+        // Fill the Electric column of that month's row in the Monthly Bill Tracker.
+        // A new row holds only the electricity: rent for that month isn't
+        // assumed owed (it may have been paid or tracked elsewhere).
+        await tx.monthlyLedger.upsert({
+          where: { tenantId_month: { tenantId: proposal.tenantId!, month: billingMonth } },
+          update: { electricAmount: amount / 100, electricPaid: false },
+          create: { tenantId: proposal.tenantId!, month: billingMonth, rentAmount: 0, rentPaid: true, electricAmount: amount / 100, notes: "Electricity from the electric bill. Edit this row to add rent if needed." },
+        });
+      }
       await audit(tx, actor, {
         entityType: "ElectricCharge",
         entityId: proposal.id,
@@ -349,7 +380,8 @@ export async function submitElectricBill(actor: Actor, propertyId: string, input
     });
     results.push({ unitNumber: room.unitNumber, tenantName: room.tenantName, usage: usage.toString(), amountCentavos: amount, charged: !note, note, chargeId: proposal.id });
   }
-  await prisma.billingProfile.update({ where: { propertyId }, data: { electricLastRate: rate } });
+  // Remember the rate (only where billing settings exist; ledger properties may have none).
+  await prisma.billingProfile.updateMany({ where: { propertyId }, data: { electricLastRate: rate } });
 
   let emailed = 0;
   if (input.sendEmail !== false) {
@@ -358,7 +390,7 @@ export async function submitElectricBill(actor: Actor, propertyId: string, input
     }
   }
   const chargedTotal = results.filter((r) => r.charged).reduce((s, r) => s + r.amountCentavos, 0);
-  return { billId: bill.id, rate: rate.toString(), results, chargedTotalCentavos: chargedTotal, emailed };
+  return { billId: bill.id, mode, rate: rate.toString(), results, chargedTotalCentavos: chargedTotal, emailed };
 }
 
 /** Email one tenant their electricity breakdown. Once per charge. Never throws. */
@@ -389,7 +421,7 @@ export async function sendElectricNotice(chargeId: string): Promise<boolean> {
         ${c.bill ? row("Rate", `${formatCentavos(c.bill.billAmountCentavos)} ÷ ${c.bill.billKwh.toString()} ${escapeHtml(unitLabel)} = ₱${c.rate?.toString()} per ${escapeHtml(unitLabel)}`) : row("Rate", `₱${c.rate?.toString()} per ${escapeHtml(unitLabel)}`)}
         ${row("Your electricity", formatCentavos(c.amountCentavos), true)}
       </table>
-      <p>This will be added to your next statement.</p>
+      <p>${c.ledgerMonth ? `This is added to your ${escapeHtml(formatMonth(c.ledgerMonth))} bill.` : "This will be added to your next statement."}</p>
     `);
     const ok = await sendEmail({
       to: tenant.email,

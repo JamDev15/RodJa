@@ -216,6 +216,38 @@ function run() {
       assert.equal(lines.length, 6);
     });
 
+    test("monthly ledger property (no statement billing): fills the Electric column of the bill month", async () => {
+      const prop = await prisma.property.create({ data: { accountId: admin.accountId, name: "Ledger building (test)", address: "Cebu", type: "apartment" } });
+      const u1 = (await prisma.unit.create({ data: { propertyId: prop.id, unitNumber: "L1", rentAmount: 5000, status: "occupied" } })).id;
+      const u2 = (await prisma.unit.create({ data: { propertyId: prop.id, unitNumber: "L2", rentAmount: 4000, status: "occupied" } })).id;
+      const t1 = await prisma.tenant.create({ data: { unitId: u1, name: "Ledger One", email: null, phone: `+63920${tag}1`.slice(0, 30), moveInDate: new Date("2026-09-01T00:00:00+08:00"), portalPin: "x" } });
+      const t2 = await prisma.tenant.create({ data: { unitId: u2, name: "Ledger Two", email: null, phone: `+63920${tag}2`.slice(0, 30), moveInDate: new Date("2026-09-01T00:00:00+08:00"), portalPin: "x" } });
+      // Row for L1 already exists (rent entered by hand); L2 has none yet.
+      await prisma.monthlyLedger.create({ data: { tenantId: t1.id, month: "2026-11", rentAmount: 5000, rentPaid: true, rentPaidAmount: 5000 } });
+      const res = await electric.submitElectricBill(admin, prop.id, {
+        billAmount: "3,307.25", billKwh: "227", billingMonth: "2026-11", readingDate: "2026-12-01",
+        rooms: [{ unitId: u1, oldValue: "1416", newValue: "1456" }, { unitId: u2, oldValue: "1013", newValue: "1057" }],
+      });
+      assert.equal(res.mode, "LEDGER");
+      const l1 = await prisma.monthlyLedger.findUniqueOrThrow({ where: { tenantId_month: { tenantId: t1.id, month: "2026-11" } } });
+      assert.equal(l1.electricAmount, 582.78);
+      assert.equal(l1.rentPaid, true, "existing rent payment untouched");
+      const l2 = await prisma.monthlyLedger.findUniqueOrThrow({ where: { tenantId_month: { tenantId: t2.id, month: "2026-11" } } });
+      assert.equal(l2.electricAmount, 641.05);
+      assert.equal(l2.rentAmount, 0, "a new row holds only the electricity; rent isn't assumed owed");
+      assert.equal(l2.rentPaid, true);
+      assert.ok((await prisma.roomBilling.findUniqueOrThrow({ where: { unitId: u1 } })).electricMeterId, "meter id assigned automatically");
+      // Ledger charges never go on a statement, even if statement billing is turned on later.
+      const c = await prisma.electricCharge.findFirstOrThrow({ where: { tenantId: t1.id } });
+      assert.equal(c.ledgerMonth, "2026-11");
+      // A month already marked paid is protected.
+      await prisma.monthlyLedger.update({ where: { id: l1.id }, data: { electricPaid: true, electricPaidAmount: 582.78 } });
+      await assert.rejects(
+        electric.submitElectricBill(admin, prop.id, { billAmount: "100", billKwh: "10", billingMonth: "2026-11", readingDate: "2026-12-05", rooms: [{ unitId: u1, newValue: "1460" }] }),
+        /already marked paid/,
+      );
+    });
+
     test("turning sub-meter billing off blocks new readings", async () => {
       await profile.upsertProfile(admin, propertyId, { electricSubmeterEnabled: false });
       await assert.rejects(electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2027-01-10", value: "1300" }), /turned off/);

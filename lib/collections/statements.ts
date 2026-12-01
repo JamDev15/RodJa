@@ -195,7 +195,7 @@ async function generateForTenant(
   }
 
   // Approved electricity sub-meter charges not yet on any bill.
-  const electric = await tx.electricCharge.findMany({ where: { tenantId: tenant.id, status: "APPROVED", chargeId: null, amountCentavos: { gt: 0 } } });
+  const electric = await tx.electricCharge.findMany({ where: { tenantId: tenant.id, status: "APPROVED", chargeId: null, ledgerMonth: null, amountCentavos: { gt: 0 } } });
   for (const e of electric) {
     rows.push({
       accountId: profile.accountId,

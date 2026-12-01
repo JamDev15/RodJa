@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 
-type Room = { unitId: string; unitNumber: string; meterId: string | null; tenantName: string | null; hasEmail: boolean; lastValue: string | null; lastDate: string | null };
+type Room = { unitId: string; unitNumber: string; meterId: string | null; tenantId?: string | null; tenantName: string | null; hasEmail: boolean; lastValue: string | null; lastDate: string | null };
 
 const input = "w-full rounded-lg border border-th-line bg-th-surface px-3 py-2 text-base text-th-ink focus:border-th-accent focus:outline-none";
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -19,7 +19,7 @@ const num = (s: string) => {
  * (new − old) × rate. The figures shown here are a preview; the server
  * recalculates everything when you approve.
  */
-export function ElectricBillSheet({ propertyId, rooms, unit, defaultMonth, today }: { propertyId: string; rooms: Room[]; unit: string; defaultMonth: string; today: string }) {
+export function ElectricBillSheet({ propertyId, rooms, unit, defaultMonth, today, mode = "STATEMENT" }: { propertyId: string; rooms: Room[]; unit: string; defaultMonth: string; today: string; mode?: "STATEMENT" | "LEDGER" }) {
   const router = useRouter();
   const [amount, setAmount] = useState("");
   const [kwh, setKwh] = useState("");
@@ -73,7 +73,7 @@ export function ElectricBillSheet({ propertyId, rooms, unit, defaultMonth, today
       if (!res.ok) throw new Error(data.error ?? "Could not save");
       toast({
         title: `Electricity billed: ${peso((data.chargedTotalCentavos ?? 0) / 100)}`,
-        description: `${data.results.filter((r: { charged: boolean }) => r.charged).length} rooms at ₱${data.rate}/${unit}. ${sendEmail ? `${data.emailed} tenants emailed. ` : ""}Added to their next statements.`,
+        description: `${data.results.filter((r: { charged: boolean }) => r.charged).length} rooms at ₱${data.rate}/${unit}. ${sendEmail ? `${data.emailed} tenants emailed. ` : ""}${data.mode === "LEDGER" ? `Added to the ${month} row of each tenant's Monthly Bill Tracker.` : "Added to their next statements."}`,
         variant: "success",
       });
       setAmount("");
@@ -142,14 +142,13 @@ export function ElectricBillSheet({ propertyId, rooms, unit, defaultMonth, today
                   <span className="block text-xs text-th-muted">
                     {r.tenantName ?? "Vacant"}
                     {r.tenantName && !r.hasEmail ? " · no email" : ""}
-                    {!r.meterId ? " · no meter ID" : ""}
                   </span>
                 </td>
                 <td className="py-2 pr-2">
                   <input className={input} inputMode="decimal" value={row.old} readOnly={!!r.lastValue} title={r.lastValue ? `Last recorded ${r.lastDate}` : "First reading: type the old value"} onChange={(e) => set(r.unitId, { old: e.target.value })} />
                 </td>
                 <td className="py-2 pr-2">
-                  <input className={input} inputMode="decimal" placeholder={r.lastValue ? `≥ ${r.lastValue}` : ""} value={row.next} disabled={!r.meterId} onChange={(e) => set(r.unitId, { next: e.target.value })} />
+                  <input className={input} inputMode="decimal" placeholder={r.lastValue ? `≥ ${r.lastValue}` : ""} value={row.next} onChange={(e) => set(r.unitId, { next: e.target.value })} />
                 </td>
                 <td className={`py-2 pr-2 text-right tabular-nums ${usage != null && usage < 0 ? "text-th-danger" : ""}`}>{usage != null ? `${usage} ${unit}` : "—"}</td>
                 <td className="py-2 text-right font-semibold tabular-nums">{row.include && amt != null ? peso(amt) : "—"}</td>
@@ -176,7 +175,12 @@ export function ElectricBillSheet({ propertyId, rooms, unit, defaultMonth, today
       <Button onClick={submit} disabled={!ready || busy} className="w-full sm:w-auto">
         {busy ? "Saving…" : `Approve and send${charged.length ? ` (${peso(totalAmt)})` : ""}`}
       </Button>
-      <p className="text-xs text-th-faint">Charges go on each tenant&apos;s next statement. Untick a room to record its reading without charging it this month.</p>
+      <p className="text-xs text-th-faint">
+        {mode === "LEDGER"
+          ? "Each amount goes in the Electric column of the tenant's Monthly Bill Tracker for the \"Bill for\" month, so it also shows on your dashboard."
+          : "Charges go on each tenant's next statement."}{" "}
+        Untick a room to record its reading without charging it this month.
+      </p>
     </div>
   );
 }
