@@ -180,6 +180,7 @@ model Tenant {
   leaseDocuments           LeaseDocument[]
   moveOut                  MoveOut?
   messageThreads           MessageThread[]
+  channelMemberships ChannelMember[]
 }
 
 model Payment {
@@ -1464,4 +1465,84 @@ model ElectricBill {
   charges           ElectricCharge[]
 
   @@index([propertyId, billingMonth])
+}
+
+// ─── Channels: group chats with tenants ─────────────────────────────────────
+
+// A group chat the owner creates (name, optional photo) and adds tenants to.
+// Owner and staff of the account see every channel; tenants only the ones
+// they're members of.
+model Channel {
+  id             String            @id @default(cuid())
+  accountId      String
+  name           String
+  description    String?
+  photoFileId    String? // StoredFile, purpose CHANNEL_PHOTO
+  tenantsCanPost Boolean           @default(true)
+  archivedAt     DateTime?
+  lastMessageAt  DateTime?
+  adminReadAt    DateTime? // owner/staff last opened it (shared)
+  createdById    String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  members        ChannelMember[]
+  messages       ChannelMessage[]
+  schedules      ChannelSchedule[]
+
+  @@index([accountId, lastMessageAt])
+}
+
+model ChannelMember {
+  id         String    @id @default(cuid())
+  channelId  String
+  channel    Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lastReadAt DateTime?
+  addedAt    DateTime  @default(now())
+
+  @@unique([channelId, tenantId])
+  @@index([tenantId])
+}
+
+// Shows once sentAt has passed: a scheduled post is a row with a future sentAt.
+model ChannelMessage {
+  id               String    @id @default(cuid())
+  channelId        String
+  channel          Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  senderRole       String // ADMIN | TENANT
+  senderId         String
+  senderName       String
+  body             String
+  attachmentFileId String? // StoredFile, purpose CHANNEL_ATTACHMENT
+  source           String    @default("MANUAL") // MANUAL | SCHEDULED | AUTOMATIC
+  scheduleId       String?
+  sentAt           DateTime  @default(now())
+  emailMembers     Boolean   @default(false)
+  notifiedAt       DateTime?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([scheduleId, sentAt])
+  @@index([channelId, sentAt])
+  @@index([attachmentFileId])
+}
+
+// Automatic update: the same message posted every week or every month.
+model ChannelSchedule {
+  id           String   @id @default(cuid())
+  channelId    String
+  channel      Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  body         String
+  frequency    String // WEEKLY | MONTHLY
+  dayOfWeek    Int? // 0 = Sunday
+  dayOfMonth   Int? // 1–28, or 31 = last day of the month
+  hour         Int // 0–23, Manila time
+  emailMembers Boolean  @default(false)
+  nextRunAt    DateTime
+  active       Boolean  @default(true)
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  @@index([active, nextRunAt])
 }

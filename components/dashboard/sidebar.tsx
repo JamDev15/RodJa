@@ -6,7 +6,7 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard, Building2, Users, CreditCard, Bell,
   Settings, LogOut, ChevronRight, Globe, Receipt, Home, HelpCircle, Menu, X, ArrowLeft,
-  History, Zap, FileSignature, Workflow, Wallet, ClipboardList } from "lucide-react";
+  History, Zap, FileSignature, Workflow, Wallet, ClipboardList, MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
 
@@ -18,6 +18,7 @@ const navItems = [
   { href: "/dashboard/collections", label: "Collections", icon: Wallet },
   { href: "/dashboard/operations", label: "Operations", icon: ClipboardList },
   { href: "/dashboard/contracts", label: "Contracts", icon: FileSignature },
+  { href: "/dashboard/channels", label: "Channels", icon: MessagesSquare },
   { href: "/dashboard/reminders", label: "Reminders", icon: Bell },
   { href: "/dashboard/automations", label: "Automations", icon: Zap },
   { href: "/dashboard/workflows", label: "Workflows", icon: Workflow },
@@ -32,9 +33,11 @@ interface SidebarProps {
   accountName?: string;
   /** Menu items for features switched off in Settings › Features. */
   hiddenHrefs?: string[];
+  /** Unread counts shown next to menu items, by href. */
+  badges?: Record<string, number>;
 }
 
-export function Sidebar({ accountName, hiddenHrefs = [] }: SidebarProps) {
+export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -128,7 +131,11 @@ export function Sidebar({ accountName, hiddenHrefs = [] }: SidebarProps) {
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 {label}
-                {active && <ChevronRight className="ml-auto h-3 w-3" />}
+                {badges[href] ? (
+                  <span className="ml-auto rounded-full bg-th-brand px-1.5 py-0.5 text-[10px] font-semibold leading-none text-th-on-brand" aria-label={`${badges[href]} unread`}>
+                    {badges[href] > 99 ? "99+" : badges[href]}
+                  </span>
+                ) : active ? <ChevronRight className="ml-auto h-3 w-3" /> : null}
               </Link>
             );
           })}

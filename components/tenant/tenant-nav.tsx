@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Home, CreditCard, Wrench, Bell, LogOut, ArrowLeft, FileText } from "lucide-react";
+import { Home, CreditCard, Wrench, Bell, LogOut, ArrowLeft, FileText, MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
 
@@ -14,11 +14,26 @@ const navItems = [
   { href: "/tenant/notices", label: "Notices", icon: Bell },
 ];
 
-export function TenantNav({ tenantName, billingEnabled = false }: { tenantName?: string; billingEnabled?: boolean }) {
+export function TenantNav({
+  tenantName,
+  billingEnabled = false,
+  chatEnabled = false,
+  chatUnread = 0,
+}: {
+  tenantName?: string;
+  billingEnabled?: boolean;
+  /** Show "Chat" (group chats and private messages). */
+  chatEnabled?: boolean;
+  chatUnread?: number;
+}) {
   const pathname = usePathname();
-  const items = billingEnabled
+  const base = billingEnabled
     ? navItems.map((i) => (i.href === "/tenant/pay" ? { ...i, href: "/tenant/billing", label: "Bills" } : i))
     : navItems;
+  // Chat sits before Notices when the tenant is in a group chat.
+  const items = chatEnabled
+    ? base.flatMap((i) => (i.href === "/tenant/notices" ? [{ href: "/tenant/chat", label: "Chat", icon: MessagesSquare }, i] : [i]))
+    : base;
   const router = useRouter();
   const isHome = pathname === "/tenant/dashboard";
 
@@ -59,7 +74,7 @@ export function TenantNav({ tenantName, billingEnabled = false }: { tenantName?:
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-th-line bg-th-surface pb-safe">
         <div className="max-w-lg mx-auto flex">
           {items.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || (href === "/tenant/billing" && pathname.startsWith("/tenant/billing"));
+            const active = pathname === href || ((href === "/tenant/billing" || href === "/tenant/chat") && pathname.startsWith(href));
             return (
               <Link
                 key={href}
@@ -69,7 +84,14 @@ export function TenantNav({ tenantName, billingEnabled = false }: { tenantName?:
                   active ? "text-th-brand font-medium" : "text-th-faint hover:text-th-ink"
                 )}
               >
-                <Icon className="h-5 w-5" />
+                <span className="relative">
+                  <Icon className="h-5 w-5" />
+                  {href === "/tenant/chat" && chatUnread > 0 && !pathname.startsWith("/tenant/chat") && (
+                    <span className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-th-danger px-1 text-[10px] font-semibold leading-4 text-white" aria-label={`${chatUnread} unread`}>
+                      {chatUnread > 9 ? "9+" : chatUnread}
+                    </span>
+                  )}
+                </span>
                 {label}
               </Link>
             );

@@ -7,6 +7,8 @@ import { AssistantWidget } from "@/components/dashboard/assistant-widget";
 import { getAccessState } from "@/lib/access";
 import { createSignedToken } from "@/lib/tokens";
 import { disabledFeatures, FEATURES } from "@/lib/features";
+import { currentActor } from "@/lib/collections/actor";
+import { channelUnreadCount } from "@/lib/channels";
 
 // Private app area — keep it out of search results.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -36,10 +38,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const off = await disabledFeatures(user.accountId);
   const hiddenHrefs = FEATURES.filter((f) => off.has(f.key)).map((f) => f.href);
+  const badges: Record<string, number> = {};
+  if (!off.has("channels")) badges["/dashboard/channels"] = await channelUnreadCount(await currentActor());
 
   return (
     <div className="flex h-dvh bg-th-canvas overflow-x-hidden">
-      <Sidebar accountName={user?.accountName} hiddenHrefs={hiddenHrefs} />
+      <Sidebar accountName={user?.accountName} hiddenHrefs={hiddenHrefs} badges={badges} />
       <main className="flex-1 min-w-0 pt-appbar lg:pt-0 lg:ml-64 overflow-y-auto overflow-x-hidden">
         <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:p-8">
           {children}
