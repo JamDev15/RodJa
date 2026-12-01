@@ -74,6 +74,7 @@ export const FEATURES: FeatureInfo[] = [
       "Tenancies: household members, move-in checklists, deposits, lease terms and move-outs.",
       "Maintenance and work orders for caretakers, private messages with tenants, and announcements.",
       "Money out: expenses, petty cash and building utility bills, with 8 downloadable reports.",
+      "Reports also has \"Download all your data\": every record as Excel or CSV, for one month, one year or all time.",
     ],
   },
   {
