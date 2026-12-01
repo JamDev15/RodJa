@@ -12,6 +12,8 @@ import { AddPaymentButton } from "./add-payment-button";
 import { TenantLedger } from "@/components/dashboard/tenant-ledger";
 import { MessageHistoryList } from "@/components/dashboard/message-history";
 import { ContractStatusBadge } from "@/app/dashboard/contracts/status-badge";
+import { HouseholdSection } from "./household-section";
+import { MAX_OCCUPANTS } from "@/lib/operations/occupants";
 
 export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,6 +33,10 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
   });
 
   if (!tenant) notFound();
+  const household = await prisma.occupant.findMany({
+    where: { tenantId: tenant.id, movedOutOn: null, isPrimary: false },
+    orderBy: { createdAt: "asc" },
+  });
 
   const totalPaid = tenant.payments.filter((p) => p.status === "approved").reduce((s, p) => s + p.amount, 0);
   const pendingAmount = tenant.payments.filter((p) => ["pending", "submitted"].includes(p.status)).reduce((s, p) => s + p.amount, 0);
@@ -102,6 +108,17 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           )}
         </div>
       </div>
+
+      <HouseholdSection
+        tenantId={tenant.id}
+        tenantName={tenant.name}
+        maxMembers={MAX_OCCUPANTS}
+        members={household.map((o) => ({
+          id: o.id, name: o.name, relationship: o.relationship, phone: o.phone, email: o.email,
+          portalEnabled: o.portalEnabled, notifyEmail: o.notifyEmail, notifySms: o.notifySms,
+          lastLoginAt: o.lastLoginAt?.toISOString() ?? null,
+        }))}
+      />
 
       {/* Monthly Bill Tracker */}
       <div className="rounded-xl border border-th-line bg-th-surface p-5">

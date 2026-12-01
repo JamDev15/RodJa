@@ -3,6 +3,7 @@ import type { MonthlyLedger } from "@prisma/client";
 import { sendOwnerBillReminder, sendTenantBillReminder } from "@/lib/email";
 import { sendPushToAccount } from "@/lib/push";
 import { daysBetween, monthKeyOf, dueDateForMonth } from "@/lib/due-dates";
+import { copyToHousehold } from "@/lib/household";
 
 export interface BillReminderSweepResult {
   sent: number;
@@ -140,6 +141,14 @@ export async function runBillReminderSweep(now: Date = new Date()): Promise<Bill
             category: "bill_reminder",
           });
           if (tenantEmailSent) anySuccess = true;
+        }
+        // Household copies go out once: when the tenant's email does, or on the
+        // first run for a tenant without email.
+        const firstTimeForTenant = existing ? false : true;
+        if ((tenantEmailSent && !existing?.tenantEmailSent) || (!tenant.email && firstTimeForTenant)) {
+          await copyToHousehold(tenant.id, { accountId: account.id, tenantId: tenant.id, recipientType: "tenant", recipientName: tenant.name, category: "bill_reminder" }, {
+            email: (to, l) => sendTenantBillReminder(to, tenant.name, label, amount, dueDate, trigger, account.ownerName, l),
+          });
         }
 
         await prisma.billReminder.upsert({

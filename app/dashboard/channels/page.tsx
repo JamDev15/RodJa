@@ -4,6 +4,8 @@ import { MessagesSquare, Plus, Users } from "lucide-react";
 import { currentActor } from "@/lib/collections/actor";
 import { listChannels } from "@/lib/channels";
 import { ChannelAvatar } from "@/components/channels/channel-chat";
+import { RoomChannelsButton } from "@/components/channels/room-channels-button";
+import { prisma } from "@/lib/prisma";
 
 function ago(d: Date) {
   return new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(d);
@@ -15,6 +17,9 @@ export default async function ChannelsPage() {
   const channels = await listChannels(actor);
   const active = channels.filter((c) => !c.archived);
   const archived = channels.filter((c) => c.archived);
+  const properties = (
+    await prisma.property.findMany({ where: { accountId: actor.accountId }, select: { id: true, name: true, _count: { select: { units: true } } }, orderBy: { name: "asc" } })
+  ).map((p) => ({ id: p.id, name: p.name, rooms: p._count.units }));
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -27,6 +32,7 @@ export default async function ChannelsPage() {
           <Plus className="h-4 w-4" /> New channel
         </Link>
       </div>
+      <RoomChannelsButton properties={properties} />
 
       {active.length === 0 ? (
         <div className="rounded-xl border border-dashed border-th-line p-10 text-center">
