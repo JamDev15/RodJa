@@ -18,6 +18,7 @@ import { forbidden, invalid, notFound } from "@/lib/collections/errors";
 import { readUpload, storeFile } from "@/lib/collections/files";
 import { APP_URL, button, emailLayout, escapeHtml, sendEmail } from "@/lib/email";
 import { actorName, optionalText, requireText } from "@/lib/operations/common";
+import { householdContacts } from "@/lib/household";
 
 const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000; // Manila has no daylight saving
 export const MAX_MESSAGE_CHARS = 4000;
@@ -89,6 +90,11 @@ export function describeRule(r: ScheduleRule): string {
   return `Every month on the ${n}${suffix} at ${time}`;
 }
 
+/** Who "I" am in a chat: the tenant, or the household member signed in for them. */
+export function senderIdOf(actor: Actor): string {
+  return actor.kind === "TENANT" ? actor.occupantId ?? actor.tenantId : actor.id;
+}
+
 // ─── Access ─────────────────────────────────────────────────────────────────
 
 /** Channels switched off in Settings › Features: no access for anyone in the account. */
@@ -101,6 +107,7 @@ async function loadChannel(actor: Actor | null, channelId: string) {
   if (!actor || (actor.kind !== "ADMIN" && actor.kind !== "TENANT")) throw forbidden();
   const channel = await prisma.channel.findFirst({ where: { id: channelId, accountId: actor.accountId } });
   if (!channel) throw notFound("Channel not found");
+  if (channel.unitId) await syncRoomChannels({ channelId }).catch((e) => console.error("[channels] room sync", e));
   if (actor.kind === "TENANT") {
     const member = await prisma.channelMember.findUnique({ where: { channelId_tenantId: { channelId, tenantId: actor.tenantId } } });
     // Same answer as "doesn't exist", so tenants can't probe other channels.
@@ -163,6 +170,7 @@ async function lastMessages(channelIds: string[], now: Date) {
 export async function listChannels(actor: Actor | null): Promise<ChannelListItem[]> {
   if (!actor) throw forbidden();
   const now = new Date();
+  await syncRoomChannels({ accountId: actor.accountId }).catch((e) => console.error("[channels] room sync", e));
   await runDueSchedules({ accountId: actor.accountId }).catch((e) => console.error("[channels] schedules", e));
   // Emails for scheduled posts that just became due (best effort).
   await sendDueNotifications({ accountId: actor.accountId }).catch((e) => console.error("[channels] email", e));
@@ -187,7 +195,7 @@ export async function listChannels(actor: Actor | null): Promise<ChannelListItem
             channelId: m.channelId,
             deletedAt: null,
             sentAt: { lte: now, ...(m.lastReadAt ? { gt: m.lastReadAt } : {}) },
-            NOT: { senderRole: "TENANT", senderId: actor.tenantId },
+            NOT: { senderRole: "TENANT", senderId: senderIdOf(actor) },
           },
         }),
       }))
@@ -232,7 +240,10 @@ export async function channelUnreadCount(actor: Actor | null): Promise<number> {
 /** Does this tenant belong to any active channel? (Shows "Chat" in the portal menu.) Never throws. */
 export async function tenantHasChannels(tenantId: string): Promise<boolean> {
   try {
-    return !!(await prisma.channelMember.findFirst({ where: { tenantId, channel: { archivedAt: null } }, select: { id: true } }));
+    if (await prisma.channelMember.findFirst({ where: { tenantId, channel: { archivedAt: null } }, select: { id: true } })) return true;
+    // A room channel they haven't been synced into yet (e.g. just moved in).
+    const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { unitId: true, isActive: true } });
+    return !!t?.isActive && !!(await prisma.channel.findFirst({ where: { unitId: t.unitId, archivedAt: null }, select: { id: true } }));
   } catch {
     return false;
   }
@@ -290,6 +301,7 @@ export async function channelDetail(actor: Actor | null, channelId: string, opts
       photoFileId: channel.photoFileId,
       tenantsCanPost: channel.tenantsCanPost,
       archived: !!channel.archivedAt,
+      roomChannel: !!channel.unitId,
     },
     canPost: isAdmin ? !channel.archivedAt : channel.tenantsCanPost && !channel.archivedAt,
     messages,
@@ -385,7 +397,8 @@ export async function updateChannel(
 /** Replace the member list with exactly these tenants. */
 export async function setMembers(actor: Actor | null, channelId: string, tenantIdsInput: unknown) {
   requireAdmin(actor);
-  await loadChannel(actor, channelId);
+  const { channel } = await loadChannel(actor, channelId);
+  if (channel.unitId) throw invalid("This is a room channel: its members follow whoever lives in the room.");
   const tenantIds = await accountTenantIds(actor.accountId, tenantIdsInput);
   await prisma.$transaction([
     prisma.channelMember.deleteMany({ where: { channelId, tenantId: { notIn: tenantIds } } }),
@@ -400,6 +413,64 @@ export async function deleteChannel(actor: Actor | null, channelId: string) {
   await loadChannel(actor, channelId);
   await prisma.channel.delete({ where: { id: channelId } });
   return { deleted: true };
+}
+
+// ─── Room channels ──────────────────────────────────────────────────────────
+
+/**
+ * One channel per room of a property, each with that room's current
+ * tenant(s). Household members with a portal login see it through the
+ * tenant. Rooms that already have a channel are skipped. Office only.
+ */
+export async function createRoomChannels(actor: Actor | null, propertyIdRaw: unknown, opts: { includeEmpty?: unknown } = {}) {
+  requireAdmin(actor);
+  const propertyId = typeof propertyIdRaw === "string" ? propertyIdRaw : "";
+  const property = await prisma.property.findFirst({
+    where: { id: propertyId, accountId: actor.accountId },
+    include: { units: { include: { tenants: { where: { isActive: true }, select: { id: true } } }, orderBy: { unitNumber: "asc" } } },
+  });
+  if (!property) throw notFound("Property not found");
+  const existing = new Set(
+    (await prisma.channel.findMany({ where: { unitId: { in: property.units.map((u) => u.id) } }, select: { unitId: true } })).map((c) => c.unitId)
+  );
+  const includeEmpty = opts.includeEmpty === true || opts.includeEmpty === "true";
+  let created = 0;
+  for (const u of property.units) {
+    if (existing.has(u.id)) continue;
+    if (!includeEmpty && u.tenants.length === 0) continue;
+    await prisma.channel.create({
+      data: {
+        accountId: actor.accountId,
+        unitId: u.id,
+        name: `${property.name} – Room ${u.unitNumber}`.slice(0, 80),
+        description: `Room ${u.unitNumber}: bills, reminders and updates for everyone in the room`,
+        createdById: actor.id,
+        members: { create: u.tenants.map((t) => ({ tenantId: t.id })) },
+      },
+    });
+    created++;
+  }
+  return { created, skipped: property.units.length - created };
+}
+
+/**
+ * Keeps room channels' members equal to whoever currently lives in the room
+ * (active tenants of that unit). Cheap enough to run on every list/open.
+ */
+export async function syncRoomChannels(where: { accountId?: string; channelId?: string }): Promise<void> {
+  const channels = await prisma.channel.findMany({
+    where: { unitId: { not: null }, archivedAt: null, ...(where.accountId ? { accountId: where.accountId } : {}), ...(where.channelId ? { id: where.channelId } : {}) },
+    select: { id: true, unitId: true, members: { select: { tenantId: true } } },
+  });
+  for (const c of channels) {
+    const residents = (await prisma.tenant.findMany({ where: { unitId: c.unitId!, isActive: true }, select: { id: true } })).map((t) => t.id);
+    const current = new Set(c.members.map((m) => m.tenantId));
+    const want = new Set(residents);
+    const add = residents.filter((id) => !current.has(id));
+    const remove = [...current].filter((id) => !want.has(id));
+    if (add.length) await prisma.channelMember.createMany({ data: add.map((tenantId) => ({ channelId: c.id, tenantId })), skipDuplicates: true });
+    if (remove.length) await prisma.channelMember.deleteMany({ where: { channelId: c.id, tenantId: { in: remove } } });
+  }
 }
 
 // ─── Posting ────────────────────────────────────────────────────────────────
@@ -440,7 +511,7 @@ export async function postMessage(
     data: {
       channelId,
       senderRole: a.kind === "TENANT" ? "TENANT" : "ADMIN",
-      senderId: a.kind === "TENANT" ? a.tenantId : a.id,
+      senderId: senderIdOf(a),
       senderName: await actorName(a),
       body,
       attachmentFileId,
@@ -461,7 +532,7 @@ export async function deleteMessage(actor: Actor | null, channelId: string, mess
   await loadChannel(actor, channelId);
   const m = await prisma.channelMessage.findFirst({ where: { id: messageId, channelId, deletedAt: null } });
   if (!m) throw notFound("Message not found");
-  if (actor!.kind === "TENANT" && !(m.senderRole === "TENANT" && m.senderId === actor!.tenantId)) throw forbidden("You can only delete your own messages");
+  if (actor!.kind === "TENANT" && !(m.senderRole === "TENANT" && m.senderId === senderIdOf(actor!))) throw forbidden("You can only delete your own messages");
   await prisma.channelMessage.update({ where: { id: m.id }, data: { deletedAt: new Date() } });
   return { deleted: true };
 }
@@ -588,18 +659,24 @@ export async function sendDueNotifications(where: { messageId?: string; accountI
     if (claimed.count === 0) continue;
     const preview = m.body.length > 600 ? `${m.body.slice(0, 600)}…` : m.body;
     for (const member of m.channel.members) {
-      if (!member.tenant.email) continue;
-      await sendEmail({
-        to: member.tenant.email,
-        subject: `${m.channel.name}: new message from ${m.senderName}`,
-        html: emailLayout(
-          `<p>Hi ${escapeHtml(member.tenant.name)},</p><p><strong>${escapeHtml(m.senderName)}</strong> posted in <strong>${escapeHtml(m.channel.name)}</strong>:</p>` +
-            `<blockquote style="margin:12px 0;padding:10px 14px;border-left:3px solid #2563eb;background:#f8fafc;white-space:pre-wrap">${escapeHtml(preview)}</blockquote>` +
-            button(`${APP_URL}/tenant/chat/${m.channelId}`, "Open the chat")
-        ),
-        log: { accountId: m.channel.accountId, tenantId: member.tenant.id, recipientType: "tenant", recipientName: member.tenant.name, category: "system" },
-      }).catch(() => false);
-      sent++;
+      // The tenant, plus household members who want email copies.
+      const people = [
+        ...(member.tenant.email ? [{ name: member.tenant.name, email: member.tenant.email }] : []),
+        ...(await householdContacts(member.tenant.id)).filter((c) => c.email).map((c) => ({ name: c.name, email: c.email! })),
+      ];
+      for (const person of people) {
+        await sendEmail({
+          to: person.email,
+          subject: `${m.channel.name}: new message from ${m.senderName}`,
+          html: emailLayout(
+            `<p>Hi ${escapeHtml(person.name)},</p><p><strong>${escapeHtml(m.senderName)}</strong> posted in <strong>${escapeHtml(m.channel.name)}</strong>:</p>` +
+              `<blockquote style="margin:12px 0;padding:10px 14px;border-left:3px solid #2563eb;background:#f8fafc;white-space:pre-wrap">${escapeHtml(preview)}</blockquote>` +
+              button(`${APP_URL}/tenant/chat/${m.channelId}`, "Open the chat")
+          ),
+          log: { accountId: m.channel.accountId, tenantId: member.tenant.id, recipientType: "tenant", recipientName: person.name, category: "system" },
+        }).catch(() => false);
+        sent++;
+      }
     }
   }
   return sent;

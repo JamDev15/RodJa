@@ -17,6 +17,7 @@ import {
 } from "@/lib/automations";
 import { invoiceItemsFromLedger, issueDocument } from "@/lib/invoices";
 import { OWNER_WORKFLOW_TRIGGERS, type OwnerWorkflowStep, type OwnerWorkflowTrigger } from "@/lib/owner-workflow-meta";
+import { copyToHousehold } from "@/lib/household";
 
 export * from "@/lib/owner-workflow-meta";
 
@@ -104,9 +105,13 @@ export async function processOwnerEnrollment(enrollmentId: string): Promise<void
       } else {
         error = "Tenant has no email — skipped";
       }
+      await copyToHousehold(tenant.id, tenantLog, {
+        email: (to, l) => sendAutomationEmail(to, fillTemplate(step.subject, vars), fillTemplate(step.body, vars), account.ownerName, l),
+      });
     } else if (step.type === "sms") {
       const ok = await sendSMS(tenant.phone, fillTemplate(step.body, vars).slice(0, 450), tenantLog);
       if (!ok) error = "SMS failed to send";
+      await copyToHousehold(tenant.id, tenantLog, { sms: (phone, l) => sendSMS(phone, fillTemplate(step.body, vars).slice(0, 450), l) });
     } else if (step.type === "portal") {
       const title = fillTemplate(step.title, vars);
       const body = fillTemplate(step.body, vars);

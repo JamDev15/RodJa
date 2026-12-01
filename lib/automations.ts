@@ -9,6 +9,7 @@ import { daysBetween, dueDateForMonth, monthKeyOf, shiftMonthKey, toPhDateOnly }
 import { getMonthLabel } from "@/lib/utils";
 
 import { AUTOMATION_CHANNELS, type AutomationChannel } from "@/lib/automation-meta";
+import { copyToHousehold } from "@/lib/household";
 export * from "@/lib/automation-meta";
 
 const peso = (n: number) =>
@@ -140,6 +141,10 @@ async function deliver(account: Account, tenant: TenantFull, automation: Automat
     if (channels.includes("sms") && tenant.phone) {
       if (await sendSMS(tenant.phone, `${body}`.slice(0, 450), log)) any = true;
     }
+    await copyToHousehold(tenant.id, log, {
+      email: channels.includes("email") ? (to, l) => sendAutomationEmail(to, subject, body, account.ownerName, l) : undefined,
+      sms: channels.includes("sms") ? (phone, l) => sendSMS(phone, `${body}`.slice(0, 450), l) : undefined,
+    });
     if (channels.includes("in_app")) {
       await prisma.notice.create({ data: { tenantId: tenant.id, accountId: account.id, title: subject, content: body, type: "reminder" } });
       await logMessage({ ...log, channel: "in_app", to: "Tenant portal", subject, body, status: "sent" });
