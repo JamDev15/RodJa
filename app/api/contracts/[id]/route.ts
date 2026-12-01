@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { z } from "zod";
 import { contractUpdateSchema, formatZodError } from "@/lib/validations";
+
+const patchSchema = contractUpdateSchema.extend({ signEveryPage: z.boolean().optional() });
 
 async function owned(id: string) {
   const session = await auth();
@@ -21,10 +24,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   let body: unknown;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid body" }, { status: 400 }); }
-  const parsed = contractUpdateSchema.safeParse(body);
+  const parsed = patchSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
 
-  await prisma.contract.update({ where: { id }, data: parsed.data });
+  // An uploaded PDF's text is the file itself; "sign every page" only applies to uploads.
+  const { body: text, signEveryPage, ...rest } = parsed.data;
+  const data = contract.kind === "pdf" ? { ...rest, ...(signEveryPage !== undefined ? { signEveryPage } : {}) } : { ...rest, ...(text !== undefined ? { body: text } : {}) };
+  await prisma.contract.update({ where: { id }, data });
   return NextResponse.json({ success: true });
 }
 

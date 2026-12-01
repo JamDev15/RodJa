@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { contractInclude, contractPdf, pdfFilename } from "@/lib/contracts";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${pdfFilename(contract)}"`,
+      "Content-Disposition": `${new URL(req.url).searchParams.get("inline") ? "inline" : "attachment"}; filename="${pdfFilename(contract)}"`,
       "Cache-Control": "private, no-store",
     },
   });
