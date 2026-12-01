@@ -430,6 +430,12 @@ export async function sendElectricNotice(chargeId: string): Promise<boolean> {
       log: { accountId: c.accountId, tenantId: c.tenantId, recipientType: "tenant", recipientName: tenant.name, category: "invoice" },
     });
     if (ok) await prisma.electricCharge.update({ where: { id: c.id }, data: { emailedAt: new Date() } });
+    if (ok) {
+      const { copyToHousehold } = await import("@/lib/household");
+      await copyToHousehold(c.tenantId, { accountId: c.accountId, tenantId: c.tenantId, recipientType: "tenant", recipientName: tenant.name, category: "invoice" }, {
+        email: (to, log) => sendEmail({ to, subject: `Your electricity for ${formatMonth(month)}: ${formatCentavos(c.amountCentavos ?? 0)}`, html, log }),
+      });
+    }
     return ok;
   } catch (err) {
     console.error("[electric] notice failed:", err);

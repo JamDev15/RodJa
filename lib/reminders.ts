@@ -4,6 +4,7 @@ import { sendPaymentReminder } from "@/lib/email";
 import { sendSMS, buildReminderMessage } from "@/lib/sms";
 import { logMessage, type LogContext } from "@/lib/message-log";
 import { daysBetween, monthKeyOf, shiftMonthKey, dueDateForMonth, toPhDateOnly } from "@/lib/due-dates";
+import { copyToHousehold } from "@/lib/household";
 
 function computeTrigger(diff: number, daysBefore: number[], daysAfter: number[]): string | null {
   if (diff === 0) return "due_date";
@@ -108,6 +109,15 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
             channelsUsed.push("email");
             anySuccess = true;
           }
+        }
+        // Copies for household members who asked for reminders.
+        if (anySuccess || config.smsEnabled || config.emailEnabled) {
+          await copyToHousehold(tenant.id, log, {
+            sms: config.smsEnabled ? (phone, l) => sendSMS(phone, message, l) : undefined,
+            email: config.emailEnabled
+              ? (to, l) => sendPaymentReminder(to, tenant.name, amount, dueDate, account.ownerName, account.gcashNumber, account.mayaNumber, l)
+              : undefined,
+          });
         }
         if (config.inAppEnabled) {
           const title = trigger === "due_date" ? "Rent due today" : trigger.includes("before") ? "Upcoming rent due" : "Rent overdue";

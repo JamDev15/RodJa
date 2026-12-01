@@ -8,6 +8,8 @@ import { APP_URL, button, emailLayout, escapeHtml, sendEmail, textToHtml } from 
 import { audit, inTransaction } from "@/lib/collections/db";
 import { notFound } from "@/lib/collections/errors";
 import { requireText } from "./common";
+import { copyToHousehold } from "@/lib/household";
+import type { LogContext } from "@/lib/message-log";
 
 const TYPES = ["general", "urgent", "maintenance", "payment"] as const;
 
@@ -23,15 +25,19 @@ export async function postAnnouncement(actor: Actor, input: { propertyId?: unkno
   });
   let emailed = 0;
   if (input.email === true) {
-    const tenants = await prisma.tenant.findMany({ where: { isActive: true, unit: { propertyId: property.id }, email: { not: null } }, select: { id: true, name: true, email: true } });
-    for (const t of tenants) {
-      const ok = await sendEmail({
-        to: t.email!,
+    const tenants = await prisma.tenant.findMany({ where: { isActive: true, unit: { propertyId: property.id } }, select: { id: true, name: true, email: true } });
+    const mail = (to: string, name: string, log: LogContext) =>
+      sendEmail({
+        to,
         subject: `${property.name}: ${title}`,
-        html: emailLayout(`<p>Hi ${escapeHtml(t.name)},</p><p><strong>${escapeHtml(title)}</strong></p>${textToHtml(content)}${button(`${APP_URL}/tenant/notices`, "Open the tenant portal")}`, `${property.name} · Sent through TenantHub`),
-        log: { accountId: property.accountId, tenantId: t.id, recipientType: "tenant", recipientName: t.name, category: "system" },
+        html: emailLayout(`<p>Hi ${escapeHtml(name)},</p><p><strong>${escapeHtml(title)}</strong></p>${textToHtml(content)}${button(`${APP_URL}/tenant/notices`, "Open the tenant portal")}`, `${property.name} · Sent through TenantHub`),
+        log,
       });
-      if (ok) emailed++;
+    for (const t of tenants) {
+      const log: LogContext = { accountId: property.accountId, tenantId: t.id, recipientType: "tenant", recipientName: t.name, category: "system" };
+      if (t.email && (await mail(t.email, t.name, log))) emailed++;
+      // Household members with their own login and email copies on.
+      emailed += await copyToHousehold(t.id, log, { email: (to, l) => mail(to, String(l.recipientName ?? "").replace(/ \(household\)$/, ""), l) });
     }
   }
   return { notice, emailed };

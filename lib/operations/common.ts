@@ -69,6 +69,7 @@ export async function ownTenancy(actor: Actor | null) {
 export async function actorName(actor: Actor): Promise<string> {
   switch (actor.kind) {
     case "TENANT":
+      if (actor.occupantId) return (await prisma.occupant.findUnique({ where: { id: actor.occupantId }, select: { name: true } }))?.name ?? "Household member";
       return (await prisma.tenant.findUnique({ where: { id: actor.tenantId }, select: { name: true } }))?.name ?? "Tenant";
     case "CARETAKER":
       return (await prisma.user.findUnique({ where: { id: actor.id }, select: { name: true } }))?.name ?? "Caretaker";
