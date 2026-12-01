@@ -177,7 +177,7 @@ export function ElectricBillSheet({ propertyId, rooms, unit, defaultMonth, today
       </Button>
       <p className="text-xs text-th-faint">
         {mode === "LEDGER"
-          ? "Each amount goes in the Electric column of the tenant's Monthly Bill Tracker for the \"Bill for\" month, so it also shows on your dashboard."
+          ? "Each amount goes in the Electric column of the tenant's Monthly Bill Tracker for the \"Bill for\" month."
           : "Charges go on each tenant's next statement."}{" "}
         Untick a room to record its reading without charging it this month.
       </p>

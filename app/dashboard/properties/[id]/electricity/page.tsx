@@ -35,7 +35,7 @@ export default async function PropertyElectricityPage({ params }: { params: Prom
           <h1 className="text-2xl font-bold text-th-ink">Electric bill · {property.name}</h1>
           <p className="text-sm text-th-muted">
             Type the main bill and each room&apos;s new reading. Rate = bill ÷ {unit}; each room pays (new − old) × rate, exact to the centavo.{" "}
-            {statementMode ? "Amounts go on each tenant's next statement." : "Amounts go in the Electric column of each tenant's Monthly Bill Tracker and show on your dashboard."}
+            {statementMode ? "Amounts go on each tenant's next statement." : "Amounts go in the Electric column of each tenant's Monthly Bill Tracker."}
           </p>
         </div>
       </div>
