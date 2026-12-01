@@ -61,7 +61,9 @@ export async function SubNav({ propertyId, active }: { propertyId: string; activ
     ["overview", "Overview", `/dashboard/collections?propertyId=${propertyId}`],
     ["statements", "Statements", `/dashboard/collections/statements?propertyId=${propertyId}`],
     ["water", "Water meters", `/dashboard/collections/water?propertyId=${propertyId}`],
-    ...(profile?.electricSubmeterEnabled ? [["electricity", "Electricity", `/dashboard/collections/electricity?propertyId=${propertyId}`]] : []),
+    profile?.electricSubmeterEnabled
+      ? ["electricity", "Electricity", `/dashboard/collections/electricity?propertyId=${propertyId}`]
+      : ["electricity", "Electric bill", `/dashboard/properties/${propertyId}/electricity`],
     ...(profile?.vecoEnabled || provider === "VECO" ? [["veco", `${provider} receipts`, `/dashboard/collections/veco?propertyId=${propertyId}`]] : []),
     ["settings", "Setup", `/dashboard/collections/settings?propertyId=${propertyId}`],
   ];

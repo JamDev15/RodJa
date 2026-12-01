@@ -9,6 +9,8 @@ import { adminPageContext } from "@/lib/collections/page-context";
 import { getProfile, scheduleOf } from "@/lib/collections/profile";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { Zap } from "lucide-react";
 
 const FREQ: Record<string, string> = { EVERY_CYCLE: "every cycle", MONTHLY: "monthly", EVERY_N_MONTHS: "every few months" };
 
@@ -47,7 +49,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
   const electricFields: Field[] = custom
     ? [
         { name: "electricProvider", label: "Electricity provider", type: "text" as const, defaultValue: provider, placeholder: "e.g. VECO, MERALCO, CEBECO" },
-        { name: "electricSubmeterEnabled", label: "Bill electricity by room sub-meter", type: "checkbox" as const, defaultValue: profile.electricSubmeterEnabled, hint: "Enter each room's reading; you type the rate per kWh when approving. Charge = (this reading − last reading) × rate." },
+        { name: "electricSubmeterEnabled", label: "Bill electricity by room sub-meter", type: "checkbox" as const, defaultValue: profile.electricSubmeterEnabled, hint: "Only needed for twice-monthly statements. For the monthly electric bill (bill ÷ kWh × each room's usage), use \"Electric bill\" at the top of this page." },
         { name: "electricUnitLabel", label: "Sub-meter unit", type: "text" as const, defaultValue: profile.electricUnitLabel },
         { name: "vecoEnabled", label: `Tenants pay ${provider} directly: track their receipts`, type: "checkbox" as const, defaultValue: profile.vecoEnabled, hint: "Use this instead of sub-meter billing when tenants have their own account with the provider." },
         { name: "vecoReceiptDueDay", label: "A month's receipt is due by this day of the next month", type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },
@@ -67,6 +69,18 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
         <PropertyPicker properties={properties} value={propertyId} />
       </div>
       <SubNav propertyId={propertyId} active="settings" />
+
+      <Link
+        href={`/dashboard/properties/${propertyId}/electricity`}
+        className="flex items-center gap-3 rounded-xl border border-th-accent/30 bg-th-brand-soft p-4 hover:bg-th-raised"
+      >
+        <Zap className="h-5 w-5 shrink-0 text-th-brand" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-th-ink">Electric bill: enter this month&apos;s bill</p>
+          <p className="text-sm text-th-muted">Type the bill amount and kWh, then each room&apos;s old and new reading. The app works out the rate (bill ÷ kWh) and each room&apos;s share, and adds it to the Monthly Bill Tracker.</p>
+        </div>
+        <span className="shrink-0 text-sm font-medium text-th-accent">Open →</span>
+      </Link>
 
       <Section title="Statement logo">
         <LogoUpload propertyId={propertyId} logoFileId={profile.logoFileId} />
