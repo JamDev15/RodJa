@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   LayoutDashboard, Building2, Users, CreditCard, Bell,
@@ -9,6 +9,7 @@ import {
   History, Zap, FileSignature, Workflow, Wallet, ClipboardList, MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
+import { useSmartBack } from "@/components/smart-back";
 
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -39,9 +40,11 @@ interface SidebarProps {
 
 export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const isHome = pathname === "/dashboard";
+  // Back only on pages inside a section (a tenant, a contract, a sub-tab),
+  // never on the main menu pages themselves.
+  const isTopLevel = navItems.some((i) => i.href === pathname);
+  const goBack = useSmartBack("/dashboard");
 
   return (
     <>
@@ -50,9 +53,9 @@ export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarP
         <div className="flex h-14 items-center justify-between px-4">
         <div className="flex items-center gap-2">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center">
-            {!isHome && (
+            {!isTopLevel && (
               <button
-                onClick={() => router.back()}
+                onClick={goBack}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-th-muted hover:bg-th-raised hover:text-th-ink"
                 aria-label="Go back"
               >
@@ -60,10 +63,12 @@ export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarP
               </button>
             )}
           </div>
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-th-brand">
-            <Home className="h-4 w-4 text-th-on-brand" />
-          </div>
-          <p className="text-sm font-bold text-th-ink">TenantHub</p>
+          <Link href="/dashboard" className="flex items-center gap-2" aria-label="TenantHub home">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-th-brand">
+              <Home className="h-4 w-4 text-th-on-brand" />
+            </div>
+            <p className="text-sm font-bold text-th-ink">TenantHub</p>
+          </Link>
         </div>
         <div className="flex items-center gap-1">
           <ThemeToggle />
@@ -95,7 +100,7 @@ export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarP
       >
         {/* Logo */}
         <div className="flex items-center justify-between gap-3 px-6 py-5 border-b border-th-line">
-          <div className="flex items-center gap-3">
+          <Link href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-3" aria-label="TenantHub home">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-th-brand">
               <Home className="h-4 w-4 text-th-on-brand" />
             </div>
@@ -103,7 +108,7 @@ export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarP
               <p className="text-sm font-bold text-th-ink">TenantHub</p>
               {accountName && <p className="text-xs text-th-faint truncate max-w-[120px]">{accountName}</p>}
             </div>
-          </div>
+          </Link>
           <button
             onClick={() => setOpen(false)}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-th-muted hover:bg-th-raised hover:text-th-ink lg:hidden"
