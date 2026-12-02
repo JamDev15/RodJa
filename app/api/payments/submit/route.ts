@@ -3,7 +3,6 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentMonth } from "@/lib/utils";
 import { validateProofFile } from "@/lib/storage";
-import { dueDateForMonth } from "@/lib/due-dates";
 
 const ALLOWED_METHODS = ["gcash", "maya", "bank", "cash"];
 
@@ -33,36 +32,10 @@ export async function POST(req: Request) {
     proofUrl = await uploadPaymentProof(file, tenantId, getCurrentMonth());
   }
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    include: { unit: true },
-  });
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } });
   if (!tenant) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const month = getCurrentMonth();
-  const dueDate = dueDateForMonth(month, tenant.dueDay);
-
-  // Upsert payment for this month
-  const existing = await prisma.payment.findFirst({ where: { tenantId, month } });
-  if (existing) {
-    await prisma.payment.update({
-      where: { id: existing.id },
-      data: { status: "submitted", proofUrl, method, notes: notes || null },
-    });
-  } else {
-    await prisma.payment.create({
-      data: {
-        tenantId,
-        amount: tenant.unit.rentAmount,
-        month,
-        dueDate,
-        status: "submitted",
-        proofUrl,
-        method,
-        notes: notes || null,
-      },
-    });
-  }
-
-  return NextResponse.json({ success: true });
+  const { recordTenantPayment } = await import("@/lib/tenant-payments");
+  const payment = await recordTenantPayment(tenantId, { method, proofUrl, notes });
+  return NextResponse.json({ success: true, id: payment?.id });
 }
