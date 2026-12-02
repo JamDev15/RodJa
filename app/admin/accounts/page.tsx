@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 import { AccountActions } from "./account-actions";
+import { addMonths } from "@/lib/billing";
 
 export default async function AdminAccountsPage() {
   const accounts = await prisma.account.findMany({
@@ -12,6 +13,9 @@ export default async function AdminAccountsPage() {
       _count: { select: { properties: true, users: true } },
     },
   });
+  // Paid-through date: one month after the latest paid bill's due date.
+  const lastPaid = await prisma.billingRecord.groupBy({ by: ["accountId"], where: { status: "paid" }, _max: { dueDate: true } });
+  const paidUntil = new Map(lastPaid.map((r) => [r.accountId, r._max.dueDate ? addMonths(r._max.dueDate, 1) : null]));
 
   return (
     <div className="space-y-6">
@@ -31,6 +35,7 @@ export default async function AdminAccountsPage() {
               <th className="text-left px-4 py-3 text-th-muted font-medium hidden md:table-cell">Properties</th>
               <th className="text-left px-4 py-3 text-th-muted font-medium hidden lg:table-cell">Joined</th>
               <th className="text-left px-4 py-3 text-th-muted font-medium">Status</th>
+              <th className="text-left px-4 py-3 text-th-muted font-medium">Paid until</th>
               <th className="text-left px-4 py-3 text-th-muted font-medium">Actions</th>
             </tr>
           </thead>
@@ -53,6 +58,9 @@ export default async function AdminAccountsPage() {
                     </Badge>
                     {account.lifetimeAccess && <Badge variant="default">Lifetime</Badge>}
                   </div>
+                </td>
+                <td className="px-4 py-3 text-th-muted whitespace-nowrap">
+                  {account.lifetimeAccess ? "Lifetime" : paidUntil.get(account.id) ? formatDate(paidUntil.get(account.id)!) : account.trialEndsAt ? `Trial to ${formatDate(account.trialEndsAt)}` : "—"}
                 </td>
                 <td className="px-4 py-3">
                   <AccountActions accountId={account.id} accountName={account.name} isActive={account.isActive} lifetimeAccess={account.lifetimeAccess} />
