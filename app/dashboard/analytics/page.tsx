@@ -1,79 +1,97 @@
+import Link from "next/link";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { getMonthLabel, formatCurrency } from "@/lib/utils";
-import { manilaMonth, moneyReceived, monthStart } from "@/lib/money-received";
+import { formatCurrency, getMonthLabel } from "@/lib/utils";
 import { shiftMonthKey } from "@/lib/due-dates";
-import { AnalyticsChart, type MonthlyBillTotals } from "@/components/dashboard/analytics-chart";
+import { manilaMonth } from "@/lib/money-received";
+import { entriesBetween, firstMonth, isMonth, KINDS, KIND_LABEL, monthsBetween, sumOf, totalsByMonth } from "@/lib/analytics";
+import { AnalyticsChart } from "@/components/dashboard/analytics-chart";
+import { DownloadButtons, EntriesTable, RangeForm } from "@/components/analytics/parts";
 
-const MONTHS_BACK = 6;
-
-export default async function AnalyticsPage() {
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; month?: string }> }) {
   const session = await auth();
-  const accountId = (session?.user as any)?.accountId;
-  // Money received in each month (whatever month the bill was for), from
-  // approved payments and bills marked paid in the Monthly Bill Tracker.
-  const currentMonth = manilaMonth(new Date());
+  const accountId = (session?.user as { accountId?: string } | undefined)?.accountId as string;
+  const q = await searchParams;
+  const now = manilaMonth(new Date());
 
-  const monthKeys = Array.from({ length: MONTHS_BACK }, (_, i) => shiftMonthKey(currentMonth, i - (MONTHS_BACK - 1)));
-  const received = await moneyReceived(accountId, monthStart(monthKeys[0]), monthStart(shiftMonthKey(currentMonth, 1)));
+  // The months shown: chosen range, "All time", or the last 6 months.
+  const start = await firstMonth(accountId);
+  let to = isMonth(q.to) && q.to <= now ? q.to : now;
+  let from = q.from === "all" ? start : isMonth(q.from) ? q.from : shiftMonthKey(to, -5);
+  if (from > to) [from, to] = [to, from];
 
-  const byMonth = new Map<string, MonthlyBillTotals>(
-    monthKeys.map((month) => [month, { month, label: getMonthLabel(month), rent: 0, electric: 0, water: 0, other: 0, total: 0 }])
-  );
+  // All-time totals and the chosen range both come from one read.
+  const allEntries = await entriesBetween(accountId, start < from ? start : from, now);
+  const allTime = totalsByMonth(allEntries, monthsBetween(start < from ? start : from, now));
+  const entries = allEntries.filter((e) => e.month >= from && e.month <= to);
+  const months = totalsByMonth(entries, monthsBetween(from, to));
+  const rangeTotal = sumOf(months, "total");
 
-  for (const r of received) {
-    const row = byMonth.get(r.month);
-    if (!row) continue;
-    row.rent += r.rent;
-    row.electric += r.electric;
-    row.water += r.water;
-    row.other += r.other;
-    row.total += r.total;
-  }
-
-  const data = monthKeys.map((m) => byMonth.get(m)!);
-  const grandTotal = data.reduce((s, d) => s + d.total, 0);
-  const totals = {
-    rent: data.reduce((s, d) => s + d.rent, 0),
-    electric: data.reduce((s, d) => s + d.electric, 0),
-    water: data.reduce((s, d) => s + d.water, 0),
-    other: data.reduce((s, d) => s + d.other, 0),
-  };
+  const detailMonth = isMonth(q.month) && q.month >= from && q.month <= to ? q.month : to;
+  const detail = entries.filter((e) => e.month === detailMonth);
+  const keep = (extra: Record<string, string>) => `?${new URLSearchParams({ from: q.from === "all" ? "all" : from, to, ...extra })}`;
+  const rangeLabel = from === to ? getMonthLabel(from) : `${getMonthLabel(from)} – ${getMonthLabel(to)}`;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-th-ink">Analytics</h1>
-        <p className="text-th-muted text-sm mt-1">Money received by bill type, last {MONTHS_BACK} months (by the month you received it)</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-th-ink">Analytics</h1>
+          <p className="mt-1 text-sm text-th-muted">Money received by bill type, counted in the month you received it · {rangeLabel}</p>
+        </div>
+        <DownloadButtons kind="all" from={from} to={to} />
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-th-line bg-th-surface p-4">
-          <p className="text-xs text-th-faint">Rent</p>
-          <p className="text-lg font-bold text-th-ink mt-1">{formatCurrency(totals.rent)}</p>
-        </div>
-        <div className="rounded-xl border border-th-line bg-th-surface p-4">
-          <p className="text-xs text-th-faint">Electric (Kuryente)</p>
-          <p className="text-lg font-bold text-th-ink mt-1">{formatCurrency(totals.electric)}</p>
-        </div>
-        <div className="rounded-xl border border-th-line bg-th-surface p-4">
-          <p className="text-xs text-th-faint">Water</p>
-          <p className="text-lg font-bold text-th-ink mt-1">{formatCurrency(totals.water)}</p>
-        </div>
-        <div className="rounded-xl border border-th-line bg-th-surface p-4">
-          <p className="text-xs text-th-faint">Other</p>
-          <p className="text-lg font-bold text-th-ink mt-1">{formatCurrency(totals.other)}</p>
+      <RangeForm action="/dashboard/analytics" from={from} to={to} now={now} />
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+        {KINDS.map((k) => (
+          <Link key={k} href={`/dashboard/analytics/${k}`} className="group rounded-xl border border-th-line bg-th-surface p-4 hover:border-th-accent">
+            <p className="text-xs text-th-faint">{KIND_LABEL[k]}</p>
+            <p className="mt-1 text-lg font-bold text-th-ink">{formatCurrency(sumOf(months, k))}</p>
+            <p className="mt-1 text-xs text-th-muted">All time {formatCurrency(sumOf(allTime, k))}</p>
+            <p className="mt-2 text-xs text-th-accent group-hover:underline">See every month →</p>
+          </Link>
+        ))}
+        <div className="col-span-2 rounded-xl border border-th-line bg-th-brand-soft p-4 sm:col-span-1">
+          <p className="text-xs text-th-faint">Total</p>
+          <p className="mt-1 text-lg font-bold text-th-ink">{formatCurrency(rangeTotal)}</p>
+          <p className="mt-1 text-xs text-th-muted">All time {formatCurrency(sumOf(allTime, "total"))}</p>
         </div>
       </div>
 
-      {grandTotal === 0 ? (
+      {rangeTotal === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-th-line py-16 text-center">
-          <p className="text-th-muted font-medium">No approved payments yet in this window</p>
-          <p className="text-th-faint text-sm mt-1">Once payments are approved, monthly totals will show up here.</p>
+          <p className="font-medium text-th-muted">Nothing received in these months</p>
+          <p className="mt-1 text-sm text-th-faint">Approved payments and bills marked paid show up here.</p>
         </div>
       ) : (
-        <AnalyticsChart data={data} />
+        <AnalyticsChart data={months} />
       )}
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-lg font-semibold text-th-ink">Details for {getMonthLabel(detailMonth)}</h2>
+          <form action="/dashboard/analytics" className="flex items-end gap-2">
+            <input type="hidden" name="from" value={q.from === "all" ? "all" : from} />
+            <input type="hidden" name="to" value={to} />
+            <label className="space-y-1 text-xs text-th-muted">
+              <span className="block">Month</span>
+              <select name="month" defaultValue={detailMonth} className="h-10 rounded-lg border border-th-line bg-th-surface px-3 text-sm text-th-ink">
+                {[...months].reverse().map((m) => <option key={m.month} value={m.month}>{m.label} — {formatCurrency(m.total)}</option>)}
+              </select>
+            </label>
+            <button type="submit" className="h-10 rounded-lg border border-th-line px-4 text-sm text-th-ink hover:bg-th-raised">View</button>
+          </form>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-xs">
+          {[...months].reverse().map((m) => (
+            <Link key={m.month} href={keep({ month: m.month })} className={`rounded-full border px-2.5 py-1 ${m.month === detailMonth ? "border-th-accent bg-th-brand-soft text-th-ink" : "border-th-line text-th-muted hover:text-th-ink"}`}>
+              {m.label.replace(/ \d{4}$/, "")} {formatCurrency(m.total)}
+            </Link>
+          ))}
+        </div>
+        <EntriesTable entries={detail} kind={null} />
+      </section>
     </div>
   );
 }
