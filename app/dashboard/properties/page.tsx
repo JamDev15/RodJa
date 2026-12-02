@@ -14,6 +14,7 @@ export default async function PropertiesPage() {
     where: { accountId },
     include: {
       units: {
+        where: { removedAt: null },
         include: { tenants: { where: { isActive: true } } },
       },
     },

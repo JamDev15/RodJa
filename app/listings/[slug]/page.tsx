@@ -14,7 +14,7 @@ export const revalidate = 60;
 const getListing = cache((slug: string) =>
   prisma.property.findFirst({
     where: { isListed: true, OR: [{ slug }, { id: slug }] },
-    include: { units: true, account: { select: { phone: true } } },
+    include: { units: { where: { removedAt: null } }, account: { select: { phone: true } } },
   })
 );
 

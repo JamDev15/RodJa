@@ -12,7 +12,7 @@ import { getProfile } from "./profile";
 
 async function adminUnit(actor: Actor, unitId: string) {
   requireAdmin(actor);
-  const unit = await prisma.unit.findFirst({ where: { id: unitId, property: { accountId: actor.accountId } }, include: { property: true } });
+  const unit = await prisma.unit.findFirst({ where: { id: unitId, removedAt: null, property: { accountId: actor.accountId } }, include: { property: true } });
   if (!unit) throw notFound("Room not found");
   return unit;
 }

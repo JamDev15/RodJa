@@ -15,7 +15,9 @@ export async function GET() {
   if (!accountId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const units = await prisma.unit.findMany({
-    where: { property: { accountId }, status: "vacant" },
+    // Rooms free for a new tenant: no current tenant (not the status flag,
+    // which could be stale after a tenant was deleted).
+    where: { property: { accountId }, removedAt: null, tenants: { none: { isActive: true, deletedAt: null } } },
     include: { property: { select: { name: true } } },
     orderBy: { unitNumber: "asc" },
   });
@@ -36,7 +38,7 @@ export async function POST(req: Request) {
     if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
     const { duplicateFrom, unitNumber } = parsed.data;
 
-    const source = await prisma.unit.findFirst({ where: { id: duplicateFrom, property: { accountId } } });
+    const source = await prisma.unit.findFirst({ where: { id: duplicateFrom, removedAt: null, property: { accountId } } });
     if (!source) return NextResponse.json({ error: "Source unit not found" }, { status: 404 });
     const copy = await prisma.unit.create({
       data: {

@@ -13,7 +13,7 @@ export default async function UnitDetailPage({ params }: { params: Promise<{ id:
   const accountId = (session?.user as any)?.accountId;
 
   const unit = await prisma.unit.findFirst({
-    where: { id, property: { accountId } },
+    where: { id, removedAt: null, property: { accountId } },
     include: {
       property: true,
       tenants: {

@@ -164,7 +164,7 @@ export async function meterEntryView(actor: Actor, propertyId: string) {
   const property = await requireMeterAccess(actor, propertyId);
   const profile = await getProfile(propertyId);
   const units = await prisma.unit.findMany({
-    where: { propertyId },
+    where: { propertyId, removedAt: null },
     orderBy: { unitNumber: "asc" },
     select: {
       id: true,

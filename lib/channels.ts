@@ -427,7 +427,7 @@ export async function createRoomChannels(actor: Actor | null, propertyIdRaw: unk
   const propertyId = typeof propertyIdRaw === "string" ? propertyIdRaw : "";
   const property = await prisma.property.findFirst({
     where: { id: propertyId, accountId: actor.accountId },
-    include: { units: { include: { tenants: { where: { isActive: true }, select: { id: true } } }, orderBy: { unitNumber: "asc" } } },
+    include: { units: { where: { removedAt: null }, include: { tenants: { where: { isActive: true }, select: { id: true } } }, orderBy: { unitNumber: "asc" } } },
   });
   if (!property) throw notFound("Property not found");
   const existing = new Set(

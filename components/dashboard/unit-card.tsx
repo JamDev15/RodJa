@@ -46,13 +46,13 @@ export function UnitCard({ unit, tenantName }: UnitCardProps) {
 
   async function handleDelete(e: React.MouseEvent) {
     e.preventDefault();
-    if (!confirm(`Delete Unit ${unit.unitNumber}? This cannot be undone.`)) return;
+    if (!confirm(`Remove Unit ${unit.unitNumber}? Past tenants' bills and payments for this unit are kept in your reports.`)) return;
     setDeleting(true);
     try {
       const res = await fetch(`/api/units/${unit.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
-      toast({ title: "Unit deleted", variant: "success" });
+      toast({ title: `Unit ${unit.unitNumber} removed`, variant: "success" });
       router.refresh();
     } catch (err: any) {
       toast({ title: err.message || "Failed to delete unit", variant: "destructive" });
