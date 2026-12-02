@@ -100,10 +100,11 @@ export async function upsertProfile(actor: Actor, propertyId: string, raw: Profi
     if (problem) throw invalid(`Can't turn on late penalties: ${problem}`);
   }
   if (next.meterExcessRateCentavos != null && next.meterAllowance == null) throw invalid("Set a water allowance before an excess rate");
-  // The Dawson setup is fixed: tiered water, VECO receipts, no sub-meter electricity.
+  // The Dawson setup is fixed: tiered water, no sub-meter electricity. The
+  // provider stays VECO unless the owner picks another one.
   if ((update.setupStyle ?? existing?.setupStyle ?? "DAWSON") === "DAWSON") {
     update.waterMode = "TIERED";
-    update.electricProvider = "VECO";
+    if (update.electricProvider === undefined && !existing) update.electricProvider = "VECO";
     update.electricSubmeterEnabled = false;
   }
   if (next.waterEnabled && (update.waterMode ?? existing?.waterMode) === "PER_HEAD" && (next.waterPerHeadCentavos ?? null) == null) {

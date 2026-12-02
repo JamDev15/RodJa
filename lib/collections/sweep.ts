@@ -10,14 +10,15 @@ import { generateStatements, publishPeriod } from "./statements";
 import { missingVecoReceipts } from "./veco";
 
 export async function runCollectionsSweep(now: Date = new Date()) {
-  const profiles = await prisma.billingProfile.findMany({ where: { enabled: true }, include: { property: { select: { name: true } } } });
+  // Statement billing, plus properties where tenants pay their own electric bill.
+  const profiles = await prisma.billingProfile.findMany({ where: { OR: [{ enabled: true }, { vecoEnabled: true }] }, include: { property: { select: { name: true } } } });
   const summary = { profiles: profiles.length, generated: 0, published: 0, sent: 0, vecoReminders: 0, errors: [] as string[] };
 
   for (const profile of profiles) {
     const actor = systemActor(profile.accountId);
     const today = todayIn(profile.timezone, now);
     try {
-      if (profile.autoGenerate) {
+      if (profile.enabled && profile.autoGenerate) {
         for (const cycle of cyclesDueForGeneration(scheduleOf(profile), today)) {
           const { results } = await generateStatements(actor, profile.propertyId, cycle.periodKey, { now });
           summary.generated += results.filter((r) => r.outcome === "created").length;
@@ -25,7 +26,7 @@ export async function runCollectionsSweep(now: Date = new Date()) {
         }
       }
 
-      const due = await prisma.statement.findMany({
+      const due = !profile.enabled ? [] : await prisma.statement.findMany({
         where: { propertyId: profile.propertyId, status: "PUBLISHED", sentAt: null, distributeOn: { lte: toDbDate(today) }, tenant: { email: { not: null } }, OR: [{ sendError: null }, { sendError: { startsWith: "Email failed" } }] },
         select: { id: true },
         take: 200,

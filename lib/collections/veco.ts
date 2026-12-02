@@ -34,7 +34,7 @@ export function expectedVecoMonths(opts: { moveIn: string; moveOut: string | nul
 
 export async function missingVecoReceipts(propertyId: string, today?: string) {
   const profile = await getProfile(propertyId);
-  if (!profile?.enabled || !profile.vecoEnabled) return [];
+  if (!profile?.vecoEnabled) return [];
   const day = today ?? todayIn(profile.timezone);
   const trackingStart = monthOf(dateIn(profile.timezone, profile.createdAt));
   const tenants = await prisma.tenant.findMany({
@@ -63,7 +63,7 @@ export async function submitVecoReceipt(actor: Actor, input: { billingMonth: str
   const tenant = await prisma.tenant.findFirst({ where: { id: actor.tenantId, unit: { property: { accountId: actor.accountId } } }, include: { unit: { include: { roomBilling: true } } } });
   if (!tenant) throw notFound("Tenant not found");
   const profile = await getProfile(tenant.unit.propertyId);
-  if (!profile?.enabled || !profile.vecoEnabled) throw invalid("VECO receipt tracking isn't turned on for this property");
+  if (!profile?.vecoEnabled) throw invalid("Electricity receipt tracking isn't turned on for this property");
   const today = todayIn(profile.timezone);
   if (input.billingMonth > monthOf(today)) throw invalid("That billing month hasn't happened yet");
   if (input.paidOn && (!isValidDate(input.paidOn) || input.paidOn > today)) throw invalid("Invalid payment date");
@@ -106,4 +106,23 @@ export async function reviewVecoReceipt(actor: Actor, receiptId: string, decisio
     if (claimed.count === 0) throw conflict("This receipt was already reviewed");
     await audit(tx, actor, { entityType: "VecoReceipt", entityId: r.id, action: decision === "VERIFY" ? "veco_verified" : "veco_rejected", propertyId: r.propertyId, tenantId: r.tenantId, details: { reason: reason ?? null } });
   });
+}
+
+/**
+ * The tenant's own electricity receipts, when their property has tenants pay
+ * their own bill (any property, with or without statement billing). Null
+ * when receipt tracking is off.
+ */
+export async function tenantElectricReceipts(actor: Actor) {
+  requireTenant(actor);
+  const tenant = await prisma.tenant.findFirst({ where: { id: actor.tenantId, unit: { property: { accountId: actor.accountId } } }, include: { unit: { include: { roomBilling: true } } } });
+  if (!tenant) return null;
+  const profile = await getProfile(tenant.unit.propertyId);
+  if (!profile?.vecoEnabled) return null;
+  const today = todayIn(profile.timezone);
+  const [receipts, missing] = await Promise.all([
+    prisma.vecoReceipt.findMany({ where: { tenantId: tenant.id }, orderBy: { createdAt: "desc" }, take: 24 }),
+    missingVecoReceipts(tenant.unit.propertyId, today).then((m) => m.find((x) => x.tenantId === tenant.id)?.months ?? []),
+  ]);
+  return { today, provider: profile.electricProvider, accountNumber: tenant.unit.roomBilling?.vecoAccountNumber ?? null, receipts, missing };
 }
