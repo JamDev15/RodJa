@@ -66,13 +66,13 @@ function run() {
   });
 
   describe("setup style", () => {
-    test("new properties default to the Dawson setup and can't switch on sub-meter billing in it", async () => {
+    test("new properties default to the Dawson setup and can't switch on sub-meter billing in it (provider can be chosen)", async () => {
       await profile.upsertProfile(admin, dawsonPropertyId, { enabled: true, waterEnabled: true, electricSubmeterEnabled: true, waterMode: "PER_HEAD", electricProvider: "MERALCO" });
       const p = await prisma.billingProfile.findUniqueOrThrow({ where: { propertyId: dawsonPropertyId } });
       assert.equal(p.setupStyle, "DAWSON");
       assert.equal(p.waterMode, "TIERED");
       assert.equal(p.electricSubmeterEnabled, false);
-      assert.equal(p.electricProvider, "VECO");
+      assert.equal(p.electricProvider, "MERALCO", "the owner picks the provider from the Electric bill dropdown");
     });
 
     test("Dawson water is unchanged: ₱350 + ₱200 × (occupants − 1)", async () => {

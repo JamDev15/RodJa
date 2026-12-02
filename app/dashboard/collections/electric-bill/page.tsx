@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { ElectricBillSheet } from "@/components/collections/electric-bill-sheet";
 import { SubNav } from "@/components/collections/bits";
 import { ElectricMethodPicker } from "@/components/collections/electric-method";
+import type { ElectricMethod } from "@/lib/collections/electric-providers";
 import Link from "next/link";
 import { PropertyPicker } from "@/components/collections/property-picker";
 import { todayIn } from "@/lib/collections/calendar";
@@ -19,7 +20,7 @@ export default async function ElectricBillPage({ searchParams }: { searchParams:
   if (!property) redirect("/dashboard/collections");
   const statementMode = !!property.billingProfile?.enabled;
   const provider = property.billingProfile?.electricProvider || "VECO";
-  const method: "SPLIT" | "DIRECT" = property.billingProfile?.vecoEnabled ? "DIRECT" : "SPLIT";
+  const method: ElectricMethod = property.billingProfile?.vecoEnabled ? "OWN_BILL" : "COLLECT";
   const unit = property.billingProfile?.electricUnitLabel ?? "kWh";
   const today = todayIn(property.billingProfile?.timezone ?? "Asia/Manila");
   const [y, mo] = today.split("-").map(Number);
@@ -45,7 +46,7 @@ export default async function ElectricBillPage({ searchParams }: { searchParams:
 
       <ElectricMethodPicker propertyId={propertyId} provider={provider} method={method} />
 
-      {method === "DIRECT" ? (
+      {method === "OWN_BILL" ? (
         <div className="space-y-2 rounded-xl border border-th-line bg-th-surface p-5 text-sm">
           <p className="text-th-ink">
             Tenants pay {provider} themselves, so there&apos;s no bill to split here. Each month they upload a photo of their {provider} receipt in the

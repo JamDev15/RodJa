@@ -53,8 +53,8 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
         { name: "vecoReceiptDueDay", label: "A month's receipt is due by this day of the next month", type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },
       ]
     : [
-        { name: "vecoEnabled", label: "Track VECO electricity receipts", type: "checkbox" as const, defaultValue: profile.vecoEnabled },
-        { name: "vecoReceiptDueDay", label: "A month's VECO receipt is due by this day of the next month", type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },
+        { name: "vecoEnabled", label: `Track ${provider} electricity receipts`, type: "checkbox" as const, defaultValue: profile.vecoEnabled },
+        { name: "vecoReceiptDueDay", label: `A month's ${provider} receipt is due by this day of the next month`, type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },
       ];
 
   return (
