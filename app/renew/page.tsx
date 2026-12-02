@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthShell, Notice } from "@/components/public/ui";
 import { prisma } from "@/lib/prisma";
 import { verifySignedToken } from "@/lib/tokens";
-import { getSubscriptionPlan } from "@/lib/plans";
+import { planForAccount } from "@/lib/plans";
 import { formatCurrency } from "@/lib/utils";
 import { RenewForm, RenewLogin } from "./renew-forms";
 
@@ -36,7 +36,7 @@ export default async function RenewPage({ searchParams }: { searchParams: Promis
       where: { id: accountId },
       include: { plan: true, billingRecords: { orderBy: { createdAt: "desc" }, take: 1 } },
     }),
-    getSubscriptionPlan(),
+    planForAccount(accountId),
     prisma.platformSettings.findFirst(),
   ]);
   if (!account) {

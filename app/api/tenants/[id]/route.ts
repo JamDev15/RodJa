@@ -38,6 +38,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const parsed = tenantUpdateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
 
+  // Making a past tenant active again counts toward the Basic plan's 50.
+  if (parsed.data.isActive === true && !tenant.isActive) {
+    const { tenantLimitMessage } = await import("@/lib/plans");
+    const limit = await tenantLimitMessage(accountId);
+    if (limit) return NextResponse.json({ error: limit, upgrade: true }, { status: 403 });
+  }
+
   let updated;
   try {
     updated = await applyTenantUpdate(id, tenant.phone, parsed.data);

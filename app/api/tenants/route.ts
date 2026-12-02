@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { tenantCreateSchema, formatZodError } from "@/lib/validations";
 import { triggerOwnerWorkflows } from "@/lib/owner-workflows";
 import { sendTenantLoginEmail, type LoginEmailResult } from "@/lib/tenant-welcome";
+import { tenantLimitMessage } from "@/lib/plans";
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -26,6 +27,10 @@ export async function POST(req: Request) {
   // Verify unit belongs to this account
   const unit = await prisma.unit.findFirst({ where: { id: unitId, property: { accountId } } });
   if (!unit) return NextResponse.json({ message: "Unit not found" }, { status: 404 });
+
+  // Basic plan: up to 50 tenants.
+  const limit = await tenantLimitMessage(accountId);
+  if (limit) return NextResponse.json({ message: limit, upgrade: true }, { status: 403 });
 
   // Check phone uniqueness
   const existing = await prisma.tenant.findUnique({ where: { phone } });

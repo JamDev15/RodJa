@@ -21,9 +21,10 @@ export async function POST(req: Request) {
   // Widget is landlord-only and Pro-only in the UI; enforce both here too
   // so staff or a non-Pro account can't reach it by calling the API directly.
   if (user.role !== "LANDLORD") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const account = await prisma.account.findUnique({ where: { id: accountId }, select: { plan: { select: { name: true } } } });
-  if (account?.plan.name !== "Pro") {
-    return NextResponse.json({ error: "Chat Assistant is a Pro plan feature." }, { status: 403 });
+  const account = await prisma.account.findUnique({ where: { id: accountId }, select: { plan: { select: { price: true } } } });
+  // Every paid plan (Basic, Pro, and the earlier ₱499 plan) includes it.
+  if (!account || account.plan.price <= 0) {
+    return NextResponse.json({ error: "Chat Assistant is included with a paid plan." }, { status: 403 });
   }
 
   let body: unknown;

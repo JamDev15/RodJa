@@ -518,8 +518,8 @@ export async function sendTrialEndingSoon(
       <h2 style="margin:0 0 12px">Your free trial ends tomorrow</h2>
       <p>Hi ${escapeHtml(ownerName)},</p>
       <p>Your 3-day TenantHub trial ends on <strong>${longDate(trialEndsAt)}</strong>.
-         Keep your tenants, ledgers, contracts, and reminders running for just <strong>₱499/month</strong>.</p>
-      ${renewUrl ? button(renewUrl, "Subscribe for ₱499/month") : ""}
+         Keep your tenants, ledgers, contracts, and reminders running from <strong>₱1,500/month</strong>.</p>
+      ${renewUrl ? button(renewUrl, "Subscribe now") : ""}
       <p style="color:#6b7280;font-size:13px">Pay via GCash or Maya. You can also subscribe from Billing in your dashboard.${attachments?.length ? " Your invoice is attached." : ""}</p>`),
   });
 }
@@ -539,7 +539,7 @@ export async function sendTrialEnded(
       <p>Hi ${escapeHtml(ownerName)},</p>
       <p>Your 3-day trial is over, so your account is paused. Don't worry — all your properties,
          tenants, and records are saved.</p>
-      <p>Subscribe for <strong>₱499/month</strong> via GCash or Maya to pick up right where you left off.</p>
+      <p>Subscribe from <strong>₱1,500/month</strong> via GCash or Maya to pick up right where you left off.</p>
       ${renewUrl ? button(renewUrl, "Reactivate my account") : "<p>Contact support to reactivate.</p>"}`),
   });
 }

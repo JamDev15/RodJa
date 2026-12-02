@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, PhoneCall, PhoneOff } from "lucide-react";
 import { AuthShell, Notice, thHint, thLabel, thLink, thPrimary } from "@/components/public/ui";
 
-const PERKS = ["3 days free, every feature", "No card or GCash needed", "Then ₱499/month"];
+const PERKS = ["3 days free, every feature", "No card or GCash needed", "Then ₱1,500/month (up to 50 tenants)"];
 
 export function SignupForm() {
   const router = useRouter();
@@ -40,7 +40,7 @@ export function SignupForm() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message ?? "Registration failed");
       try {
-        (window as any).fbq?.("track", "StartTrial", { value: 499, currency: "PHP", predicted_ltv: 499 * 12 });
+        (window as any).fbq?.("track", "StartTrial", { value: 1500, currency: "PHP", predicted_ltv: 1500 * 12 });
       } catch {}
       router.push("/login?registered=1");
     } catch (err: any) {

@@ -4,12 +4,14 @@
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://www.tenant-hub.app").replace(/\/$/, "");
 export const SITE_NAME = "TenantHub";
-export const PRICE_PHP = 499;
+/** Starting price (Basic). See lib/pricing.ts for both plans. */
+export const PRICE_PHP = 1500;
+export const PRO_PRICE_PHP = 3500;
 export const TRIAL_DAYS_LABEL = "3-day";
 
 export const DEFAULT_TITLE = "TenantHub – Rental Management App for Landlords in the Philippines";
 export const DEFAULT_DESCRIPTION =
-  "Track rent, collect via GCash or Maya, send automatic reminders, e-sign lease contracts, and issue receipts — all in one app for Philippine landlords, apartments, and boarding houses. Free 3-day trial, then ₱499/month.";
+  "Track rent, collect via GCash or Maya, send automatic reminders, e-sign lease contracts, and issue receipts — all in one app for Philippine landlords, apartments, and boarding houses. Free 3-day trial, then from ₱1,500/month.";
 
 export const KEYWORDS = [
   "rental management app Philippines",
@@ -40,11 +42,11 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: "How much does TenantHub cost?",
-    a: "TenantHub costs ₱499 per month for unlimited properties, units, and tenants. Every new account starts with a free 3-day trial with full access — no payment needed to start.",
+    a: "TenantHub has two plans with every feature included: Basic at ₱1,500 per month for up to 50 tenants, and Pro at ₱3,500 per month for 51 tenants and up, with no limit. Properties and units are unlimited on both. Every new account starts with a free 3-day trial with full access — no payment needed to start.",
   },
   {
     q: "What happens when the 3-day free trial ends?",
-    a: "Your account pauses until you subscribe. Nothing is deleted: your properties, tenants, ledgers, and contracts stay saved, and you can reactivate anytime by paying ₱499 via GCash or Maya.",
+    a: "Your account pauses until you subscribe. Nothing is deleted: your properties, tenants, ledgers, and contracts stay saved, and you can reactivate anytime by paying for your plan via GCash or Maya.",
   },
   {
     q: "Can tenants pay rent through GCash or Maya?",
@@ -109,8 +111,9 @@ export function softwareJsonLd() {
     operatingSystem: "Web, Android, iOS",
     inLanguage: "en-PH",
     publisher: { "@id": `${SITE_URL}/#organization` },
-    offers: {
+    offers: [{
       "@type": "Offer",
+      name: "Basic (up to 50 tenants)",
       price: String(PRICE_PHP),
       priceCurrency: "PHP",
       category: "subscription",
@@ -123,7 +126,16 @@ export function softwareJsonLd() {
         billingDuration: "P1M",
         unitText: "MONTH",
       },
-    },
+    }, {
+      "@type": "Offer",
+      name: "Pro (51 tenants and up)",
+      price: String(PRO_PRICE_PHP),
+      priceCurrency: "PHP",
+      category: "subscription",
+      availability: "https://schema.org/InStock",
+      eligibleRegion: { "@type": "Country", name: "PH" },
+      priceSpecification: { "@type": "UnitPriceSpecification", price: PRO_PRICE_PHP, priceCurrency: "PHP", billingDuration: "P1M", unitText: "MONTH" },
+    }],
     featureList: [
       "Rent and utility bill tracking per tenant",
       "Automatic rent reminders by email, SMS, and push",
