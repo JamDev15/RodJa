@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentMonth } from "@/lib/utils";
 import { paymentMethodsFor } from "@/lib/payment-methods";
+import { recentTenantPayments } from "@/lib/tenant-payments";
 
 export async function GET() {
   const session = await auth();
@@ -22,6 +23,7 @@ export async function GET() {
     rentAmount: tenant.unit.rentAmount,
     currentPayment: tenant.payments[0] ?? null,
     methods: await paymentMethodsFor(tenant.unit.property.accountId),
+    recent: await recentTenantPayments(tenant.id),
     account: {
       gcashNumber: tenant.unit.property.account.gcashNumber,
       mayaNumber: tenant.unit.property.account.mayaNumber,

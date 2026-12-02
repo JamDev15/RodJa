@@ -20,13 +20,14 @@ export default async function TenantChatPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold text-th-ink">Chat</h1>
-        <p className="text-sm text-th-muted">Group chats from your landlord.</p>
+        <p className="text-sm text-th-muted">Group chats and messages with your landlord.</p>
       </div>
 
       {channels.length === 0 ? (
         <div className="rounded-xl border border-dashed border-th-line p-8 text-center">
           <MessagesSquare className="mx-auto h-7 w-7 text-th-faint" />
           <p className="mt-2 text-sm text-th-muted">You haven&apos;t been added to any group chats yet.</p>
+          <p className="mt-1 text-xs text-th-faint">When your landlord adds you to one, it shows up here.</p>
         </div>
       ) : (
         <ul className="divide-y divide-th-line overflow-hidden rounded-xl border border-th-line bg-th-surface">

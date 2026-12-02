@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { TenantNav } from "@/components/tenant/tenant-nav";
 import { prisma } from "@/lib/prisma";
 import { currentActor } from "@/lib/collections/actor";
-import { channelUnreadCount, tenantHasChannels } from "@/lib/channels";
+import { channelUnreadCount } from "@/lib/channels";
 import { disabledFeatures } from "@/lib/features";
 
 // Private app area — keep it out of search results.
@@ -23,9 +23,9 @@ export default async function TenantProtectedLayout({ children }: { children: Re
     select: { id: true },
   });
 
-  // "Chat" shows once the tenant is in a channel (and the owner hasn't switched Channels off).
-  const channelsOn = !(await disabledFeatures(user.accountId)).has("channels");
-  const chatEnabled = channelsOn && (await tenantHasChannels(user.tenantId));
+  // "Chat" is always there while Channels is on: group chats once they're
+  // added to one, and private messages to the office.
+  const chatEnabled = !(await disabledFeatures(user.accountId)).has("channels");
   const chatUnread = chatEnabled ? await channelUnreadCount(await currentActor()) : 0;
 
   return (

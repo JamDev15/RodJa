@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatCurrency, formatDate, getCurrentMonth } from "@/lib/utils";
+import { formatCurrency, formatDate, getMonthLabel } from "@/lib/utils";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { ApprovePaymentButton } from "./approve-button";
 import Link from "next/link";
@@ -13,28 +13,34 @@ export default async function PaymentsPage({
   const { month: qMonth, status: qStatus } = await searchParams;
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
-  const month = qMonth ?? getCurrentMonth();
+  // Every month by default, so a tenant's payment shows up whatever month it's for.
+  const month = qMonth && /^\d{4}-\d{2}$/.test(qMonth) ? qMonth : "";
 
-  const where: any = { tenant: { unit: { property: { accountId } } } };
+  const mine = { tenant: { unit: { property: { accountId } } } };
+  const where: any = { ...mine };
   if (month) where.month = month;
   if (qStatus) where.status = qStatus;
 
-  const payments = await prisma.payment.findMany({
-    where,
-    include: {
-      tenant: { include: { unit: { include: { property: true } } } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const submitted = payments.filter((p) => p.status === "submitted");
+  const [rows, waiting] = await Promise.all([
+    prisma.payment.findMany({
+      where,
+      include: {
+        tenant: { include: { unit: { include: { property: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 300,
+    }),
+    prisma.payment.count({ where: { ...mine, status: "submitted" } }),
+  ]);
+  // Payments waiting for approval first, then newest first.
+  const payments = [...rows.filter((p) => p.status === "submitted"), ...rows.filter((p) => p.status !== "submitted")];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Payments</h1>
-          <p className="text-th-muted text-sm mt-1">{payments.length} records</p>
+          <p className="text-th-muted text-sm mt-1">{payments.length} records · {month ? getMonthLabel(month) : "all months"}</p>
         </div>
         {/* Filters */}
         <div className="flex gap-2">
@@ -60,16 +66,24 @@ export default async function PaymentsPage({
             <button type="submit" className="rounded-lg bg-th-brand px-4 py-2 text-sm text-th-on-brand hover:bg-th-brand-hover">
               Filter
             </button>
+            {(month || qStatus) && (
+              <Link href="/dashboard/payments" className="rounded-lg border border-th-line px-4 py-2 text-sm text-th-muted hover:text-th-ink">
+                Show all
+              </Link>
+            )}
           </form>
         </div>
       </div>
 
       {/* Pending Approvals Banner */}
-      {submitted.length > 0 && (
-        <div className="rounded-xl border border-th-accent/30 bg-th-brand-soft p-4">
+      {waiting > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-th-accent/30 bg-th-brand-soft p-4">
           <p className="text-sm font-medium text-th-accent">
-            {submitted.length} payment{submitted.length > 1 ? "s" : ""} waiting for your approval
+            {waiting} payment{waiting > 1 ? "s" : ""} from tenants waiting for your approval
           </p>
+          {qStatus !== "submitted" && (
+            <Link href="/dashboard/payments?status=submitted" className="text-sm font-medium text-th-accent underline">Show only these</Link>
+          )}
         </div>
       )}
 
