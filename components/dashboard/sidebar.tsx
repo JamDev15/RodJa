@@ -23,10 +23,10 @@ const navItems: NavItem[] = [
   { href: "/dashboard/operations", label: "Operations", icon: ClipboardList },
   { href: "/dashboard/contracts", label: "Contracts", icon: FileSignature },
   { href: "/dashboard/channels", label: "Channels", icon: MessagesSquare },
-  { href: "/dashboard/automations", label: "Automations", icon: Zap, also: ["/dashboard/workflows"], alt: "/dashboard/workflows" },
+  { href: "/dashboard/automations", label: "Automations", icon: Zap, also: ["/dashboard/workflows", "/dashboard/reminders"], alt: "/dashboard/workflows" },
   { href: "/dashboard/listings", label: "Listings", icon: Globe },
-  // Settings also holds Reminders, Message history and Billing & plan.
-  { href: "/dashboard/settings", label: "Settings", icon: Settings, also: ["/dashboard/reminders", "/dashboard/messages", "/dashboard/billing"] },
+  // Settings also holds Message history and Billing & plan. Reminders live under Automations.
+  { href: "/dashboard/settings", label: "Settings", icon: Settings, also: ["/dashboard/messages", "/dashboard/billing"] },
   { href: "/dashboard/help", label: "Help", icon: HelpCircle },
 ];
 

@@ -1,7 +1,9 @@
+import { asBillType } from "@/lib/automation-meta";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSmsConfigured } from "@/lib/sms";
+import { BillReminderSetup } from "./bill-reminder-setup";
 import { AutomationsManager, type AutomationRow } from "./automations-manager";
 
 export default async function AutomationsPage() {
@@ -22,6 +24,9 @@ export default async function AutomationsPage() {
     })
   ).map((t) => ({ id: t.id, name: t.name, unit: t.unit.unitNumber, property: t.unit.property.name }));
 
+  const cfg = await prisma.reminderConfig.findUnique({ where: { accountId }, select: { enabled: true, billRemindersEnabled: true } });
+  const builtInOn = !cfg || cfg.enabled || cfg.billRemindersEnabled;
+
   const rows: AutomationRow[] = automations.map((a) => ({
     id: a.id,
     name: a.name,
@@ -34,6 +39,7 @@ export default async function AutomationsPage() {
     message: a.message,
     onlyUnpaid: a.onlyUnpaid,
     tenantIds: Array.isArray(a.tenantIds) ? (a.tenantIds as string[]) : null,
+    billType: asBillType(a.billType),
     lastRunAt: a.lastRunAt?.toISOString() ?? null,
     sentCount: a._count.runs,
   }));
@@ -50,6 +56,7 @@ export default async function AutomationsPage() {
           <Link href="/dashboard/workflows" className="text-th-accent hover:text-th-accent">Workflows</Link>.
         </p>
       </div>
+      <BillReminderSetup smsConfigured={isSmsConfigured()} builtInOn={builtInOn} />
       <AutomationsManager automations={rows} smsConfigured={isSmsConfigured()} tenants={tenants} />
     </div>
   );

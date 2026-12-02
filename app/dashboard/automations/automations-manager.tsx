@@ -15,6 +15,8 @@ import {
   describeTrigger,
   type AutomationChannel,
   type AutomationTrigger,
+  BILL_OPTIONS,
+  type BillType,
 } from "@/lib/automation-meta";
 
 export interface AutomationRow {
@@ -29,6 +31,7 @@ export interface AutomationRow {
   message: string;
   onlyUnpaid: boolean;
   tenantIds: string[] | null;
+  billType: BillType;
   lastRunAt: string | null;
   sentCount: number;
 }
@@ -44,6 +47,7 @@ type FormState = {
   onlyUnpaid: boolean;
   /** null = every tenant */
   tenantIds: string[] | null;
+  billType: BillType;
 };
 
 export interface TenantOption { id: string; name: string; unit: string; property: string }
@@ -58,6 +62,7 @@ const EMPTY: FormState = {
   message: "",
   onlyUnpaid: true,
   tenantIds: null,
+  billType: "all",
 };
 
 const CHANNEL_OPTIONS: { key: AutomationChannel; label: string; icon: typeof Mail; note?: string }[] = [
@@ -83,7 +88,7 @@ export function AutomationsManager({ automations, smsConfigured, tenants = [] }:
   function openNew(templateKey?: string) {
     const t = AUTOMATION_TEMPLATES.find((x) => x.key === templateKey);
     setEditingId(null);
-    setForm(t ? { name: t.name, trigger: t.trigger, offsetDays: t.offsetDays, audience: t.audience, channels: [...t.channels], subject: t.subject, message: t.message, onlyUnpaid: t.onlyUnpaid, tenantIds: null } : EMPTY);
+    setForm(t ? { name: t.name, trigger: t.trigger, offsetDays: t.offsetDays, audience: t.audience, channels: [...t.channels], subject: t.subject, message: t.message, onlyUnpaid: t.onlyUnpaid, tenantIds: null, billType: "all" } : EMPTY);
     setOpen(true);
   }
 
@@ -99,6 +104,7 @@ export function AutomationsManager({ automations, smsConfigured, tenants = [] }:
       message: a.message,
       onlyUnpaid: a.onlyUnpaid,
       tenantIds: a.tenantIds,
+      billType: a.billType,
     });
     setOpen(true);
   }
@@ -250,6 +256,7 @@ export function AutomationsManager({ automations, smsConfigured, tenants = [] }:
                         {CHANNEL_OPTIONS.find((o) => o.key === c)?.label ?? c}
                       </span>
                     ))}
+                    {a.billType !== "all" && <span className="rounded bg-th-surface px-1.5 py-0.5 text-th-ink/80">{BILL_OPTIONS.find((o) => o.value === a.billType)?.label}</span>}
                     {a.tenantIds && <span className="rounded bg-th-brand-soft px-1.5 py-0.5 text-th-accent">{a.tenantIds.length} tenant{a.tenantIds.length === 1 ? "" : "s"} only</span>}
                     {a.onlyUnpaid && <span className="rounded bg-th-due-soft px-1.5 py-0.5 text-th-due">unpaid only</span>}
                     <span className="text-th-faint">· {a.sentCount} sent</span>
@@ -328,6 +335,18 @@ export function AutomationsManager({ automations, smsConfigured, tenants = [] }:
                 ))}
               </div>
             </div>
+
+            {form.trigger !== "lease_end" && (
+              <div className="space-y-2">
+                <Label htmlFor="a-bill">Which bill</Label>
+                <select id="a-bill" className={selectClass} value={form.billType} onChange={(e) => setForm({ ...form, billType: e.target.value as BillType })}>
+                  {BILL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+                {form.billType !== "all" && form.billType !== "rent" && (
+                  <p className="text-xs text-th-faint">Sent only when that month&apos;s {BILL_OPTIONS.find((o) => o.value === form.billType)?.label.toLowerCase()} is on the tenant&apos;s Monthly Bill Tracker. Use {"{{amount_due}}"} for its amount.</p>
+                )}
+              </div>
+            )}
 
             <TenantPicker tenants={tenants} value={form.tenantIds} onChange={(tenantIds) => setForm({ ...form, tenantIds })} />
 

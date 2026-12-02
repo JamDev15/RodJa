@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Bell, CreditCard, History, MessageSquareText, QrCode, ToggleRight, type LucideIcon } from "lucide-react";
+import { CreditCard, History, MessageSquareText, QrCode, ToggleRight, type LucideIcon } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { disabledFeatures, type FeatureKey } from "@/lib/features";
 import { SettingsForm } from "./settings-form";
+import { AutoReceiptToggle } from "@/components/dashboard/auto-receipt-toggle";
 import { ChangePasswordForm } from "@/components/dashboard/change-password-form";
 
 interface Tile {
@@ -17,7 +18,6 @@ interface Tile {
 const TILES: Tile[] = [
   { href: "/dashboard/billing", title: "Billing & plan", text: "Your TenantHub plan, renewals and receipts", icon: CreditCard },
   { href: "/dashboard/settings/payment-methods", title: "Payment methods", text: "GCash, Maya and bank QR codes tenants pay to", icon: QrCode },
-  { href: "/dashboard/reminders", title: "Reminders", text: "Automatic rent reminders: when and how they're sent", icon: Bell, feature: "reminders" },
   { href: "/dashboard/messages", title: "Message history", text: "Every email, SMS and notice sent to tenants and you", icon: MessageSquareText, feature: "messages" },
   { href: "/dashboard/settings/activity", title: "Activity history", text: "Who added, changed or removed what; download it", icon: History },
   { href: "/dashboard/settings/features", title: "Features", text: "Switch menu items like Listings or Channels on or off", icon: ToggleRight },
@@ -49,6 +49,12 @@ export default async function SettingsPage() {
           </Link>
         ))}
       </div>
+
+      <AutoReceiptToggle initial={account?.autoSendReceipts ?? true} initialOwnerCopies={account?.emailOwnerCopies ?? true} initialPaidAfterUse={account?.rentPaidAfterUse ?? false} />
+      <p className="text-sm text-th-muted">
+        Rent, electricity and water reminders are set up in{" "}
+        <Link href="/dashboard/automations" className="text-th-accent hover:underline">Automations</Link>.
+      </p>
 
       <SettingsForm account={account} />
       {user?.role === "LANDLORD" && <ChangePasswordForm />}

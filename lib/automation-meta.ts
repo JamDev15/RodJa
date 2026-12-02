@@ -6,10 +6,26 @@ export type AutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
 export const AUTOMATION_CHANNELS = ["email", "sms", "in_app", "push"] as const;
 export type AutomationChannel = (typeof AUTOMATION_CHANNELS)[number];
 
+export const BILL_TYPES = ["all", "rent", "electric", "water", "other"] as const;
+export type BillType = (typeof BILL_TYPES)[number];
+export const BILL_NAMES: Record<BillType, string> = { all: "bills", rent: "rent", electric: "electric bill", water: "water bill", other: "other charges" };
+export const BILL_OPTIONS: { value: BillType; label: string }[] = [
+  { value: "all", label: "All bills (rent, electricity, water, other)" },
+  { value: "rent", label: "Rent" },
+  { value: "electric", label: "Electricity (Kuryente)" },
+  { value: "water", label: "Water" },
+  { value: "other", label: "Other charges" },
+];
+export const asBillType = (v: unknown): BillType => ((BILL_TYPES as readonly string[]).includes(String(v)) ? (v as BillType) : "all");
+
 export const MERGE_TAGS: { tag: string; desc: string }[] = [
   { tag: "{{tenant_name}}", desc: "Tenant's full name" },
   { tag: "{{first_name}}", desc: "Tenant's first name" },
-  { tag: "{{amount_due}}", desc: "Unpaid balance for the bill month" },
+  { tag: "{{amount_due}}", desc: "Unpaid amount of the chosen bill for the month" },
+  { tag: "{{bill}}", desc: "Which bill: rent, electric bill, water bill" },
+  { tag: "{{rent_due}}", desc: "Unpaid rent for the month" },
+  { tag: "{{electric_due}}", desc: "Unpaid electric bill for the month" },
+  { tag: "{{water_due}}", desc: "Unpaid water bill for the month" },
   { tag: "{{rent}}", desc: "Monthly rent" },
   { tag: "{{due_date}}", desc: "Due date, e.g. October 5, 2026" },
   { tag: "{{days}}", desc: "Days before/after (from the trigger)" },
@@ -27,7 +43,7 @@ export const MERGE_TAGS: { tag: string; desc: string }[] = [
 export function describeTrigger(trigger: string, offsetDays: number): string {
   const d = `${offsetDays} day${offsetDays === 1 ? "" : "s"}`;
   switch (trigger) {
-    case "before_due": return `${d} before rent is due`;
+    case "before_due": return `${d} before the due date`;
     case "on_due": return "On the due date";
     case "after_due": return `${d} after the due date (overdue)`;
     case "day_of_month": return `Every month on day ${offsetDays}`;

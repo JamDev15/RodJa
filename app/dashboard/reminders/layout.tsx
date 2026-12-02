@@ -1,5 +1,5 @@
 import { FeatureHelp } from "@/components/dashboard/feature-help";
-import { BackLink } from "@/components/back-link";
+import { SectionTabs, AUTOMATION_TABS } from "@/components/dashboard/section-tabs";
 import { requireFeature } from "@/lib/require-feature";
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
@@ -7,7 +7,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <>
       <FeatureHelp feature="reminders" />
-      <BackLink href="/dashboard/settings" label="Back to Settings" />
+      <SectionTabs tabs={AUTOMATION_TABS} active="/dashboard/reminders" />
       {children}
     </>
   );

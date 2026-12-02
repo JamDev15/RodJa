@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ActionForm, type Field } from "@/components/collections/action-form";
 import { LogoUpload } from "@/components/collections/logo-upload";
 import { Money, Section, SubNav } from "@/components/collections/bits";
@@ -50,11 +51,9 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
         { name: "electricSubmeterEnabled", label: "Bill electricity by room sub-meter", type: "checkbox" as const, defaultValue: profile.electricSubmeterEnabled, hint: "Only needed for twice-monthly statements. For the monthly electric bill (bill ÷ kWh × each room's usage), use the \"Electric bill\" tab above." },
         { name: "electricUnitLabel", label: "Sub-meter unit", type: "text" as const, defaultValue: profile.electricUnitLabel },
         { name: "vecoEnabled", label: `Tenants pay ${provider} directly: track their receipts`, type: "checkbox" as const, defaultValue: profile.vecoEnabled, hint: "Use this instead of sub-meter billing when tenants have their own account with the provider." },
-        { name: "vecoReceiptDueDay", label: "A month's receipt is due by this day of the next month", type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },
       ]
     : [
         { name: "vecoEnabled", label: `Track ${provider} electricity receipts`, type: "checkbox" as const, defaultValue: profile.vecoEnabled },
-        { name: "vecoReceiptDueDay", label: `A month's ${provider} receipt is due by this day of the next month`, type: "number" as const, defaultValue: String(profile.vecoReceiptDueDay) },
       ];
 
   return (
@@ -63,6 +62,10 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Collections setup</h1>
           <p className="text-sm text-th-muted">Changes apply to statements generated from now on. Issued statements keep their amounts.</p>
+          <p className="mt-1 text-sm text-th-muted">
+            Only billing is set here. Reminders, when statements are emailed, and electricity-receipt reminders are in{" "}
+            <Link href="/dashboard/reminders" className="text-th-accent hover:underline">Automations › Built-in reminders</Link>.
+          </p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />
       </div>
@@ -85,7 +88,6 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
             { name: "cycleDays", label: "Billing cycle days", type: "text", defaultValue: cycles.map((c) => c.day).join(", "), hint: `Days of the month, e.g. "15, 30". In February these fall on ${example.map((c) => formatDateOnly(c.cycleDate)).join(" and ")}.` },
             { name: "shortMonthPolicy", label: "When a cycle day doesn't exist in a month", type: "select", defaultValue: profile.shortMonthPolicy, options: [{ value: "LAST_DAY", label: "Use the last day of the month (recommended)" }, { value: "NEXT_MONTH_FIRST", label: "Use the 1st of the next month" }] },
             { name: "generateDaysBefore", label: "Prepare drafts this many days before the cycle date", type: "number", defaultValue: String(profile.generateDaysBefore) },
-            { name: "distributeDaysBefore", label: "Email statements this many days before the cycle date", type: "number", defaultValue: String(profile.distributeDaysBefore), hint: "0 = on the cycle date. Statements are only emailed after you issue them." },
             { name: "dueDaysAfter", label: "Payment due this many days after the cycle date", type: "number", defaultValue: String(profile.dueDaysAfter) },
             { name: "monthlyCycleKey", label: "Once-a-month items (water, internet) go on", type: "select", defaultValue: profile.monthlyCycleKey, options: cycles.map((c) => ({ value: c.key, label: `The ${ordinal(c.day)} cycle` })) },
             { name: "autoGenerate", label: "Prepare drafts automatically on schedule", type: "checkbox", defaultValue: profile.autoGenerate },

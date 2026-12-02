@@ -120,6 +120,8 @@ export const reminderConfigSchema = z.object({
   inAppEnabled: z.boolean().optional(),
   daysBefore: z.array(z.coerce.number().int()).optional(),
   daysAfter: z.array(z.coerce.number().int()).optional(),
+  enabled: z.boolean().optional(),
+  billRemindersEnabled: z.boolean().optional(),
 });
 
 export const ledgerCreateSchema = z.object({
@@ -242,6 +244,7 @@ export const automationSchema = z
     onlyUnpaid: z.boolean().optional(),
     // null/omitted = every tenant; a list = only those tenants.
     tenantIds: z.array(z.string().min(1).max(40)).max(500).nullable().optional(),
+    billType: z.enum(["all", "rent", "electric", "water", "other"]).optional(),
   })
   .refine((d) => !d.tenantIds || d.tenantIds.length > 0, { message: "Pick at least one tenant, or choose All tenants", path: ["tenantIds"] })
   .refine((d) => d.trigger !== "day_of_month" || (d.offsetDays >= 1 && d.offsetDays <= 31), {
