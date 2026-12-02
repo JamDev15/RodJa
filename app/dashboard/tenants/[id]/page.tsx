@@ -18,6 +18,7 @@ import { ActivityList } from "@/components/activity/activity-list";
 import { listActivity } from "@/lib/activity-view";
 import { MAX_OCCUPANTS } from "@/lib/operations/occupants";
 import { BackLink } from "@/components/back-link";
+import { tenantTotals } from "@/lib/money-summary";
 
 export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -43,8 +44,10 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
     orderBy: { createdAt: "asc" },
   });
 
-  const totalPaid = tenant.payments.filter((p) => p.status === "approved").reduce((s, p) => s + p.amount, 0);
-  const pendingAmount = tenant.payments.filter((p) => ["pending", "submitted"].includes(p.status)).reduce((s, p) => s + p.amount, 0);
+  // Payments approved here plus bills marked paid in the Monthly Bill Tracker.
+  const ledgers = await prisma.monthlyLedger.findMany({ where: { tenantId: tenant.id } });
+  const thisMonth = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 7);
+  const { paid: totalPaid, pending: pendingAmount } = tenantTotals(tenant.payments, ledgers, thisMonth);
 
   return (
     <div className="space-y-6 max-w-4xl">

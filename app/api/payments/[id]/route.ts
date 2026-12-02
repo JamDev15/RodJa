@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { formatZodError } from "@/lib/validations";
-import { issueDocument, receiptItemsFromPayment } from "@/lib/invoices";
+import { billingPeriodLabel, issueDocument, receiptItemsFromPayment } from "@/lib/invoices";
 
 const paymentActionSchema = z.object({
   action: z.enum(["approve", "reject"]),
@@ -46,7 +46,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         account,
         tenant: payment.tenant,
         type: "receipt",
-        items: receiptItemsFromPayment(updated),
+        items: receiptItemsFromPayment(updated, billingPeriodLabel(account, payment.tenant, updated.month)),
         month: updated.month,
         paymentId: updated.id,
       });
