@@ -1,4 +1,5 @@
 "use client";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -94,7 +95,7 @@ export function SignupForm() {
           </div>
           <div className="space-y-2">
             <label htmlFor="s-pass" className={thLabel}>Create a password</label>
-            <input id="s-pass" className="th-input" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={set("password")} required minLength={8} />
+            <PasswordInput id="s-pass" className="th-input" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={set("password")} required minLength={8} />
           </div>
         </div>
 

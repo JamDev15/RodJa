@@ -1,4 +1,5 @@
 "use client";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,12 +34,12 @@ export function AdminSettingsForm() {
     <form onSubmit={handleSubmit} className="rounded-xl border border-th-line bg-th-surface p-6 space-y-4 max-w-md">
       <div className="space-y-2">
         <Label htmlFor="currentPassword">Current Password</Label>
-        <Input id="currentPassword" type="password" value={form.currentPassword}
+        <PasswordInput id="currentPassword" value={form.currentPassword}
           onChange={(e) => setForm({ ...form, currentPassword: e.target.value })} required />
       </div>
       <div className="space-y-2">
         <Label htmlFor="newPassword">New Password</Label>
-        <Input id="newPassword" type="password" placeholder="At least 8 characters" value={form.newPassword}
+        <PasswordInput id="newPassword" placeholder="At least 8 characters" value={form.newPassword}
           onChange={(e) => setForm({ ...form, newPassword: e.target.value })} required minLength={8} />
       </div>
       <Button type="submit" disabled={loading}>{loading ? "Updating..." : "Update Password"}</Button>

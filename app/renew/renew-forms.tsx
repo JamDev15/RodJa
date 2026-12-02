@@ -1,4 +1,5 @@
 "use client";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
@@ -38,7 +39,7 @@ export function RenewLogin() {
       </div>
       <div className="space-y-2">
         <label htmlFor="r-pass" className={thLabel}>Password</label>
-        <input id="r-pass" className="th-input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <PasswordInput id="r-pass" className="th-input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       <button type="submit" className={thPrimary} disabled={loading}>{loading ? "Checking…" : "Continue"}</button>
