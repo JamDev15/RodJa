@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { Upload, CheckCircle } from "lucide-react";
-import { formatCurrency, getCurrentMonth } from "@/lib/utils";
+import { formatCurrency, getCurrentMonth, getMonthLabel } from "@/lib/utils";
 import { PaymentMethodsList } from "@/components/payments/payment-methods-list";
 import type { PaymentMethodView } from "@/lib/payment-methods";
 
@@ -14,6 +14,7 @@ interface PaymentInfo {
   currentPayment: { id: string; status: string; month: string } | null;
   account: { gcashNumber: string | null; mayaNumber: string | null; bankDetails: string | null };
   methods?: PaymentMethodView[];
+  recent?: { id: string; month: string; amount: number; status: string; method: string | null; createdAt: string; rejectedReason: string | null }[];
 }
 
 export function TenantPayForm() {
@@ -26,7 +27,7 @@ export function TenantPayForm() {
 
   useEffect(() => {
     fetch("/api/tenant/payment-info").then(r => r.json()).then(setInfo);
-  }, []);
+  }, [submitted]);
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -63,6 +64,8 @@ export function TenantPayForm() {
         <CheckCircle className="h-16 w-16 text-th-paid" />
         <h2 className="text-xl font-bold text-th-ink">Payment Submitted!</h2>
         <p className="text-th-muted text-center text-sm">Your landlord will review and approve your payment shortly.</p>
+        <Button variant="outline" onClick={() => { setSubmitted(false); setFile(null); setPreview(null); }}>Submit another payment</Button>
+        <div className="w-full pt-4"><PaymentHistory info={info} /></div>
       </div>
     );
   }
@@ -123,6 +126,45 @@ export function TenantPayForm() {
           {loading ? "Submitting..." : "Submit Payment Proof"}
         </Button>
       </form>
+
+      <PaymentHistory info={info} />
     </div>
+  );
+}
+
+const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
+  submitted: { text: "Waiting for approval", cls: "bg-th-due-soft text-th-due" },
+  approved: { text: "Approved", cls: "bg-th-paid-soft text-th-paid" },
+  rejected: { text: "Not accepted", cls: "bg-th-danger-soft text-th-danger" },
+  late: { text: "Late", cls: "bg-th-danger-soft text-th-danger" },
+  pending: { text: "Not paid yet", cls: "bg-th-raised text-th-muted" },
+  waived: { text: "Waived", cls: "bg-th-raised text-th-muted" },
+};
+
+/** The tenant's own payments, so they can see what they sent and its status. */
+function PaymentHistory({ info }: { info: PaymentInfo | null }) {
+  const rows = info?.recent ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-semibold text-th-ink">Your payments</h2>
+      <ul className="divide-y divide-th-line overflow-hidden rounded-xl border border-th-line bg-th-surface">
+        {rows.map((p) => {
+          const s = STATUS_LABEL[p.status] ?? { text: p.status, cls: "bg-th-raised text-th-muted" };
+          return (
+            <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="min-w-0">
+                <span className="block font-medium text-th-ink">{formatCurrency(p.amount)} · {getMonthLabel(p.month)}</span>
+                <span className="block text-xs text-th-muted">
+                  {p.status === "pending" || p.status === "late" ? "Nothing sent yet" : `Sent ${new Date(p.createdAt).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}`}{p.method ? ` · ${p.method}` : ""}
+                  {p.status === "rejected" && p.rejectedReason ? ` · ${p.rejectedReason}` : ""}
+                </span>
+              </span>
+              <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${s.cls}`}>{s.text}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

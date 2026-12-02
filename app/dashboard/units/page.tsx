@@ -18,6 +18,7 @@ export default async function UnitsPage({
     where: { accountId },
     include: {
       units: {
+        where: { removedAt: null },
         include: { tenants: { where: { isActive: true }, take: 1 } },
         orderBy: { unitNumber: "asc" },
       },

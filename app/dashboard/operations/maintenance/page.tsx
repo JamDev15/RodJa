@@ -14,7 +14,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const status = sp.status === "all" ? "all" : (STATUSES as readonly string[]).includes(sp.status ?? "") ? (sp.status as MaintenanceStatus) : "open";
   const [rows, units, people] = await Promise.all([
     listRequests(actor, { propertyId, status }),
-    prisma.unit.findMany({ where: { propertyId }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
+    prisma.unit.findMany({ where: { propertyId, removedAt: null }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
     assignees(actor, propertyId),
   ]);
   const filters: [string, string][] = [["open", "Open"], ...STATUSES.map((s) => [s, STATUS_LABEL[s]] as [string, string]), ["all", "All"]];

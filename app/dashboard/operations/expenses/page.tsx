@@ -30,7 +30,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const showVoid = sp.voided === "1";
   const [rows, units] = await Promise.all([
     listExpenses(actor, propertyId, { month, includeVoid: showVoid }),
-    prisma.unit.findMany({ where: { propertyId }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
+    prisma.unit.findMany({ where: { propertyId, removedAt: null }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
   ]);
   const active = rows.filter((r) => r.status === "RECORDED");
   const total = active.reduce((s, r) => s + r.amountCentavos, 0);

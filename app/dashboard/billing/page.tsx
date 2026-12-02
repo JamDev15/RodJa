@@ -38,7 +38,7 @@ export default async function BillingPage() {
 
   const stats = await prisma.$transaction([
     prisma.property.count({ where: { accountId } }),
-    prisma.unit.count({ where: { property: { accountId } } }),
+    prisma.unit.count({ where: { property: { accountId }, removedAt: null } }),
     prisma.tenant.count({ where: { isActive: true, deletedAt: null, unit: { property: { accountId } } } }),
   ]);
 

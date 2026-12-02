@@ -18,7 +18,7 @@ export default async function ChannelsPage() {
   const active = channels.filter((c) => !c.archived);
   const archived = channels.filter((c) => c.archived);
   const properties = (
-    await prisma.property.findMany({ where: { accountId: actor.accountId }, select: { id: true, name: true, _count: { select: { units: true } } }, orderBy: { name: "asc" } })
+    await prisma.property.findMany({ where: { accountId: actor.accountId }, select: { id: true, name: true, _count: { select: { units: { where: { removedAt: null } } } } }, orderBy: { name: "asc" } })
   ).map((p) => ({ id: p.id, name: p.name, rooms: p._count.units }));
 
   return (

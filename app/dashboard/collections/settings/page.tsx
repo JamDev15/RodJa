@@ -21,7 +21,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
   const today = todayIn(profile.timezone);
   const cycles = scheduleOf(profile).cycles;
   const units = await prisma.unit.findMany({
-    where: { propertyId },
+    where: { propertyId, removedAt: null },
     orderBy: { unitNumber: "asc" },
     include: { roomBilling: true, recurringCharges: { orderBy: { createdAt: "asc" } }, tenants: { where: { isActive: true }, orderBy: { moveInDate: "asc" } } },
   });

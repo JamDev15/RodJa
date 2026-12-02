@@ -9,7 +9,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const accountId = (session?.user as any)?.accountId;
   if (!accountId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const unit = await prisma.unit.findFirst({ where: { id, property: { accountId } } });
+  const unit = await prisma.unit.findFirst({ where: { id, removedAt: null, property: { accountId } } });
   if (!unit) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json(unit);
 }
@@ -20,7 +20,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const accountId = (session?.user as any)?.accountId;
   if (!accountId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const unit = await prisma.unit.findFirst({ where: { id, property: { accountId } } });
+  const unit = await prisma.unit.findFirst({ where: { id, removedAt: null, property: { accountId } } });
   if (!unit) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   let body: unknown;
@@ -49,13 +49,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const accountId = (session?.user as any)?.accountId;
   if (!accountId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const unit = await prisma.unit.findFirst({
-    where: { id, property: { accountId } },
-    include: { tenants: { where: { isActive: true } } },
-  });
-  if (!unit) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (unit.tenants.length > 0) return NextResponse.json({ error: "Unit has active tenant" }, { status: 400 });
-
-  await prisma.unit.delete({ where: { id } });
-  return NextResponse.json({ success: true });
+  const { removeUnit } = await import("@/lib/units");
+  const r = await removeUnit(accountId, id);
+  if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+  return NextResponse.json({ success: true, removed: r.removed });
 }

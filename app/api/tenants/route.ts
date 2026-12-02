@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   const { unitId, name, email, phone, moveInDate, dueDay, depositAmount, portalPin, emergencyContact, notes } = parsed.data;
 
   // Verify unit belongs to this account
-  const unit = await prisma.unit.findFirst({ where: { id: unitId, property: { accountId } } });
+  const unit = await prisma.unit.findFirst({ where: { id: unitId, removedAt: null, property: { accountId } } });
   if (!unit) return NextResponse.json({ message: "Unit not found" }, { status: 404 });
 
   // Basic plan: up to 50 tenants.

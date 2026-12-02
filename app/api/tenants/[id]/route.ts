@@ -52,6 +52,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (err instanceof PhoneTakenError) return NextResponse.json({ error: err.message }, { status: 400 });
     throw err;
   }
+  if (parsed.data.isActive !== undefined && parsed.data.isActive !== tenant.isActive) {
+    const { syncUnitStatus } = await import("@/lib/units");
+    await syncUnitStatus(tenant.unitId);
+  }
 
   // New PIN set: email it to the tenant unless the owner unticked it.
   let loginEmail: LoginEmailResult | "skipped" = "skipped";

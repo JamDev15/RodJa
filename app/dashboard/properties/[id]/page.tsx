@@ -15,6 +15,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     where: { id, accountId },
     include: {
       units: {
+        where: { removedAt: null },
         include: {
           tenants: {
             where: { isActive: true },

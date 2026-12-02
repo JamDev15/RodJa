@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 
 export default async function PublicListingsPage() {
   const properties = await prisma.property.findMany({
-    where: { isListed: true, units: { some: { status: "vacant" } } },
-    include: { units: true },
+    where: { isListed: true, units: { some: { status: "vacant", removedAt: null } } },
+    include: { units: { where: { removedAt: null } } },
     orderBy: { updatedAt: "desc" },
   });
 

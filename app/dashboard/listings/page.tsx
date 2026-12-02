@@ -10,7 +10,7 @@ export default async function ListingsPage() {
 
   const properties = await prisma.property.findMany({
     where: { accountId },
-    include: { units: true },
+    include: { units: { where: { removedAt: null } } },
     orderBy: { createdAt: "desc" },
   });
 

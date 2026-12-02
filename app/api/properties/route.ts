@@ -11,7 +11,7 @@ export async function GET() {
 
   const properties = await prisma.property.findMany({
     where: { accountId },
-    include: { units: true },
+    include: { units: { where: { removedAt: null } } },
     orderBy: { createdAt: "desc" },
   });
   return NextResponse.json(properties);

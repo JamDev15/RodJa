@@ -85,7 +85,7 @@ export async function createAdminRequest(actor: Actor, input: { propertyId?: unk
   let unitId: string | null = null;
   let tenantId: string | null = null;
   if (typeof input.unitId === "string" && input.unitId) {
-    const unit = await prisma.unit.findFirst({ where: { id: input.unitId, propertyId: property.id }, include: { tenants: { where: { isActive: true }, orderBy: { moveInDate: "desc" }, take: 1 } } });
+    const unit = await prisma.unit.findFirst({ where: { id: input.unitId, removedAt: null, propertyId: property.id }, include: { tenants: { where: { isActive: true }, orderBy: { moveInDate: "desc" }, take: 1 } } });
     if (!unit) throw notFound("Room not found");
     unitId = unit.id;
     tenantId = unit.tenants[0]?.id ?? null;
