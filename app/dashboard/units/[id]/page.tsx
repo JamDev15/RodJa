@@ -2,9 +2,10 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Plus, User } from "lucide-react";
+import { Plus, User } from "lucide-react";
 import { PaymentBadge, UnitStatusBadge } from "@/components/dashboard/payment-badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { BackLink } from "@/components/back-link";
 
 export default async function UnitDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,9 +31,7 @@ export default async function UnitDetailPage({ params }: { params: Promise<{ id:
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={`/dashboard/properties/${unit.propertyId}`} className="rounded-lg p-1.5 hover:bg-th-raised text-th-muted hover:text-th-ink transition-colors">
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackLink href={`/dashboard/properties/${unit.propertyId}`} />
         <div className="min-w-0 flex-1 basis-48">
           <h1 className="text-2xl font-bold text-th-ink">Unit {unit.unitNumber}</h1>
           <p className="text-th-muted text-sm">{unit.property.name}</p>

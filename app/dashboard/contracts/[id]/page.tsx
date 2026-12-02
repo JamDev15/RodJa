@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Circle, Download } from "lucide-react";
+import { CheckCircle2, Circle, Download } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { ContractStatusBadge } from "../status-badge";
 import { ContractActions } from "./contract-actions";
 import { PdfDraft } from "../pdf-draft";
 import { PdfPages } from "@/components/contracts/pdf-pages";
+import { BackLink } from "@/components/back-link";
 
 const when = (d: Date) =>
   new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(d);
@@ -28,7 +29,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
 
   const header = (
     <div className="flex items-start gap-3">
-      <Link href="/dashboard/contracts" className="rounded-lg p-1.5 hover:bg-th-raised text-th-muted hover:text-th-ink"><ArrowLeft className="h-5 w-5" /></Link>
+      <BackLink href="/dashboard/contracts" />
       <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-bold text-th-ink">{contract.title}</h1>
         <p className="text-th-muted text-sm">

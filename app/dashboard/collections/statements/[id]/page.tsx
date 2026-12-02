@@ -7,6 +7,7 @@ import { formatDateOnly } from "@/lib/collections/calendar";
 import { statementDetail } from "@/lib/collections/views";
 import { notFound, redirect } from "next/navigation";
 import { BillingError } from "@/lib/collections/errors";
+import { BackLink } from "@/components/back-link";
 
 export default async function AdminStatementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,7 +22,7 @@ export default async function AdminStatementPage({ params }: { params: Promise<{
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link href={`/dashboard/collections/statements?propertyId=${d.property.id}&period=${d.statement.periodKey}`} className="text-sm text-th-accent hover:underline">← All statements for this cycle</Link>
+        <BackLink href={`/dashboard/collections/statements?propertyId=${d.property.id}&period=${d.statement.periodKey}`} label="Back to All statements for this cycle" />
         <div className="flex flex-wrap items-center gap-2">
           <Pill status={d.statement.settlement ?? d.statement.status} />
           {d.statement.sentAt ? <span className="text-xs text-th-muted">Emailed {formatDateOnly(d.statement.sentAt.slice(0, 10))}</span> : null}

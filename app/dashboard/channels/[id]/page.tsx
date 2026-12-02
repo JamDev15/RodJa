@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { currentActor } from "@/lib/collections/actor";
 import { BillingError } from "@/lib/collections/errors";
 import { channelDetail } from "@/lib/channels";
 import { channelTenantOptions } from "@/lib/channel-tenants";
 import { ChannelAvatar, ChannelChat } from "@/components/channels/channel-chat";
 import { ChannelAdminPanel } from "@/components/channels/channel-admin-panel";
+import { BackLink } from "@/components/back-link";
 
 export default async function ChannelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -23,7 +22,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard/channels" className="text-th-muted hover:text-th-ink" aria-label="Back to channels"><ArrowLeft className="h-5 w-5" /></Link>
+        <BackLink href="/dashboard/channels" />
         <ChannelAvatar name={d.channel.name} photoFileId={d.channel.photoFileId} size={44} />
         <div className="min-w-0">
           <h1 className="truncate text-xl font-bold text-th-ink">{d.channel.name}</h1>

@@ -2,8 +2,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Plus, Home, MapPin } from "lucide-react";
+import { Plus, Home, MapPin } from "lucide-react";
 import { UnitCard } from "@/components/dashboard/unit-card";
+import { BackLink } from "@/components/back-link";
 
 export default async function PropertyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -32,9 +33,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/dashboard/properties" className="rounded-lg p-1.5 hover:bg-th-raised text-th-muted hover:text-th-ink transition-colors">
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackLink href="/dashboard/properties" />
         <div className="min-w-0 flex-1 basis-48">
           <h1 className="text-2xl font-bold text-th-ink">{property.name}</h1>
           <div className="flex items-start gap-1 text-sm text-th-muted">

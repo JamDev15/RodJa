@@ -9,7 +9,7 @@ let visits = 0;
 let lastPath: string | null = null;
 
 /** Back button behaviour shared by the owner and tenant top bars. */
-export function useSmartBack(home: string) {
+export function useSmartBack(home: string, opts: { fallback?: string } = {}) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -25,7 +25,11 @@ export function useSmartBack(home: string) {
       router.back();
       return;
     }
+    if (opts.fallback) {
+      router.push(opts.fallback);
+      return;
+    }
     const parent = pathname.split("/").slice(0, -1).join("/");
     router.push(parent && parent.startsWith(home) ? parent : home);
-  }, [pathname, router, home]);
+  }, [pathname, router, home, opts.fallback]);
 }

@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 
 interface Unit { id: string; unitNumber: string; property: { name: string } }
 
@@ -74,9 +74,7 @@ export default function NewTenantPage() {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard/tenants" className="rounded-lg p-1.5 hover:bg-th-raised text-th-muted hover:text-th-ink transition-colors">
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackLink href="/dashboard/tenants" />
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Add Tenant</h1>
           <p className="text-th-muted text-sm">Create a new tenant and assign to a unit</p>

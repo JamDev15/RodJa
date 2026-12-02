@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ThreadView } from "@/components/operations/thread-view";
 import { currentActor } from "@/lib/collections/actor";
@@ -15,7 +14,6 @@ export default async function TenantThreadPage({ params }: { params: Promise<{ i
   });
   return (
     <div className="space-y-4">
-      <Link href="/tenant/messages" className="text-sm text-th-accent hover:underline">← Messages</Link>
       <ThreadView viewer="TENANT" apiUrl={`/api/tenant/messages/${d.thread.id}`} subject={d.thread.subject} status={d.thread.status} messages={d.messages} />
     </div>
   );

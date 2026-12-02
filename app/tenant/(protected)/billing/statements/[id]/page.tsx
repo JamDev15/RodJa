@@ -16,8 +16,7 @@ export default async function TenantStatementPage({ params }: { params: Promise<
   });
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 print:hidden">
-        <Link href="/tenant/billing" className="text-sm text-th-accent hover:underline">← Bills</Link>
+      <div className="flex items-center justify-end gap-3 print:hidden">
         <span className="flex items-center gap-3">
           <a href={`/api/files/statements/${d.statement.id}?download`} className="text-sm font-medium text-th-accent hover:underline">Download PDF</a>
           {d.statement.settlement && <Pill status={d.statement.settlement} />}

@@ -6,23 +6,25 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard, Building2, Users, CreditCard, Bell,
   Settings, LogOut, ChevronRight, Globe, Receipt, Home, HelpCircle, Menu, X, ArrowLeft,
-  History, Zap, FileSignature, Workflow, Wallet, ClipboardList, MessagesSquare } from "lucide-react";
+  History, Zap, FileSignature, ClipboardList, MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
 import { useSmartBack } from "@/components/smart-back";
 
-const navItems = [
+// A menu item can cover more than one page (e.g. Payments + Collections,
+// Automations + Workflows); `alt` is used when the main page is switched off.
+type NavItem = { href: string; label: string; icon: typeof Home; also?: string[]; alt?: string };
+
+const navItems: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/properties", label: "Properties", icon: Building2 },
   { href: "/dashboard/tenants", label: "Tenants", icon: Users },
-  { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
-  { href: "/dashboard/collections", label: "Collections", icon: Wallet },
+  { href: "/dashboard/payments", label: "Payments", icon: CreditCard, also: ["/dashboard/collections"] },
   { href: "/dashboard/operations", label: "Operations", icon: ClipboardList },
   { href: "/dashboard/contracts", label: "Contracts", icon: FileSignature },
   { href: "/dashboard/channels", label: "Channels", icon: MessagesSquare },
   { href: "/dashboard/reminders", label: "Reminders", icon: Bell },
-  { href: "/dashboard/automations", label: "Automations", icon: Zap },
-  { href: "/dashboard/workflows", label: "Workflows", icon: Workflow },
+  { href: "/dashboard/automations", label: "Automations", icon: Zap, also: ["/dashboard/workflows"], alt: "/dashboard/workflows" },
   { href: "/dashboard/messages", label: "Message History", icon: History },
   { href: "/dashboard/listings", label: "Listings", icon: Globe },
   { href: "/dashboard/billing", label: "Billing", icon: Receipt },
@@ -43,7 +45,7 @@ export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarP
   const [open, setOpen] = useState(false);
   // Back only on pages inside a section (a tenant, a contract, a sub-tab),
   // never on the main menu pages themselves.
-  const isTopLevel = navItems.some((i) => i.href === pathname);
+  const isTopLevel = navItems.some((i) => i.href === pathname || i.also?.includes(pathname));
   const goBack = useSmartBack("/dashboard");
 
   return (
@@ -120,8 +122,11 @@ export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarP
 
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-          {navItems.filter((item) => !hiddenHrefs.includes(item.href)).map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
+          {navItems
+            .map((item) => (hiddenHrefs.includes(item.href) && item.alt && !hiddenHrefs.includes(item.alt) ? { ...item, href: item.alt } : item))
+            .filter((item) => !hiddenHrefs.includes(item.href))
+            .map(({ href, label, icon: Icon, also }) => {
+            const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href)) || !!also?.some((a) => pathname.startsWith(a));
             return (
               <Link
                 key={href}

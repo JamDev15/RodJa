@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { currentActor } from "@/lib/collections/actor";
 import { ACTIONS, ACTION_LABEL, AREAS, PAGE_SIZE, listActivity, type ActivityFilter } from "@/lib/activity-view";
 import { ActivityList } from "@/components/activity/activity-list";
+import { BackLink } from "@/components/back-link";
 
 const inputClass = "rounded-lg border border-th-line bg-th-surface px-3 py-2 text-sm text-th-ink focus:border-th-accent focus:outline-none";
 
@@ -24,7 +25,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   return (
     <div className="max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard/settings" className="text-th-muted hover:text-th-ink" aria-label="Back to settings"><ArrowLeft className="h-5 w-5" /></Link>
+        <BackLink href="/dashboard/settings" />
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Activity history</h1>
           <p className="text-sm text-th-muted">Everything added, changed or removed in your account, and who did it.</p>

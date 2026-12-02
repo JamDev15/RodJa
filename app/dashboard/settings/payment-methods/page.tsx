@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { currentActor } from "@/lib/collections/actor";
 import { prisma } from "@/lib/prisma";
 import { PH_BANKS, paymentMethodsFor } from "@/lib/payment-methods";
 import { PaymentMethodsManager } from "@/components/payments/payment-methods-manager";
+import { BackLink } from "@/components/back-link";
 
 export default async function PaymentMethodsPage() {
   const actor = await currentActor();
@@ -18,7 +17,7 @@ export default async function PaymentMethodsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard/settings" className="text-th-muted hover:text-th-ink" aria-label="Back to settings"><ArrowLeft className="h-5 w-5" /></Link>
+        <BackLink href="/dashboard/settings" />
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Payment methods</h1>
           <p className="text-sm text-th-muted">How tenants pay you. They see these, with your QR codes, on their Pay and Bills pages, and the numbers appear in bill emails.</p>
