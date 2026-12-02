@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
-  LayoutDashboard, Building2, Users, CreditCard, Bell,
-  Settings, LogOut, ChevronRight, Globe, Receipt, Home, HelpCircle, Menu, X, ArrowLeft,
-  History, Zap, FileSignature, ClipboardList, MessagesSquare } from "lucide-react";
+  LayoutDashboard, Building2, Users, CreditCard,
+  Settings, LogOut, ChevronRight, Globe, Home, HelpCircle, Menu, X, ArrowLeft,
+  Zap, FileSignature, ClipboardList, MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
 import { useSmartBack } from "@/components/smart-back";
@@ -23,12 +23,10 @@ const navItems: NavItem[] = [
   { href: "/dashboard/operations", label: "Operations", icon: ClipboardList },
   { href: "/dashboard/contracts", label: "Contracts", icon: FileSignature },
   { href: "/dashboard/channels", label: "Channels", icon: MessagesSquare },
-  { href: "/dashboard/reminders", label: "Reminders", icon: Bell },
   { href: "/dashboard/automations", label: "Automations", icon: Zap, also: ["/dashboard/workflows"], alt: "/dashboard/workflows" },
-  { href: "/dashboard/messages", label: "Message History", icon: History },
   { href: "/dashboard/listings", label: "Listings", icon: Globe },
-  { href: "/dashboard/billing", label: "Billing", icon: Receipt },
-  { href: "/dashboard/settings", label: "Settings", icon: Settings },
+  // Settings also holds Reminders, Message history and Billing & plan.
+  { href: "/dashboard/settings", label: "Settings", icon: Settings, also: ["/dashboard/reminders", "/dashboard/messages", "/dashboard/billing"] },
   { href: "/dashboard/help", label: "Help", icon: HelpCircle },
 ];
 

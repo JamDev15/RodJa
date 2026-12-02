@@ -1,33 +1,55 @@
 import Link from "next/link";
-import { ToggleRight } from "lucide-react";
+import { Bell, CreditCard, History, MessageSquareText, QrCode, ToggleRight, type LucideIcon } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { disabledFeatures, type FeatureKey } from "@/lib/features";
 import { SettingsForm } from "./settings-form";
 import { ChangePasswordForm } from "@/components/dashboard/change-password-form";
 
+interface Tile {
+  href: string;
+  title: string;
+  text: string;
+  icon: LucideIcon;
+  feature?: FeatureKey;
+}
+
+const TILES: Tile[] = [
+  { href: "/dashboard/billing", title: "Billing & plan", text: "Your TenantHub plan, renewals and receipts", icon: CreditCard },
+  { href: "/dashboard/settings/payment-methods", title: "Payment methods", text: "GCash, Maya and bank QR codes tenants pay to", icon: QrCode },
+  { href: "/dashboard/reminders", title: "Reminders", text: "Automatic rent reminders: when and how they're sent", icon: Bell, feature: "reminders" },
+  { href: "/dashboard/messages", title: "Message history", text: "Every email, SMS and notice sent to tenants and you", icon: MessageSquareText, feature: "messages" },
+  { href: "/dashboard/settings/activity", title: "Activity history", text: "Who added, changed or removed what; download it", icon: History },
+  { href: "/dashboard/settings/features", title: "Features", text: "Switch menu items like Listings or Channels on or off", icon: ToggleRight },
+];
+
 export default async function SettingsPage() {
   const session = await auth();
-  const user = session?.user as any;
+  const user = session?.user as { accountId?: string; role?: string } | undefined;
   const accountId = user?.accountId;
 
-  const account = await prisma.account.findUnique({ where: { id: accountId } });
+  const [account, off] = await Promise.all([prisma.account.findUnique({ where: { id: accountId } }), disabledFeatures(accountId)]);
+  const tiles = TILES.filter((t) => !t.feature || !off.has(t.feature));
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-th-ink">Account Settings</h1>
-        <p className="text-th-muted text-sm mt-1">Manage your account and payment details</p>
+        <h1 className="text-2xl font-bold text-th-ink">Settings</h1>
+        <p className="text-th-muted text-sm mt-1">Your account, plan, payments and history in one place</p>
       </div>
-      <Link
-        href="/dashboard/settings/features"
-        className="flex items-center gap-3 rounded-xl border border-th-line bg-th-surface p-4 hover:bg-th-raised"
-      >
-        <ToggleRight className="h-5 w-5 shrink-0 text-th-accent" />
-        <span className="min-w-0">
-          <span className="block font-medium text-th-ink">Features</span>
-          <span className="block text-sm text-th-muted">Switch menu items like Workflows or Listings on or off</span>
-        </span>
-      </Link>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {tiles.map(({ href, title, text, icon: Icon }) => (
+          <Link key={href} href={href} className="flex items-start gap-3 rounded-xl border border-th-line bg-th-surface p-4 hover:bg-th-raised">
+            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-th-brand" />
+            <span className="min-w-0">
+              <span className="block font-medium text-th-ink">{title}</span>
+              <span className="block text-sm text-th-muted">{text}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+
       <SettingsForm account={account} />
       {user?.role === "LANDLORD" && <ChangePasswordForm />}
     </div>

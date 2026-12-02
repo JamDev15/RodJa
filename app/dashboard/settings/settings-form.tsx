@@ -4,8 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
-import Link from "next/link";
-import { History, QrCode } from "lucide-react";
 
 interface Account {
   id: string;
@@ -64,25 +62,6 @@ export function SettingsForm({ account }: { account: Account | null }) {
           </div>
         </div>
       </div>
-
-      {/* Payment Methods */}
-      <Link href="/dashboard/settings/payment-methods" className="flex items-center gap-3 rounded-xl border border-th-line bg-th-surface p-6 hover:bg-th-raised">
-        <QrCode className="h-6 w-6 shrink-0 text-th-brand" />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold text-th-ink">Payment methods</h2>
-          <p className="text-xs text-th-faint mt-0.5">GCash, Maya and bank accounts with QR codes, shown to tenants when they pay.</p>
-        </div>
-        <span className="text-sm font-medium text-th-accent">Manage →</span>
-      </Link>
-
-      <Link href="/dashboard/settings/activity" className="flex items-center gap-3 rounded-xl border border-th-line bg-th-surface p-6 hover:bg-th-raised">
-        <History className="h-6 w-6 shrink-0 text-th-brand" />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold text-th-ink">Activity history</h2>
-          <p className="text-xs text-th-faint mt-0.5">Who added, changed or removed what, with dates. Download as Excel or CSV.</p>
-        </div>
-        <span className="text-sm font-medium text-th-accent">View →</span>
-      </Link>
 
       <Button type="submit" disabled={loading}>{loading ? "Saving..." : "Save Settings"}</Button>
     </form>
