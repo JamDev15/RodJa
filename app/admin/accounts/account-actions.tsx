@@ -26,6 +26,31 @@ export function AccountActions({ accountId, accountName, isActive, lifetimeAcces
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [confirmName, setConfirmName] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [months, setMonths] = useState("1");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+
+  async function handleGrant() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/accounts/${accountId}/grant`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ months: Number(months), amount: Number(amount || 0), note }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Failed");
+      const until = new Date(data.paidUntil).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
+      toast({ title: `${accountName} has access until ${until}`, variant: "success" });
+      setGrantOpen(false);
+      window.location.reload();
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function update(body: Record<string, boolean>, successMessage: string, variant: "success" | "destructive") {
     setLoading(true);
@@ -65,7 +90,7 @@ export function AccountActions({ accountId, accountName, isActive, lifetimeAcces
   }
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <Button
         size="sm"
         variant={isActive ? "destructive" : "success"}
@@ -82,6 +107,48 @@ export function AccountActions({ accountId, accountName, isActive, lifetimeAcces
       >
         {lifetimeAccess ? "Revoke Lifetime" : "Grant Lifetime"}
       </Button>
+
+      {!lifetimeAccess && (
+        <Dialog open={grantOpen} onOpenChange={setGrantOpen}>
+          <DialogTrigger asChild>
+            <Button size="sm" variant="outline">Grant access</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Grant access to {accountName}</DialogTitle>
+              <DialogDescription>
+                For a payment you received outside the app (GCash, bank, cash). The account is reactivated and marked paid for these months, then billed as usual after that.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="grant-months">How long</Label>
+                <select id="grant-months" value={months} onChange={(e) => setMonths(e.target.value)} className="h-10 w-full rounded-lg border border-th-line bg-th-surface px-3 text-sm text-th-ink">
+                  {[1, 2, 3, 6, 12].map((m) => (
+                    <option key={m} value={m}>{m} month{m > 1 ? "s" : ""}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="grant-amount">Amount received (₱)</Label>
+                <Input id="grant-amount" type="number" min={0} step="0.01" inputMode="decimal" placeholder="e.g. 500" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="grant-note">Note (optional)</Label>
+                <Input id="grant-note" maxLength={120} placeholder="e.g. GCash deposit, ref 1234" value={note} onChange={(e) => setNote(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-4">
+              <DialogClose asChild>
+                <Button type="button" variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button type="button" variant="success" disabled={loading || amount === ""} onClick={handleGrant}>
+                {loading ? "Saving..." : `Grant ${months} month${months === "1" ? "" : "s"}`}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) setConfirmName(""); }}>
         <DialogTrigger asChild>

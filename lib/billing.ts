@@ -53,7 +53,7 @@ async function trialExpired(account: Account): Promise<void> {
   await triggerWorkflows(account.id, "trial_expired");
 }
 
-function addMonths(date: Date, months: number): Date {
+export function addMonths(date: Date, months: number): Date {
   const d = new Date(date);
   d.setUTCMonth(d.getUTCMonth() + months);
   return d;
