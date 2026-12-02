@@ -29,7 +29,12 @@ export async function POST(req: Request) {
 
   // Check phone uniqueness
   const existing = await prisma.tenant.findUnique({ where: { phone } });
-  if (existing) return NextResponse.json({ message: "Phone number already registered" }, { status: 400 });
+  if (existing) {
+    const message = existing.deletedAt
+      ? "This phone number belongs to a deleted tenant. Restore them from Tenants › Deleted tenants, or use a different number."
+      : "Phone number already registered";
+    return NextResponse.json({ message }, { status: 400 });
+  }
 
   const hashedPin = await bcrypt.hash(portalPin, 10);
   const tenant = await prisma.tenant.create({

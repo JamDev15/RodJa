@@ -13,6 +13,9 @@ import { TenantLedger } from "@/components/dashboard/tenant-ledger";
 import { MessageHistoryList } from "@/components/dashboard/message-history";
 import { ContractStatusBadge } from "@/app/dashboard/contracts/status-badge";
 import { HouseholdSection } from "./household-section";
+import { DeleteTenantButton, RestoreTenantButton } from "../trash-buttons";
+import { ActivityList } from "@/components/activity/activity-list";
+import { listActivity } from "@/lib/activity-view";
 import { MAX_OCCUPANTS } from "@/lib/operations/occupants";
 
 export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,6 +36,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
   });
 
   if (!tenant) notFound();
+  const history = await listActivity(accountId, { tenantId: tenant.id });
   const household = await prisma.occupant.findMany({
     where: { tenantId: tenant.id, movedOutOn: null, isPrimary: false },
     orderBy: { createdAt: "asc" },
@@ -53,7 +57,8 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           <Link href={`/dashboard/operations/tenancies/${id}`} className="text-sm text-th-accent hover:underline">Household, lease, deposit &amp; move-out →</Link>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Badge variant={tenant.isActive ? "success" : "secondary"}>{tenant.isActive ? "Active" : "Past"}</Badge>
+          <Badge variant={tenant.deletedAt ? "secondary" : tenant.isActive ? "success" : "secondary"}>{tenant.deletedAt ? "Deleted" : tenant.isActive ? "Active" : "Past"}</Badge>
+          {tenant.deletedAt ? <RestoreTenantButton tenantId={tenant.id} name={tenant.name} /> : <DeleteTenantButton tenantId={tenant.id} name={tenant.name} />}
           <Link
             href={`/dashboard/contracts/new?tenantId=${id}`}
             className="flex items-center gap-1.5 rounded-lg border border-th-line bg-th-surface px-3 py-1.5 text-sm text-th-muted hover:text-th-ink hover:bg-th-raised transition-colors"
@@ -70,6 +75,12 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           </Link>
         </div>
       </div>
+
+      {tenant.deletedAt && (
+        <p className="rounded-xl border border-th-danger/30 bg-th-danger-soft p-3 text-sm text-th-ink">
+          This tenant was deleted on {formatDate(tenant.deletedAt)}. They can&apos;t log in and don&apos;t get reminders. Their records are kept; use Restore to bring them back.
+        </p>
+      )}
 
       {/* Info Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -218,6 +229,19 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Activity history for this tenant */}
+      <div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-th-ink">History</h2>
+          <div className="flex gap-3 text-sm">
+            <a href={`/api/activity?tenantId=${tenant.id}&format=xlsx`} className="text-th-accent hover:underline">Download Excel</a>
+            <a href={`/api/activity?tenantId=${tenant.id}&format=csv`} className="text-th-accent hover:underline">CSV</a>
+          </div>
+        </div>
+        <ActivityList items={history.items.slice(0, 15)} empty="No changes recorded for this tenant yet." />
+        {history.total > 15 && <p className="mt-2 text-xs text-th-faint">Showing the latest 15 of {history.total}. Download for the full history.</p>}
       </div>
 
       {/* Message history */}

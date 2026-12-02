@@ -181,6 +181,11 @@ model Tenant {
   moveOut                  MoveOut?
   messageThreads           MessageThread[]
   channelMemberships ChannelMember[]
+  // Trash: a deleted tenant is hidden and can't log in, but every bill and
+  // payment is kept, and the owner can restore them.
+  deletedAt          DateTime?
+  deletedById        String?
+  deletedWasActive   Boolean?
 }
 
 model Payment {
@@ -1555,6 +1560,29 @@ model ChannelSchedule {
   createdAt    DateTime @default(now())
 
   @@index([active, nextRunAt])
+}
+
+// ─── Activity history ───────────────────────────────────────────────────────
+
+// One line per add / change / removal made in an account, by whom. Written
+// automatically by lib/activity.ts for the tracked models.
+model ActivityLog {
+  id        String   @id @default(cuid())
+  accountId String
+  actorType String // OWNER | STAFF | TENANT | CARETAKER | SYSTEM
+  actorId   String?
+  actorName String
+  area      String // Tenants, Payments, Contracts, …
+  model     String
+  action    String // CREATE | UPDATE | DELETE | RESTORE
+  recordId  String?
+  label     String?
+  changes   Json? // { field: [before, after] } (sensitive fields left out)
+  count     Int? // bulk changes
+  createdAt DateTime @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([accountId, model, recordId])
 }
 
 // ─── How tenants pay the owner ──────────────────────────────────────────────
