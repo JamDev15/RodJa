@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getCurrentMonth, getMonthLabel, formatCurrency } from "@/lib/utils";
+import { getMonthLabel, formatCurrency } from "@/lib/utils";
+import { manilaMonth, moneyReceived, monthStart } from "@/lib/money-received";
 import { shiftMonthKey } from "@/lib/due-dates";
 import { AnalyticsChart, type MonthlyBillTotals } from "@/components/dashboard/analytics-chart";
 
@@ -9,38 +10,25 @@ const MONTHS_BACK = 6;
 export default async function AnalyticsPage() {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
-  const currentMonth = getCurrentMonth();
+  // Money received in each month (whatever month the bill was for), from
+  // approved payments and bills marked paid in the Monthly Bill Tracker.
+  const currentMonth = manilaMonth(new Date());
 
   const monthKeys = Array.from({ length: MONTHS_BACK }, (_, i) => shiftMonthKey(currentMonth, i - (MONTHS_BACK - 1)));
-
-  const payments = await prisma.payment.findMany({
-    where: {
-      status: "approved",
-      month: { in: monthKeys },
-      tenant: { unit: { property: { accountId } } },
-    },
-    select: { month: true, amount: true, rentAmount: true, electricAmount: true, waterAmount: true },
-  });
+  const received = await moneyReceived(accountId, monthStart(monthKeys[0]), monthStart(shiftMonthKey(currentMonth, 1)));
 
   const byMonth = new Map<string, MonthlyBillTotals>(
     monthKeys.map((month) => [month, { month, label: getMonthLabel(month), rent: 0, electric: 0, water: 0, other: 0, total: 0 }])
   );
 
-  for (const p of payments) {
-    const row = byMonth.get(p.month);
+  for (const r of received) {
+    const row = byMonth.get(r.month);
     if (!row) continue;
-    const rent = p.rentAmount ?? 0;
-    const electric = p.electricAmount ?? 0;
-    const water = p.waterAmount ?? 0;
-    // Payments recorded before the bill-breakdown fields existed (or entered
-    // without one) still had a real lump amount — attribute the unaccounted
-    // remainder to "Other" rather than silently dropping it from the total.
-    const other = Math.max(0, p.amount - rent - electric - water);
-    row.rent += rent;
-    row.electric += electric;
-    row.water += water;
-    row.other += other;
-    row.total += p.amount;
+    row.rent += r.rent;
+    row.electric += r.electric;
+    row.water += r.water;
+    row.other += r.other;
+    row.total += r.total;
   }
 
   const data = monthKeys.map((m) => byMonth.get(m)!);
@@ -56,7 +44,7 @@ export default async function AnalyticsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-th-ink">Analytics</h1>
-        <p className="text-th-muted text-sm mt-1">Collected payments by bill type, last {MONTHS_BACK} months</p>
+        <p className="text-th-muted text-sm mt-1">Money received by bill type, last {MONTHS_BACK} months (by the month you received it)</p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
