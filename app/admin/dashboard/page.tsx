@@ -1,23 +1,25 @@
+import { periodLabelFor } from "@/lib/billing";
+import { manilaMonth, monthStart } from "@/lib/money-received";
 import { prisma } from "@/lib/prisma";
-import { formatCurrency, getCurrentMonth } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Users, Building2, CreditCard, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 
 export default async function AdminDashboardPage() {
-  const currentMonth = getCurrentMonth();
 
   const [totalAccounts, activeAccounts, totalProperties, totalTenants, billingThisMonth] = await Promise.all([
     prisma.account.count(),
     prisma.account.count({ where: { isActive: true } }),
     prisma.property.count(),
     prisma.tenant.count({ where: { isActive: true } }),
-    prisma.billingRecord.findMany({ where: { period: currentMonth } }),
+    // Bills are labelled "December 2026", not "2026-12".
+    prisma.billingRecord.findMany({ where: { period: periodLabelFor(new Date(monthStart(manilaMonth(new Date())).getTime() + 15 * 86400_000)) } }),
   ]);
 
   const mrr = billingThisMonth.filter((b) => b.status === "paid").reduce((s, b) => s + b.amount, 0);
-  const pendingBilling = billingThisMonth.filter((b) => b.status === "pending").reduce((s, b) => s + b.amount, 0);
+  const pendingBilling = billingThisMonth.filter((b) => b.status === "pending" || b.status === "submitted" || b.status === "overdue").reduce((s, b) => s + b.amount, 0);
 
   const recentAccounts = await prisma.account.findMany({
     orderBy: { createdAt: "desc" },

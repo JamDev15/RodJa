@@ -2,7 +2,9 @@ import { FeatureHelp } from "@/components/dashboard/feature-help";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getMonthLabel, getCurrentMonth } from "@/lib/utils";
-import { paidByTenantMonth, ledgerRentSettled, ledgerPaid } from "@/lib/money-summary";
+import { ledgerRentSettled } from "@/lib/money-summary";
+import { manilaMonth, moneyReceived, monthStart } from "@/lib/money-received";
+import { shiftMonthKey } from "@/lib/due-dates";
 import { computeUnpaidRows } from "@/lib/unpaid";
 import { tenantOutstanding } from "@/lib/ledger-balance";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -57,13 +59,13 @@ export default async function DashboardPage() {
     .sort((a, b) => b.o.all - a.o.all);
   const billsOwedTotal = billsOwed.reduce((s, x) => s + x.o.all, 0);
 
-  // Collected this month: payments approved on the Payments page and bills
-  // marked paid in the Monthly Bill Tracker (the larger of the two per tenant,
-  // so nothing is counted twice).
+  // Collected this month = money received this month (whatever month the
+  // bill was for): approved payments and bills marked paid in the tracker.
+  const thisMonth = manilaMonth(now);
+  const received = (await moneyReceived(accountId, monthStart(thisMonth), monthStart(shiftMonthKey(thisMonth, 1)))).filter((r) => r.total > 0.004);
+  const collected = received.reduce((s, r) => s + r.total, 0);
+  const collectedCount = received.length;
   const monthLedgers = ledgerRows.filter((l) => l.month === currentMonth);
-  const paidThisMonth = [...paidByTenantMonth(allPayments, monthLedgers)].filter(([, v]) => v > 0.004);
-  const collected = paidThisMonth.reduce((s, [, v]) => s + v, 0);
-  const collectedCount = paidThisMonth.length;
   // A tenant whose rent is marked paid in the tracker isn't pending or overdue.
   const settled = new Set(monthLedgers.filter((l) => ledgerRentSettled(l)).map((l) => l.tenantId));
   const openRows = unpaidRows.filter((r) => !settled.has(r.tenantId));
@@ -73,16 +75,12 @@ export default async function DashboardPage() {
   const pending = pendingRows.reduce((s, r) => s + r.amount, 0);
   const overdue = overdueRows.reduce((s, r) => s + r.amount, 0);
 
-  // Latest payments: from the Payments page and bills marked paid in the tracker.
+  // Latest money in this month, plus payments waiting for your approval.
   const tenantById = new Map(tenants.map((t) => [t.id, t]));
+  const place = (id: string) => { const t = tenantById.get(id); return t ? `${t.unit.property.name} – ${t.unit.unitNumber}` : "—"; };
   const recentPayments = [
-    ...allPayments.map((p) => ({ id: p.id, at: p.paidDate ?? p.createdAt, tenantName: p.tenant.name, unit: `${p.tenant.unit.property.name} – ${p.tenant.unit.unitNumber}`, amount: p.amount, status: p.status, method: p.method ?? "—" })),
-    ...monthLedgers
-      .filter((l) => ledgerPaid(l) > 0 && tenantById.has(l.tenantId))
-      .map((l) => {
-        const t = tenantById.get(l.tenantId)!;
-        return { id: l.id, at: l.updatedAt, tenantName: t.name, unit: `${t.unit.property.name} – ${t.unit.unitNumber}`, amount: ledgerPaid(l), status: "approved", method: "Marked paid" };
-      }),
+    ...received.map((r, i) => ({ id: `r${i}`, at: r.at, tenantName: tenantById.get(r.tenantId)?.name ?? "Former tenant", unit: place(r.tenantId), amount: r.total, status: "approved", method: r.method ?? "—" })),
+    ...allPayments.filter((p) => p.status === "submitted").map((p) => ({ id: p.id, at: p.createdAt, tenantName: p.tenant.name, unit: `${p.tenant.unit.property.name} – ${p.tenant.unit.unitNumber}`, amount: p.amount, status: p.status, method: p.method ?? "—" })),
   ]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, 8);
