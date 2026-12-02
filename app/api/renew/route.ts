@@ -5,7 +5,7 @@ import { renewSchema, formatZodError } from "@/lib/validations";
 import { uploadBillingProof, validateProofFile } from "@/lib/storage";
 import { sendBillingSubmittedNotification } from "@/lib/email";
 import { getNotificationRecipients, periodLabelFor } from "@/lib/billing";
-import { getSubscriptionPlan } from "@/lib/plans";
+import { planForAccount } from "@/lib/plans";
 import { getClientIp, isRateLimited, recordFailedAttempt } from "@/lib/rate-limit";
 
 /**
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     if (err) return NextResponse.json({ error: err }, { status: 400 });
   }
 
-  const plan = await getSubscriptionPlan();
+  const plan = await planForAccount(accountId);
   const now = new Date();
   const open = await prisma.billingRecord.findFirst({
     where: { accountId, status: { in: ["pending", "overdue", "rejected", "submitted"] } },

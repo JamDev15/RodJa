@@ -4,7 +4,7 @@ export const forgotPasswordSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(255),
 });
 
-// Every signup starts a 3-day free trial of the single ₱499/month plan —
+// Every signup starts a 3-day free trial on the Basic plan (₱1,500/month) —
 // no plan picker, no payment up front.
 export const signupSchema = z.object({
   ownerName: z.string().trim().min(2, "Please enter your full name").max(200),

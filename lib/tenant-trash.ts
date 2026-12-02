@@ -28,6 +28,11 @@ export async function restoreTenant(actor: Actor | null, tenantId: string) {
   requireAdmin(actor);
   const t = await accountTenant(actor, tenantId);
   if (!t.deletedAt) throw conflict("This tenant isn't deleted");
+  if (t.deletedWasActive !== false) {
+    const { tenantLimitMessage } = await import("@/lib/plans");
+    const limit = await tenantLimitMessage(actor.accountId);
+    if (limit) throw conflict(limit);
+  }
   await prisma.tenant.update({
     where: { id: t.id },
     data: { deletedAt: null, deletedById: null, isActive: t.deletedWasActive ?? true, deletedWasActive: null },

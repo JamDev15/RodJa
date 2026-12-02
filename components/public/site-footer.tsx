@@ -56,7 +56,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl border-t border-th-line">
         <div className="flex flex-col justify-between gap-2 py-6 text-[12px] text-th-faint sm:flex-row">
           <p>© {new Date().getFullYear()} TenantHub. Made in the Philippines.</p>
-          <p>₱499/month after a 3-day free trial. Prices in Philippine pesos.</p>
+          <p>Basic ₱1,500/month (up to 50 tenants) · Pro ₱3,500/month (51 and up), after a 3-day free trial. Prices in Philippine pesos.</p>
         </div>
       </div>
     </footer>

@@ -4,6 +4,7 @@ import { ArrowUpRight, Check, Bell, FileSignature, ReceiptText } from "lucide-re
 import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { HeroBoard } from "@/components/public/hero-board";
+import { BASIC, PRO, TRIAL_DAYS, peso } from "@/lib/pricing";
 import {
   DEFAULT_DESCRIPTION, DEFAULT_TITLE, FAQ, PRICE_PHP,
   faqJsonLd, jsonLdString, organizationJsonLd, softwareJsonLd, websiteJsonLd,
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   openGraph: { url: "/", title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION },
 };
 
-const STRIP = ["Apartments, dorms, bedspaces", "GCash and Maya ready", "Leases signed online", `One plan, ₱${PRICE_PHP}/month`];
+const STRIP = ["Apartments, dorms, bedspaces", "GCash and Maya ready", "Leases signed online", `From ₱${PRICE_PHP.toLocaleString("en-PH")}/month`];
 
 const STEPS = [
   { n: "01", title: "Add your rentals", body: "Start with one property and one tenant. Add the rent, due day, and their phone number." },
@@ -34,7 +35,7 @@ const INCLUDED = [
 ];
 
 const PLAN = [
-  "Unlimited properties, units, and tenants",
+  "Unlimited properties and units",
   "Reminders by email, SMS, and push",
   "Invoices and automatic receipts",
   "E-signed lease contracts",
@@ -104,7 +105,7 @@ export default function LandingPage() {
                 </Link>
               </div>
               <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-th-muted">
-                {["3 days free", "No card or GCash needed", `₱${PRICE_PHP}/month after`].map((t) => (
+                {["3 days free", "No card or GCash needed", `From ₱${PRICE_PHP.toLocaleString("en-PH")}/month after`].map((t) => (
                   <li key={t} className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-th-paid" strokeWidth={2.5} />{t}</li>
                 ))}
               </ul>
@@ -220,52 +221,54 @@ export default function LandingPage() {
 
         {/* Pricing */}
         <section id="pricing" className="scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28">
-          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 md:grid-cols-[minmax(0,1fr)_400px] lg:grid-cols-[minmax(0,1fr)_440px] md:gap-20">
-            <div>
+          <div className="mx-auto max-w-6xl">
+            <div className="max-w-2xl">
               <p className="th-eyebrow">Simple pricing</p>
               <h2 className="th-display mt-4 text-[38px] leading-[1.05] text-th-ink sm:text-[52px]">
-                One plan.
+                Two plans.
                 <br />
-                <em>Every feature included.</em>
+                <em>Every feature in both.</em>
               </h2>
               <p className="mt-5 max-w-md text-[16px] leading-relaxed text-th-muted">
-                No limits on units or tenants, no add-ons to buy. Try everything free for 3 days, then pay by GCash or Maya.
+                Pick by how many tenants you have. Properties and units are unlimited. Try everything free for {TRIAL_DAYS} days, then pay by GCash or Maya.
               </p>
               <Link href="#faq" className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-semibold text-th-ink hover:text-th-accent">
                 Pricing questions <ArrowUpRight className="h-4 w-4" />
               </Link>
             </div>
 
-            <div className="th-shadow rounded-3xl border border-th-line bg-th-surface p-7 sm:p-8">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="th-eyebrow">Everything included</p>
-                  <p className="th-display mt-2 text-[26px] text-th-ink">TenantHub</p>
+            <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
+              {[
+                { plan: BASIC, who: `1 to ${BASIC.maxTenants} tenants`, featured: false },
+                { plan: PRO, who: `${BASIC.maxTenants + 1} tenants and up, no limit`, featured: true },
+              ].map(({ plan, who, featured }) => (
+                <div key={plan.name} className={`th-shadow rounded-3xl border bg-th-surface p-7 sm:p-8 ${featured ? "border-th-brand" : "border-th-line"}`}>
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="th-eyebrow">{who}</p>
+                      <p className="th-display mt-2 text-[26px] text-th-ink">{plan.name}</p>
+                    </div>
+                    <p className="text-right">
+                      <span className="th-display tabular text-[44px] leading-none text-th-ink">{peso(plan.price)}</span>
+                      <span className="block text-[12px] text-th-muted">per month</span>
+                    </p>
+                  </div>
+                  <ul className="mt-6 space-y-2.5">
+                    {[featured ? "Unlimited tenants" : `Up to ${BASIC.maxTenants} tenants`, ...PLAN].map((l) => (
+                      <li key={l} className="flex items-start gap-2.5 text-[14px] text-th-ink">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-th-paid" strokeWidth={2.5} />{l}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href="/signup" className={`${pill} mt-7 w-full bg-th-brand text-th-on-brand hover:bg-th-brand-hover`}>
+                    Start your free trial
+                  </Link>
                 </div>
-                <p className="text-right">
-                  <span className="th-display tabular text-[44px] leading-none text-th-ink">₱{PRICE_PHP}</span>
-                  <span className="block text-[12px] text-th-muted">per month</span>
-                </p>
-              </div>
-              <ul className="mt-6 space-y-2.5">
-                {PLAN.map((l) => (
-                  <li key={l} className="flex items-start gap-2.5 text-[14px] text-th-ink">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-th-paid" strokeWidth={2.5} />{l}
-                  </li>
-                ))}
-              </ul>
-              <Link href="/signup" className={`${pill} mt-7 w-full bg-th-brand text-th-on-brand hover:bg-th-brand-hover`}>
-                Start your free trial
-              </Link>
-              <div className="mt-6 flex items-center justify-between border-t border-dashed border-th-line pt-5">
-                <div>
-                  <p className="th-eyebrow">Free trial</p>
-                  <p className="mt-1 text-[14px] font-semibold text-th-ink">First 3 days</p>
-                  <p className="text-[12px] text-th-muted">No card or GCash needed to start</p>
-                </div>
-                <p className="th-display tabular text-[28px] text-th-paid">₱0</p>
-              </div>
+              ))}
             </div>
+            <p className="mt-6 text-center text-[14px] text-th-muted">
+              First {TRIAL_DAYS} days free on either plan — no card or GCash needed to start.
+            </p>
           </div>
           <p className="mx-auto mt-10 max-w-2xl text-center text-[13px] leading-relaxed text-th-faint">
             When the trial ends your account pauses until you subscribe. Nothing is deleted — your properties, tenants, and records stay saved.
