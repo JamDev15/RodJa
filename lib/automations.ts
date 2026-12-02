@@ -1,3 +1,4 @@
+import { appliesTo } from "@/lib/automation-tenants";
 import { prisma } from "@/lib/prisma";
 import { accountsWithFeatureOff } from "@/lib/features";
 import type { Account, Automation, MonthlyLedger, Payment, Property, Tenant, Unit } from "@prisma/client";
@@ -219,6 +220,7 @@ export async function runAutomationSweep(now: Date = new Date(), onlyAccountId?:
     }
 
     for (const tenant of tenantsByAccount.get(account.id)!) {
+      if (!appliesTo(automation.tenantIds, tenant.id)) continue; // set to specific tenants
       const match = matchAutomation(automation, tenant, now);
       if (!match) continue;
 
