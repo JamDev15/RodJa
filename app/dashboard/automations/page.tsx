@@ -14,6 +14,14 @@ export default async function AutomationsPage() {
     orderBy: { createdAt: "asc" },
   });
 
+  const tenants = (
+    await prisma.tenant.findMany({
+      where: { isActive: true, deletedAt: null, unit: { property: { accountId } } },
+      select: { id: true, name: true, unit: { select: { unitNumber: true, property: { select: { name: true } } } } },
+      orderBy: [{ unit: { property: { name: "asc" } } }, { name: "asc" }],
+    })
+  ).map((t) => ({ id: t.id, name: t.name, unit: t.unit.unitNumber, property: t.unit.property.name }));
+
   const rows: AutomationRow[] = automations.map((a) => ({
     id: a.id,
     name: a.name,
@@ -25,6 +33,7 @@ export default async function AutomationsPage() {
     subject: a.subject,
     message: a.message,
     onlyUnpaid: a.onlyUnpaid,
+    tenantIds: Array.isArray(a.tenantIds) ? (a.tenantIds as string[]) : null,
     lastRunAt: a.lastRunAt?.toISOString() ?? null,
     sentCount: a._count.runs,
   }));
@@ -41,7 +50,7 @@ export default async function AutomationsPage() {
           <Link href="/dashboard/workflows" className="text-th-accent hover:text-th-accent">Workflows</Link>.
         </p>
       </div>
-      <AutomationsManager automations={rows} smsConfigured={isSmsConfigured()} />
+      <AutomationsManager automations={rows} smsConfigured={isSmsConfigured()} tenants={tenants} />
     </div>
   );
 }

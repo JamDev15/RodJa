@@ -240,7 +240,10 @@ export const automationSchema = z
     subject: z.string().trim().min(1).max(200),
     message: z.string().trim().min(1).max(2000),
     onlyUnpaid: z.boolean().optional(),
+    // null/omitted = every tenant; a list = only those tenants.
+    tenantIds: z.array(z.string().min(1).max(40)).max(500).nullable().optional(),
   })
+  .refine((d) => !d.tenantIds || d.tenantIds.length > 0, { message: "Pick at least one tenant, or choose All tenants", path: ["tenantIds"] })
   .refine((d) => d.trigger !== "day_of_month" || (d.offsetDays >= 1 && d.offsetDays <= 31), {
     message: "Day of month must be between 1 and 31",
     path: ["offsetDays"],

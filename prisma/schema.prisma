@@ -462,6 +462,8 @@ model Automation {
   message    String
   // Skip tenants whose current-month bills are already fully paid.
   onlyUnpaid Boolean         @default(true)
+  // Only these tenants (ids). Null = every tenant.
+  tenantIds  Json?
   lastRunAt  DateTime?
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
