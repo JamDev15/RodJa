@@ -125,6 +125,9 @@ model Unit {
   depositAmount    Float?
   status           String            @default("vacant")
   description      String?
+  /// Set when the owner removes a room that has past tenants: it disappears
+  /// from lists but its tenants' bills and payments are kept.
+  removedAt        DateTime?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   tenants          Tenant[]

@@ -193,7 +193,7 @@ export async function electricEntryView(actor: Actor, propertyId: string) {
   const property = await requireMeterAccess(actor, propertyId);
   const profile = await getProfile(propertyId);
   const units = await prisma.unit.findMany({
-    where: { propertyId },
+    where: { propertyId, removedAt: null },
     orderBy: { unitNumber: "asc" },
     select: {
       id: true,
@@ -239,7 +239,7 @@ function previousDay(date: string): string {
 export async function billSheetView(actor: Actor, propertyId: string) {
   await adminProperty(actor, propertyId);
   const units = await prisma.unit.findMany({
-    where: { propertyId },
+    where: { propertyId, removedAt: null },
     orderBy: { unitNumber: "asc" },
     select: {
       id: true,

@@ -222,6 +222,7 @@ export async function withActivity(
     // A tenant moving to or out of the trash reads better as delete / restore.
     let finalAction = action;
     if (model === "Tenant" && changes?.deletedAt) finalAction = changes.deletedAt[1] ? "DELETE" : "RESTORE";
+    if (model === "Unit" && changes?.removedAt) finalAction = changes.removedAt[1] ? "DELETE" : "RESTORE";
 
     const who = await currentWho();
     const row = after ?? before;

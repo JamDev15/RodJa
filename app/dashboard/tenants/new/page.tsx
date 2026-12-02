@@ -18,6 +18,7 @@ export default function NewTenantPage() {
   const defaultUnitId = searchParams.get("unitId") ?? "";
   const [loading, setLoading] = useState(false);
   const [units, setUnits] = useState<Unit[]>([]);
+  const [loadedUnits, setLoadedUnits] = useState(false);
   const [form, setForm] = useState({
     name: "", email: "", phone: "", unitId: defaultUnitId,
     moveInDate: new Date().toISOString().split("T")[0],
@@ -27,7 +28,7 @@ export default function NewTenantPage() {
   });
 
   useEffect(() => {
-    fetch("/api/units").then(r => r.json()).then(setUnits);
+    fetch("/api/units").then(r => r.json()).then((u) => { setUnits(Array.isArray(u) ? u : []); setLoadedUnits(true); });
   }, []);
 
   // Auto-generate 6-digit PIN
@@ -94,6 +95,11 @@ export default function NewTenantPage() {
               ))}
             </SelectContent>
           </Select>
+          {loadedUnits && units.length === 0 && (
+            <p className="text-sm text-th-muted">
+              Every unit has a tenant. <Link href="/dashboard/properties" className="font-medium text-th-brand hover:underline">Add a unit</Link> to a property first, or move a tenant out.
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4" suppressHydrationWarning>

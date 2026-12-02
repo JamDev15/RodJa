@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   const [properties, allPayments, tenants, account, reminderConfig] = await Promise.all([
     prisma.property.findMany({
       where: { accountId },
-      include: { units: { include: { tenants: { where: { isActive: true } } } } },
+      include: { units: { where: { removedAt: null }, include: { tenants: { where: { isActive: true } } } } },
     }),
     prisma.payment.findMany({
       where: { month: currentMonth, tenant: { unit: { property: { accountId } } } },

@@ -15,7 +15,7 @@ export async function operationsSummary(actor: Actor, propertyId: string) {
   const day = today();
   const in30 = addDays(day, 30);
   const [units, openRequests, leases, moveOuts, upcomingMoveIns, threads, recentMoveIns] = await Promise.all([
-    prisma.unit.findMany({ where: { propertyId }, select: { id: true, unitNumber: true, status: true, tenants: { where: { isActive: true }, select: { id: true } } }, orderBy: { unitNumber: "asc" } }),
+    prisma.unit.findMany({ where: { propertyId, removedAt: null }, select: { id: true, unitNumber: true, status: true, tenants: { where: { isActive: true }, select: { id: true } } }, orderBy: { unitNumber: "asc" } }),
     listRequests(actor, { propertyId, status: "open" }),
     expiringLeases(actor.accountId, propertyId, 60),
     prisma.moveOut.findMany({ where: { propertyId, status: "IN_PROGRESS" }, include: { tenant: { select: { id: true, name: true, unit: { select: { unitNumber: true } } } } }, orderBy: { plannedDate: "asc" } }),
