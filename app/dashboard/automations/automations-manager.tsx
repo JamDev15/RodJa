@@ -28,6 +28,7 @@ export interface AutomationRow {
   subject: string;
   message: string;
   onlyUnpaid: boolean;
+  tenantIds: string[] | null;
   lastRunAt: string | null;
   sentCount: number;
 }
@@ -41,7 +42,11 @@ type FormState = {
   subject: string;
   message: string;
   onlyUnpaid: boolean;
+  /** null = every tenant */
+  tenantIds: string[] | null;
 };
+
+export interface TenantOption { id: string; name: string; unit: string; property: string }
 
 const EMPTY: FormState = {
   name: "",
@@ -52,6 +57,7 @@ const EMPTY: FormState = {
   subject: "",
   message: "",
   onlyUnpaid: true,
+  tenantIds: null,
 };
 
 const CHANNEL_OPTIONS: { key: AutomationChannel; label: string; icon: typeof Mail; note?: string }[] = [
@@ -64,7 +70,7 @@ const CHANNEL_OPTIONS: { key: AutomationChannel; label: string; icon: typeof Mai
 const selectClass =
   "w-full rounded-lg border border-th-line bg-th-surface px-3 py-2 text-base sm:text-sm text-th-ink focus:border-th-accent focus:outline-none";
 
-export function AutomationsManager({ automations, smsConfigured }: { automations: AutomationRow[]; smsConfigured: boolean }) {
+export function AutomationsManager({ automations, smsConfigured, tenants = [] }: { automations: AutomationRow[]; smsConfigured: boolean; tenants?: TenantOption[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -77,7 +83,7 @@ export function AutomationsManager({ automations, smsConfigured }: { automations
   function openNew(templateKey?: string) {
     const t = AUTOMATION_TEMPLATES.find((x) => x.key === templateKey);
     setEditingId(null);
-    setForm(t ? { name: t.name, trigger: t.trigger, offsetDays: t.offsetDays, audience: t.audience, channels: [...t.channels], subject: t.subject, message: t.message, onlyUnpaid: t.onlyUnpaid } : EMPTY);
+    setForm(t ? { name: t.name, trigger: t.trigger, offsetDays: t.offsetDays, audience: t.audience, channels: [...t.channels], subject: t.subject, message: t.message, onlyUnpaid: t.onlyUnpaid, tenantIds: null } : EMPTY);
     setOpen(true);
   }
 
@@ -92,6 +98,7 @@ export function AutomationsManager({ automations, smsConfigured }: { automations
       subject: a.subject,
       message: a.message,
       onlyUnpaid: a.onlyUnpaid,
+      tenantIds: a.tenantIds,
     });
     setOpen(true);
   }
@@ -243,6 +250,7 @@ export function AutomationsManager({ automations, smsConfigured }: { automations
                         {CHANNEL_OPTIONS.find((o) => o.key === c)?.label ?? c}
                       </span>
                     ))}
+                    {a.tenantIds && <span className="rounded bg-th-brand-soft px-1.5 py-0.5 text-th-accent">{a.tenantIds.length} tenant{a.tenantIds.length === 1 ? "" : "s"} only</span>}
                     {a.onlyUnpaid && <span className="rounded bg-th-due-soft px-1.5 py-0.5 text-th-due">unpaid only</span>}
                     <span className="text-th-faint">· {a.sentCount} sent</span>
                   </div>
@@ -321,6 +329,8 @@ export function AutomationsManager({ automations, smsConfigured }: { automations
               </div>
             </div>
 
+            <TenantPicker tenants={tenants} value={form.tenantIds} onChange={(tenantIds) => setForm({ ...form, tenantIds })} />
+
             <div className="space-y-2">
               <Label>Channels</Label>
               <div className="grid grid-cols-2 gap-2">
@@ -371,6 +381,73 @@ export function AutomationsManager({ automations, smsConfigured }: { automations
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** "Which tenants": everyone, or only the tenants ticked here. */
+function TenantPicker({ tenants, value, onChange }: { tenants: TenantOption[]; value: string[] | null; onChange: (v: string[] | null) => void }) {
+  const [q, setQ] = useState("");
+  const picked = new Set(value ?? []);
+  const shown = tenants.filter((t) => `${t.name} ${t.unit} ${t.property}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const byProperty = new Map<string, TenantOption[]>();
+  for (const t of shown) byProperty.set(t.property, [...(byProperty.get(t.property) ?? []), t]);
+  const toggle = (id: string) => {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    onChange([...next]);
+  };
+  return (
+    <div className="space-y-2">
+      <Label>Which tenants</Label>
+      <div className="grid grid-cols-2 gap-2">
+        {([["all", "All tenants"], ["some", "Choose tenants"]] as const).map(([k, label]) => {
+          const on = k === "all" ? value === null : value !== null;
+          return (
+            <button key={k} type="button" onClick={() => onChange(k === "all" ? null : [...picked])}
+              className={`rounded-lg border px-3 py-2 text-sm transition-colors ${on ? "border-th-accent bg-th-brand-soft text-th-ink" : "border-th-line bg-th-surface text-th-muted hover:text-th-ink"}`}>
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      {value !== null && (
+        <div className="space-y-2 rounded-lg border border-th-line bg-th-surface p-3">
+          <div className="flex items-center gap-2">
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or room" aria-label="Search tenants" />
+            <span className="shrink-0 text-xs text-th-muted">{picked.size} selected</span>
+          </div>
+          {tenants.length === 0 ? (
+            <p className="text-sm text-th-muted">You have no active tenants yet.</p>
+          ) : (
+            <div className="max-h-56 space-y-3 overflow-y-auto pr-1">
+              {[...byProperty].map(([property, list]) => {
+                const allOn = list.every((t) => picked.has(t.id));
+                return (
+                  <div key={property}>
+                    <div className="mb-1 flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-th-faint">{property}</p>
+                      <button type="button" className="text-xs text-th-accent hover:underline"
+                        onClick={() => { const next = new Set(picked); list.forEach((t) => (allOn ? next.delete(t.id) : next.add(t.id))); onChange([...next]); }}>
+                        {allOn ? "Clear" : "Select all"}
+                      </button>
+                    </div>
+                    {list.map((t) => (
+                      <label key={t.id} className="flex items-center gap-2 rounded px-1 py-1 text-sm text-th-ink hover:bg-th-raised">
+                        <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
+                        <span className="min-w-0 truncate">{t.name}</span>
+                        <span className="ml-auto shrink-0 text-xs text-th-muted">Unit {t.unit}</span>
+                      </label>
+                    ))}
+                  </div>
+                );
+              })}
+              {shown.length === 0 && <p className="text-sm text-th-muted">No tenant matches “{q}”.</p>}
+            </div>
+          )}
+          {picked.size === 0 && <p className="text-xs text-th-danger">Tick at least one tenant.</p>}
+        </div>
+      )}
     </div>
   );
 }

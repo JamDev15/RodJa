@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { automationSchema, automationToggleSchema, formatZodError } from "@/lib/validations";
+import { ownTenantIds } from "@/lib/automation-tenants";
 
 async function load(id: string) {
   const session = await auth();
@@ -29,7 +30,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const parsed = automationSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
-  const updated = await prisma.automation.update({ where: { id: automation.id }, data: parsed.data });
+  const { tenantIds, ...rest } = parsed.data;
+  const ids = await ownTenantIds(automation.accountId, tenantIds);
+  if (Array.isArray(ids) && ids.length === 0) return NextResponse.json({ error: "Pick at least one of your tenants" }, { status: 400 });
+  const updated = await prisma.automation.update({ where: { id: automation.id }, data: { ...rest, ...(ids !== undefined ? { tenantIds: ids } : {}) } });
   return NextResponse.json(updated);
 }
 
