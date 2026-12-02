@@ -1,4 +1,5 @@
 "use client";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,8 +47,7 @@ export function ChangePasswordForm() {
       <div className="space-y-4 max-w-sm">
         <div className="space-y-2">
           <Label>Current Password</Label>
-          <Input
-            type="password"
+          <PasswordInput
             autoComplete="current-password"
             value={form.currentPassword}
             onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
@@ -56,8 +56,7 @@ export function ChangePasswordForm() {
         </div>
         <div className="space-y-2">
           <Label>New Password</Label>
-          <Input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={form.newPassword}
             onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
@@ -67,8 +66,7 @@ export function ChangePasswordForm() {
         </div>
         <div className="space-y-2">
           <Label>Confirm New Password</Label>
-          <Input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={form.confirmPassword}
             onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}

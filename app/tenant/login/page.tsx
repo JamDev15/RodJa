@@ -1,4 +1,5 @@
 "use client";
+import { PasswordInput } from "@/components/ui/password-input";
 import { AuthShell, Notice, thLabel, thLink, thPrimary } from "@/components/public/ui";
 import Link from "next/link";
 import { useState } from "react";
@@ -52,7 +53,7 @@ export default function TenantLoginPage() {
         </div>
         <div className="space-y-2">
           <label htmlFor="pin" className={thLabel}>Portal PIN</label>
-          <input id="pin" className="th-input tracking-[0.3em]" type="password" inputMode="numeric" autoComplete="one-time-code" placeholder="••••••"
+          <PasswordInput id="pin" className="th-input tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" placeholder="••••••"
             value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value })} required maxLength={12} />
         </div>
         {error && <Notice tone="error">{error}</Notice>}

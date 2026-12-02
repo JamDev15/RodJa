@@ -1,4 +1,5 @@
 "use client";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Suspense, useState } from "react";
 import { signIn, getSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -101,7 +102,7 @@ export default function LoginPage() {
                 Forgot password?
               </button>
             </div>
-            <input id="password" type="password" autoComplete="current-password" className="th-input" placeholder="Your password"
+            <PasswordInput id="password" autoComplete="current-password" className="th-input" placeholder="Your password"
               value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
           </div>
           {!error && (
