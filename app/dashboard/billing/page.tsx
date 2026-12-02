@@ -6,16 +6,18 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle } from "lucide-react";
 import { BillingPayForm } from "./billing-pay-form";
 import { UpgradeButton } from "./upgrade-button";
+import { BASIC, PRO, peso } from "@/lib/pricing";
 
+const EVERY_FEATURE = [
+  "Every feature: contracts, statements, channels, automations",
+  "Unlimited properties and units",
+  "Invoices & automatic receipts",
+  "Payment methods with QR codes",
+  "Household logins, activity history, exports",
+];
 const PLAN_FEATURES: Record<string, string[]> = {
-  Pro: [
-    "Unlimited properties, units & tenants",
-    "E-signed lease contracts (PDF)",
-    "Invoices & automatic receipts",
-    "Custom reminder automations",
-    "Message history",
-    "Chat assistant, listings & maintenance",
-  ],
+  [BASIC.name]: [`Up to ${BASIC.maxTenants} tenants`, ...EVERY_FEATURE],
+  [PRO.name]: [`${BASIC.maxTenants + 1} tenants and up, no limit`, ...EVERY_FEATURE],
 };
 
 export default async function BillingPage() {
@@ -37,7 +39,7 @@ export default async function BillingPage() {
   const stats = await prisma.$transaction([
     prisma.property.count({ where: { accountId } }),
     prisma.unit.count({ where: { property: { accountId } } }),
-    prisma.tenant.count({ where: { isActive: true, unit: { property: { accountId } } } }),
+    prisma.tenant.count({ where: { isActive: true, deletedAt: null, unit: { property: { accountId } } } }),
   ]);
 
   const [propCount, unitCount, tenantCount] = stats;
@@ -55,8 +57,8 @@ export default async function BillingPage() {
       {trialDaysLeft !== null && (
         <div className={`rounded-xl border p-4 text-sm ${trialDaysLeft <= 0 ? "border-th-danger/30 bg-th-danger-soft text-th-danger" : "border-th-due/30 bg-th-due-soft text-th-due"}`}>
           {trialDaysLeft <= 0
-            ? "Your free trial has ended. Subscribe for ₱499/month below to keep using TenantHub."
-            : `Your free trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} (${formatDate(account!.trialEndsAt!)}). Subscribe anytime for ₱499/month — no interruption, nothing to set up again.`}
+            ? `Your free trial has ended. Subscribe to ${account?.plan.name ?? "a plan"} (${peso(account?.plan.price ?? BASIC.price)}/month) below to keep using TenantHub.`
+            : `Your free trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} (${formatDate(account!.trialEndsAt!)}). Subscribe anytime for ${peso(account?.plan.price ?? BASIC.price)}/month — no interruption, nothing to set up again.`}
         </div>
       )}
 
@@ -150,24 +152,26 @@ export default async function BillingPage() {
         </div>
       )}
 
-      {/* Upgrade */}
-      {!currentBill && account?.plan.name !== "Pro" && plans.some((p) => p.name === "Pro") && (
+      {/* Plans */}
+      {currentBill?.status !== "submitted" && plans.some((p) => p.name === BASIC.name || p.name === PRO.name) && (
         <div>
-          <h2 className="text-lg font-semibold text-th-ink mb-3">Upgrade Plan</h2>
+          <h2 className="text-lg font-semibold text-th-ink mb-1">Plans</h2>
           <p className="text-sm text-th-muted mb-3">
-            One simple plan with every feature. It&apos;s active as soon as we approve your GCash or Maya payment.
+            Both plans include every feature; they differ only in how many tenants you have. You have {tenantCount} active tenant{tenantCount === 1 ? "" : "s"}.
+            {!plans.some((p) => p.id === account?.planId) && account?.plan.price ? ` You're on the earlier ${peso(account.plan.price)} plan, which you keep as long as you stay subscribed.` : ""}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {plans.filter((p) => p.name === "Pro").map((plan) => {
-              const isCurrent = plan.name === account?.plan.name;
+            {plans.filter((p) => p.name === BASIC.name || p.name === PRO.name).map((plan) => {
+              const isCurrent = plan.id === account?.planId;
+              const tooSmall = plan.maxTenants >= 0 && tenantCount > plan.maxTenants;
               return (
-                <div key={plan.id} className={`rounded-xl border p-5 ${isCurrent ? "border-th-accent/50 bg-th-brand-soft" : "border-th-line bg-th-surface hover:bg-th-raised"} transition-colors`}>
+                <div key={plan.id} className={`rounded-xl border p-5 ${isCurrent ? "border-th-accent/50 bg-th-brand-soft" : "border-th-line bg-th-surface"} transition-colors`}>
                   <div className="flex items-center justify-between mb-1">
                     <h3 className="font-semibold text-th-ink">{plan.name}</h3>
                     {isCurrent && <Badge variant="default">Current</Badge>}
                   </div>
                   <p className="text-2xl font-bold text-th-ink mb-3">
-                    ₱{plan.price}<span className="text-sm font-normal text-th-muted">/mo</span>
+                    {peso(plan.price)}<span className="text-sm font-normal text-th-muted">/mo</span>
                   </p>
                   <ul className="space-y-1 mb-4">
                     {(PLAN_FEATURES[plan.name] ?? []).map((f) => (
@@ -177,7 +181,8 @@ export default async function BillingPage() {
                       </li>
                     ))}
                   </ul>
-                  {!isCurrent && <UpgradeButton planId={plan.id} label={`Upgrade to ${plan.name}`} />}
+                  {!isCurrent && !tooSmall && <UpgradeButton planId={plan.id} label={plan.price > (account?.plan.price ?? 0) ? `Upgrade to ${plan.name}` : `Switch to ${plan.name}`} />}
+                  {!isCurrent && tooSmall && <p className="text-xs text-th-faint">For up to {plan.maxTenants} tenants. You have {tenantCount}.</p>}
                 </div>
               );
             })}

@@ -89,7 +89,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         type: "email",
         subject: "Lease contracts your tenants can sign on their phone",
         body:
-          "Hi {{first_name}},\n\nOne feature landlords love: send a lease contract and your tenant signs it online — no printing, no meetups. You both get the signed PDF automatically.\n\nIt takes about 2 minutes with our ready-made Philippine lease template.\n\nTry it again for ₱499/month: {{renew_link}}",
+          "Hi {{first_name}},\n\nOne feature landlords love: send a lease contract and your tenant signs it online — no printing, no meetups. You both get the signed PDF automatically.\n\nIt takes about 2 minutes with our ready-made Philippine lease template.\n\nTry it again from ₱1,500/month: {{renew_link}}",
       },
       { type: "wait", days: 10 },
       {
@@ -142,10 +142,10 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         type: "email",
         subject: "Your TenantHub data is still here, {{first_name}}",
         body:
-          "Hi {{first_name}},\n\nYour trial ended, but everything you set up is saved. Reactivate anytime for ₱499/month via GCash or Maya and continue where you left off:\n\n{{renew_link}}",
+          "Hi {{first_name}},\n\nYour trial ended, but everything you set up is saved. Reactivate anytime from ₱1,500/month via GCash or Maya and continue where you left off:\n\n{{renew_link}}",
       },
       { type: "wait", days: 3 },
-      { type: "sms", body: "Hi {{first_name}}, your TenantHub account is paused but your data is saved. Reactivate for P499/mo: tenant-hub.app/renew" },
+      { type: "sms", body: "Hi {{first_name}}, your TenantHub account is paused but your data is saved. Reactivate from P1,500/mo: tenant-hub.app/renew" },
       { type: "wait", days: 7 },
       {
         type: "email",

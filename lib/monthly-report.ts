@@ -144,7 +144,7 @@ export async function runMonthlyReportSweep(now: Date = new Date()): Promise<Mon
   const monthKey = shiftMonthKey(monthKeyOf(now), -1);
 
   const accounts = await prisma.account.findMany({
-    where: { isActive: true, plan: { name: "Pro" } },
+    where: { isActive: true, plan: { price: { gt: 0 } } }, // every paid plan
   });
 
   for (const account of accounts) {

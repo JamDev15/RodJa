@@ -9,8 +9,8 @@ export default async function HelpPage() {
 
   let isPro = false;
   if (user?.role === "LANDLORD" && user.accountId) {
-    const account = await prisma.account.findUnique({ where: { id: user.accountId }, select: { plan: { select: { name: true } } } });
-    isPro = account?.plan.name === "Pro";
+    const account = await prisma.account.findUnique({ where: { id: user.accountId }, select: { plan: { select: { price: true } } } });
+    isPro = (account?.plan.price ?? 0) > 0; // any paid plan
   }
 
   return (

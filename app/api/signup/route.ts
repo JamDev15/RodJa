@@ -9,7 +9,7 @@ import { getSubscriptionPlan, TRIAL_DAYS } from "@/lib/plans";
 import { triggerWorkflows } from "@/lib/workflows";
 
 /**
- * Every signup gets a 3-day free trial of the ₱499/month plan. The first bill
+ * Every signup gets a 3-day free trial on Basic (₱1,500/month, up to 50 tenants). The first bill
  * is created right away, due when the trial ends, so the owner can subscribe
  * from Billing at any time during the trial.
  */

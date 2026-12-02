@@ -185,7 +185,7 @@ export interface FreeTrialSweepResult {
 }
 
 /**
- * Legacy Free-plan accounts (signed up before the single ₱499 plan): no
+ * Legacy Free-plan accounts (signed up before paid plans): no
  * billing cycle, just Account.trialEndsAt. Same treatment as a new trial —
  * a nudge the day before, then pause with a reactivation link.
  */
