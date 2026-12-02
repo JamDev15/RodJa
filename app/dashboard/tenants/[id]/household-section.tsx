@@ -39,17 +39,40 @@ function randomPin() {
 export function HouseholdSection({ tenantId, tenantName, members, maxMembers }: { tenantId: string; tenantName: string; members: HouseholdMember[]; maxMembers: number }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ name: "", relationship: "", phone: "", email: "" });
+  const blank = () => ({ name: "", relationship: "", phone: "", email: "", login: true, pin: randomPin(), notifyEmail: true, notifySms: false, sendLogin: true });
+  const [form, setForm] = useState(blank);
+  const [busy, setBusy] = useState(false);
   const [loginFor, setLoginFor] = useState<HouseholdMember | null>(null);
 
   async function add() {
     if (!form.name.trim()) return toast({ title: "Enter their name", variant: "destructive" });
-    const res = await call(`/api/tenants/${tenantId}/household`, "POST", form);
-    if (!res) return;
-    toast({ title: `${form.name} added`, variant: "success" });
-    setAdding(false);
-    setForm({ name: "", relationship: "", phone: "", email: "" });
-    router.refresh();
+    if (form.login && !form.phone.trim()) return toast({ title: "Enter their mobile number — they log in with it", variant: "destructive" });
+    if (form.login && !/^\d{4,12}$/.test(form.pin)) return toast({ title: "The login code must be 4–12 digits", variant: "destructive" });
+    setBusy(true);
+    try {
+      const res = await call(`/api/tenants/${tenantId}/household`, "POST", { name: form.name, relationship: form.relationship, phone: form.phone, email: form.email });
+      if (!res) return;
+      if (!form.login) {
+        toast({ title: `${form.name} added`, variant: "success" });
+      } else {
+        // Same as giving a tenant their login: phone + code, reminders, and the login sent to them.
+        const on = await call(`/api/household/${res.id}`, "PATCH", {
+          action: "portal_on", phone: form.phone, email: form.email, pin: form.pin,
+          notifyEmail: form.notifyEmail && !!form.email.trim(), notifySms: form.notifySms, sendLogin: form.sendLogin,
+        });
+        if (!on) {
+          toast({ title: `${form.name} added, but their login wasn't turned on`, description: "Use “Give portal login” on their row to try again.", variant: "destructive" });
+        } else {
+          const how = [on.emailed ? "emailed" : null, on.texted ? "texted" : null].filter(Boolean).join(" and ");
+          toast({ title: `${form.name} added and can log in`, description: how ? `Login ${how} to them.` : `Give ${form.name} their login code: ${form.pin}`, variant: "success" });
+        }
+      }
+      setAdding(false);
+      setForm(blank());
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -72,8 +95,36 @@ export function HouseholdSection({ tenantId, tenantName, members, maxMembers }: 
           <div className="space-y-1"><Label htmlFor="hh-rel">Relationship</Label><Input id="hh-rel" value={form.relationship} placeholder="e.g. sister, roommate" onChange={(e) => setForm({ ...form, relationship: e.target.value })} /></div>
           <div className="space-y-1"><Label htmlFor="hh-phone">Mobile number</Label><Input id="hh-phone" inputMode="tel" value={form.phone} placeholder="09xx xxx xxxx" onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="space-y-1"><Label htmlFor="hh-email">Email (optional)</Label><Input id="hh-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+          <label className="flex items-center gap-2 text-sm font-medium text-th-ink sm:col-span-2">
+            <input type="checkbox" checked={form.login} onChange={(e) => setForm({ ...form, login: e.target.checked })} />
+            Give them their own tenant portal login
+          </label>
+          {form.login && (
+            <div className="grid grid-cols-1 gap-3 rounded-lg border border-th-line bg-th-surface p-3 sm:col-span-2 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="hh-pin">Login code (PIN)</Label>
+                <div className="flex gap-2">
+                  <Input id="hh-pin" inputMode="numeric" value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, "").slice(0, 12) })} placeholder="4–12 digits" />
+                  <Button type="button" variant="secondary" onClick={() => setForm({ ...form, pin: randomPin() })}>Generate</Button>
+                </div>
+                <p className="text-xs text-th-faint">They log in with their mobile number and this code.</p>
+              </div>
+              <fieldset className="space-y-1.5">
+                <legend className="text-sm font-medium text-th-ink">Reminders and notifications by</legend>
+                <label className="flex items-center gap-2 text-sm text-th-ink/90"><input type="checkbox" checked={form.notifyEmail} onChange={(e) => setForm({ ...form, notifyEmail: e.target.checked })} /><Mail className="h-3.5 w-3.5 text-th-muted" />Email{!form.email.trim() && <span className="text-xs text-th-faint">(add an email)</span>}</label>
+                <label className="flex items-center gap-2 text-sm text-th-ink/90"><input type="checkbox" checked={form.notifySms} onChange={(e) => setForm({ ...form, notifySms: e.target.checked })} /><MessageSquare className="h-3.5 w-3.5 text-th-muted" />SMS <span className="text-xs text-th-faint">(uses your SMS credits)</span></label>
+              </fieldset>
+              <label className="flex items-center gap-2 text-sm text-th-ink/90 sm:col-span-2">
+                <input type="checkbox" checked={form.sendLogin} onChange={(e) => setForm({ ...form, sendLogin: e.target.checked })} />
+                Send their login now (by email, or SMS if there&apos;s no email)
+              </label>
+              <p className="text-xs text-th-faint sm:col-span-2">
+                Same portal as {tenantName}: bills, payments, repairs, notices, and {tenantName}&apos;s chat channels, where they post under their own name.
+              </p>
+            </div>
+          )}
           <div className="flex gap-2 sm:col-span-2">
-            <Button onClick={add}>Add</Button>
+            <Button onClick={add} disabled={busy}>{busy ? "Adding…" : "Add"}</Button>
             <Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
           </div>
         </div>
