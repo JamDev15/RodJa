@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { Home, CreditCard, Wrench, Bell, LogOut, ArrowLeft, FileText, MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
+import { useSmartBack } from "@/components/smart-back";
 
 const navItems = [
   { href: "/tenant/dashboard", label: "Home", icon: Home },
@@ -34,8 +35,9 @@ export function TenantNav({
   const items = chatEnabled
     ? base.flatMap((i) => (i.href === "/tenant/notices" ? [{ href: "/tenant/chat", label: "Chat", icon: MessagesSquare }, i] : [i]))
     : base;
-  const router = useRouter();
-  const isHome = pathname === "/tenant/dashboard";
+  // Back only on pages inside a tab (a bill, a chat, a repair), not on the tabs themselves.
+  const isTopLevel = items.some((i) => i.href === pathname) || pathname === "/tenant/pay";
+  const goBack = useSmartBack("/tenant/dashboard");
 
   return (
     <>
@@ -43,9 +45,9 @@ export function TenantNav({
       <header className="sticky top-0 z-40 flex items-center justify-between gap-3 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] border-b border-th-line bg-th-surface">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center">
-            {!isHome && (
+            {!isTopLevel && (
               <button
-                onClick={() => router.back()}
+                onClick={goBack}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-th-muted hover:bg-th-raised hover:text-th-ink"
                 aria-label="Go back"
               >
@@ -53,10 +55,12 @@ export function TenantNav({
               </button>
             )}
           </div>
-          <div className="h-7 w-7 shrink-0 rounded-full bg-th-brand flex items-center justify-center text-xs font-bold text-th-on-brand">
-            {tenantName?.[0] ?? "T"}
-          </div>
-          <span className="min-w-0 truncate text-sm font-medium text-th-ink">{tenantName}</span>
+          <Link href="/tenant/dashboard" className="flex min-w-0 items-center gap-2" aria-label="Home">
+            <div className="h-7 w-7 shrink-0 rounded-full bg-th-brand flex items-center justify-center text-xs font-bold text-th-on-brand">
+              {tenantName?.[0] ?? "T"}
+            </div>
+            <span className="min-w-0 truncate text-sm font-medium text-th-ink">{tenantName}</span>
+          </Link>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
