@@ -6,6 +6,13 @@ import { APP_URL, sendInvoiceEmail, sendOwnerDocumentCopy } from "@/lib/email";
 import { logMessage } from "@/lib/message-log";
 import { dueDateForMonth } from "@/lib/due-dates";
 import { getMonthLabel } from "@/lib/utils";
+import { rentPeriod } from "@/lib/rent-period";
+
+/** "Nov 2 – Dec 1, 2026": the rent period a bill/payment for `month` covers, from the move-in day. */
+export function billingPeriodLabel(account: Pick<Account, "rentPaidAfterUse">, tenant: Pick<Tenant, "moveInDate">, month: string | null): string | null {
+  if (!month) return null;
+  return rentPeriod(tenant.moveInDate, month, account.rentPaidAfterUse)?.label ?? getMonthLabel(month);
+}
 
 export type InvoiceItem = { label: string; amount: number };
 type TenantFull = Tenant & { unit: Unit & { property: Property } };
@@ -67,7 +74,7 @@ export function newlySettledItems(before: MonthlyLedger | null, after: MonthlyLe
   return items;
 }
 
-export function receiptItemsFromPayment(p: Payment): InvoiceItem[] {
+export function receiptItemsFromPayment(p: Payment, periodLabel?: string | null): InvoiceItem[] {
   const items: InvoiceItem[] = [];
   if (p.rentAmount) items.push({ label: "Rent", amount: p.rentAmount });
   if (p.electricAmount) items.push({ label: "Electricity", amount: p.electricAmount });
@@ -75,7 +82,7 @@ export function receiptItemsFromPayment(p: Payment): InvoiceItem[] {
   const itemized = items.reduce((s, i) => s + i.amount, 0);
   if (items.length === 0 || Math.abs(itemized - p.amount) > 0.009) {
     // Breakdown missing or doesn't add up: show the payment as one line.
-    return [{ label: `Payment for ${getMonthLabel(p.month)}`, amount: p.amount }];
+    return [{ label: periodLabel ? `Payment for ${periodLabel}` : `Payment for ${getMonthLabel(p.month)}`, amount: p.amount }];
   }
   return items;
 }
@@ -96,7 +103,7 @@ export async function invoicePdf(inv: Invoice, account: Account, tenant: TenantF
     number: inv.number,
     issuedAt: inv.createdAt,
     dueDate: inv.dueDate,
-    periodLabel: inv.month ? getMonthLabel(inv.month) : null,
+    periodLabel: billingPeriodLabel(account, tenant, inv.month),
     items: (inv.items as InvoiceItem[]) ?? [],
     total: inv.total,
     notes: inv.notes,
@@ -179,7 +186,7 @@ export async function issueDocument(opts: IssueOptions): Promise<{ invoice: Invo
       kind: opts.type,
       number: invoice.number,
       total,
-      periodLabel: opts.month ? getMonthLabel(opts.month) : null,
+      periodLabel: billingPeriodLabel(opts.account, opts.tenant, opts.month),
       dueDate,
       viewUrl: docUrl(invoice.token),
       pdf,
@@ -200,7 +207,7 @@ export async function issueDocument(opts: IssueOptions): Promise<{ invoice: Invo
       kind: opts.type,
       number: invoice.number,
       total,
-      periodLabel: opts.month ? getMonthLabel(opts.month) : null,
+      periodLabel: billingPeriodLabel(opts.account, opts.tenant, opts.month),
       tenantEmailed: emailed,
       tenantPageUrl: `${APP_URL}/dashboard/tenants/${opts.tenant.id}`,
       pdf,

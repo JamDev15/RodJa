@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Download } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getMonthLabel } from "@/lib/utils";
-import type { InvoiceItem } from "@/lib/invoices";
+import { billingPeriodLabel, type InvoiceItem } from "@/lib/invoices";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Billing document", robots: { index: false, follow: false } };
@@ -40,7 +40,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ token
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{isInvoice ? "Bill to" : "Received from"}</p>
           <p className="font-semibold">{inv.tenant.name}</p>
           <p className="text-gray-600">{inv.tenant.unit.property.name}, Unit {inv.tenant.unit.unitNumber}</p>
-          {inv.month && <p className="mt-2 text-gray-600">Billing period: {getMonthLabel(inv.month)}</p>}
+          {inv.month && <p className="mt-2 text-gray-600">Billing period: {billingPeriodLabel(inv.account, inv.tenant, inv.month)}</p>}
         </div>
 
         <table className="mt-6 w-full text-sm">

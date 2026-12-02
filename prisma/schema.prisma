@@ -65,6 +65,9 @@ model Account {
   autoSendReceipts      Boolean              @default(true)
   // Email the owner a copy of every invoice/receipt sent to their tenants.
   emailOwnerCopies      Boolean              @default(true)
+  // Tenants pay rent after using the period (moved in Nov 2 → pays Dec 2 for
+  // Nov 2 – Dec 1). Off = rent is paid at the start of the period.
+  rentPaidAfterUse      Boolean              @default(false)
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
   properties            Property[]

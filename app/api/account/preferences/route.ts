@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { formatZodError } from "@/lib/validations";
 
 const schema = z
-  .object({ autoSendReceipts: z.boolean().optional(), emailOwnerCopies: z.boolean().optional() })
-  .refine((d) => d.autoSendReceipts !== undefined || d.emailOwnerCopies !== undefined, { message: "Nothing to update" });
+  .object({ autoSendReceipts: z.boolean().optional(), emailOwnerCopies: z.boolean().optional(), rentPaidAfterUse: z.boolean().optional() })
+  .refine((d) => d.autoSendReceipts !== undefined || d.emailOwnerCopies !== undefined || d.rentPaidAfterUse !== undefined, { message: "Nothing to update" });
 
 export async function PATCH(req: Request) {
   const session = await auth();

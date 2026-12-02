@@ -2,6 +2,7 @@ import { FeatureHelp } from "@/components/dashboard/feature-help";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getMonthLabel, getCurrentMonth } from "@/lib/utils";
+import { paidByTenantMonth, ledgerRentSettled, ledgerPaid } from "@/lib/money-summary";
 import { computeUnpaidRows } from "@/lib/unpaid";
 import { tenantOutstanding } from "@/lib/ledger-balance";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -56,15 +57,35 @@ export default async function DashboardPage() {
     .sort((a, b) => b.o.all - a.o.all);
   const billsOwedTotal = billsOwed.reduce((s, x) => s + x.o.all, 0);
 
-  const collected = allPayments.filter((p) => p.status === "approved").reduce((s, p) => s + p.amount, 0);
-  const collectedCount = allPayments.filter((p) => p.status === "approved").length;
+  // Collected this month: payments approved on the Payments page and bills
+  // marked paid in the Monthly Bill Tracker (the larger of the two per tenant,
+  // so nothing is counted twice).
+  const monthLedgers = ledgerRows.filter((l) => l.month === currentMonth);
+  const paidThisMonth = [...paidByTenantMonth(allPayments, monthLedgers)].filter(([, v]) => v > 0.004);
+  const collected = paidThisMonth.reduce((s, [, v]) => s + v, 0);
+  const collectedCount = paidThisMonth.length;
+  // A tenant whose rent is marked paid in the tracker isn't pending or overdue.
+  const settled = new Set(monthLedgers.filter((l) => ledgerRentSettled(l)).map((l) => l.tenantId));
+  const openRows = unpaidRows.filter((r) => !settled.has(r.tenantId));
 
-  const pendingRows = unpaidRows.filter((r) => r.status === "pending" || r.status === "submitted");
-  const overdueRows = unpaidRows.filter((r) => r.status === "late");
+  const pendingRows = openRows.filter((r) => r.status === "pending" || r.status === "submitted");
+  const overdueRows = openRows.filter((r) => r.status === "late");
   const pending = pendingRows.reduce((s, r) => s + r.amount, 0);
   const overdue = overdueRows.reduce((s, r) => s + r.amount, 0);
 
-  const recentPayments = allPayments.slice(0, 8);
+  // Latest payments: from the Payments page and bills marked paid in the tracker.
+  const tenantById = new Map(tenants.map((t) => [t.id, t]));
+  const recentPayments = [
+    ...allPayments.map((p) => ({ id: p.id, at: p.paidDate ?? p.createdAt, tenantName: p.tenant.name, unit: `${p.tenant.unit.property.name} – ${p.tenant.unit.unitNumber}`, amount: p.amount, status: p.status, method: p.method ?? "—" })),
+    ...monthLedgers
+      .filter((l) => ledgerPaid(l) > 0 && tenantById.has(l.tenantId))
+      .map((l) => {
+        const t = tenantById.get(l.tenantId)!;
+        return { id: l.id, at: l.updatedAt, tenantName: t.name, unit: `${t.unit.property.name} – ${t.unit.unitNumber}`, amount: ledgerPaid(l), status: "approved", method: "Marked paid" };
+      }),
+  ]
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .slice(0, 8);
 
   const gettingStartedSteps = [
     {
@@ -143,13 +164,11 @@ export default async function DashboardPage() {
               )}
               {recentPayments.map((p) => (
                 <tr key={p.id} className="hover:bg-th-raised transition-colors">
-                  <td className="px-4 py-3 text-th-ink font-medium">{p.tenant.name}</td>
-                  <td className="px-4 py-3 text-th-muted hidden md:table-cell">
-                    {p.tenant.unit.property.name} – {p.tenant.unit.unitNumber}
-                  </td>
+                  <td className="px-4 py-3 text-th-ink font-medium">{p.tenantName}</td>
+                  <td className="px-4 py-3 text-th-muted hidden md:table-cell">{p.unit}</td>
                   <td className="px-4 py-3 text-th-ink">{formatCurrency(p.amount)}</td>
                   <td className="px-4 py-3"><PaymentBadge status={p.status} /></td>
-                  <td className="px-4 py-3 text-th-muted hidden lg:table-cell capitalize">{p.method ?? "—"}</td>
+                  <td className="px-4 py-3 text-th-muted hidden lg:table-cell capitalize">{p.method}</td>
                 </tr>
               ))}
             </tbody>
@@ -208,7 +227,7 @@ export default async function DashboardPage() {
       <div>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-th-ink">Who Hasn&apos;t Paid</h2>
-          <span className="text-sm text-th-faint">{unpaidRows.length} tenant{unpaidRows.length === 1 ? "" : "s"}</span>
+          <span className="text-sm text-th-faint">{openRows.length} tenant{openRows.length === 1 ? "" : "s"}</span>
         </div>
         <div className="rounded-xl border border-th-line overflow-x-auto">
           <table className="w-full text-sm">
@@ -222,10 +241,10 @@ export default async function DashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-th-line">
-              {unpaidRows.length === 0 && (
+              {openRows.length === 0 && (
                 <tr><td colSpan={5} className="text-center text-th-faint py-8">Everyone&apos;s paid up 🎉</td></tr>
               )}
-              {unpaidRows.map((r) => (
+              {openRows.map((r) => (
                 <tr key={r.tenantId} className="hover:bg-th-raised transition-colors">
                   <td className="px-4 py-3 text-th-ink font-medium">
                     <Link href={`/dashboard/tenants/${r.tenantId}`} className="hover:text-th-accent">{r.tenantName}</Link>
