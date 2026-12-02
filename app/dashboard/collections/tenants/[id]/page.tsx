@@ -7,6 +7,7 @@ import { formatDateOnly, fromDbDate } from "@/lib/collections/calendar";
 import { BillingError } from "@/lib/collections/errors";
 import { settlementStatus } from "@/lib/collections/statement-math";
 import { tenantLedgerAdminView } from "@/lib/collections/views";
+import { BackLink } from "@/components/back-link";
 
 const ACTION_LABEL: Record<string, string> = {
   submitted: "Payment submitted",
@@ -45,7 +46,7 @@ export default async function TenantCollectionsPage({ params }: { params: Promis
   return (
     <div className="space-y-6">
       <div>
-        <Link href={`/dashboard/collections?propertyId=${tenant.unit.propertyId}`} className="text-sm text-th-accent hover:underline">← Collections</Link>
+        <BackLink href={`/dashboard/collections?propertyId=${tenant.unit.propertyId}`} label="Back to Collections" />
         <h1 className="mt-2 text-2xl font-bold text-th-ink">{tenant.name}</h1>
         <p className="text-sm text-th-muted">
           Room {tenant.unit.unitNumber} · {tenant.unit.property.name} · {tenant.isActive ? "current tenant" : "moved out"} ·{" "}

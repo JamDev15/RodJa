@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ArrowLeft, FileUp, PenLine } from "lucide-react";
+import { FileUp, PenLine } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ContractEditor } from "../contract-editor";
 import { loadTenantOptions } from "../tenant-options";
 import { UploadContractForm } from "../upload-form";
+import { BackLink } from "@/components/back-link";
 
 export default async function NewContractPage({ searchParams }: { searchParams: Promise<{ tenantId?: string; mode?: string }> }) {
   const { tenantId, mode } = await searchParams;
@@ -20,7 +21,7 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-6 max-w-3xl">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard/contracts" className="rounded-lg p-1.5 hover:bg-th-raised text-th-muted hover:text-th-ink"><ArrowLeft className="h-5 w-5" /></Link>
+        <BackLink href="/dashboard/contracts" />
         <div>
           <h1 className="text-2xl font-bold text-th-ink">New contract</h1>
           <p className="text-th-muted text-sm">Write it here from a lease template, or upload your own PDF.</p>

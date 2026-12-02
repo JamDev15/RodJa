@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 
 export default function NewUnitPage() {
   const router = useRouter();
@@ -40,9 +40,7 @@ export default function NewUnitPage() {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
-        <Link href={`/dashboard/properties/${propertyId}`} className="rounded-lg p-1.5 hover:bg-th-raised text-th-muted hover:text-th-ink transition-colors">
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackLink href={`/dashboard/properties/${propertyId}`} />
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Add Unit</h1>
           <p className="text-th-muted text-sm">Add a new unit to this property</p>

@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { disabledFeatures, featureInfo, isOptionalFeature, OPTIONAL_FEATURES, FEATURES } from "@/lib/features";
 import { FeaturesForm } from "./features-form";
+import { BackLink } from "@/components/back-link";
 
 export default async function FeaturesPage({ searchParams }: { searchParams: Promise<{ off?: string }> }) {
   const sp = await searchParams;
@@ -19,7 +19,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   return (
     <div className="max-w-2xl space-y-5">
       <div>
-        <Link href="/dashboard/settings" className="text-sm text-th-accent hover:underline">← Settings</Link>
+        <BackLink href="/dashboard/settings" label="Back to Settings" />
         <h1 className="mt-1 text-2xl font-bold text-th-ink">Features</h1>
         <p className="mt-1 text-sm text-th-muted">
           Switch off what you don&apos;t use to keep your menu simple. Nothing is deleted. Turn a feature back on and everything is where you left it.

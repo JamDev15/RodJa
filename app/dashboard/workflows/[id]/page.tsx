@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { describeOwnerStep, type OwnerWorkflowStep } from "@/lib/owner-workflow-meta";
@@ -8,6 +7,7 @@ import { getMonthLabel } from "@/lib/utils";
 import { WorkflowBuilder } from "@/components/workflows/workflow-builder";
 import { RemoveEnrollmentButton } from "@/components/workflows/remove-enrollment";
 import { EnrollTenants } from "./enroll-tenants";
+import { BackLink } from "@/components/back-link";
 
 const when = (d: Date) => new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" }).format(d);
 
@@ -39,7 +39,7 @@ export default async function OwnerWorkflowPage({ params }: { params: Promise<{ 
   return (
     <div className="space-y-6 max-w-5xl">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard/workflows" className="rounded-lg p-1.5 hover:bg-th-raised text-th-muted hover:text-th-ink"><ArrowLeft className="h-5 w-5" /></Link>
+        <BackLink href="/dashboard/workflows" />
         <div>
           <h1 className="text-2xl font-bold text-th-ink">{workflow.name}</h1>
           <p className="text-sm text-th-muted">Edit any step, then save. Tenants already in progress continue from where they are.</p>

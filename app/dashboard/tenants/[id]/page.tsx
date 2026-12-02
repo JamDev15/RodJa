@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { normalizeStatus, STATUS_LABEL } from "@/lib/operations/maintenance-status";
-import { ArrowLeft, Phone, Mail, Calendar, Home, Pencil, Clock, FileSignature, Download } from "lucide-react";
+import { Phone, Mail, Calendar, Home, Pencil, Clock, FileSignature, Download } from "lucide-react";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { Badge } from "@/components/ui/badge";
 import { ProofPreview } from "@/components/ui/proof-preview";
@@ -17,6 +17,7 @@ import { DeleteTenantButton, RestoreTenantButton } from "../trash-buttons";
 import { ActivityList } from "@/components/activity/activity-list";
 import { listActivity } from "@/lib/activity-view";
 import { MAX_OCCUPANTS } from "@/lib/operations/occupants";
+import { BackLink } from "@/components/back-link";
 
 export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -48,9 +49,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
   return (
     <div className="space-y-6 max-w-4xl">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/dashboard/tenants" className="rounded-lg p-1.5 hover:bg-th-raised text-th-muted hover:text-th-ink transition-colors">
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackLink href="/dashboard/tenants" />
         <div className="min-w-0 flex-1 basis-48">
           <h1 className="text-2xl font-bold text-th-ink">{tenant.name}</h1>
           <p className="text-th-muted text-sm">{tenant.unit.property.name} – Unit {tenant.unit.unitNumber}</p>

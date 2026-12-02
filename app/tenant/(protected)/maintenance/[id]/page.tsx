@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { RequestDetail } from "@/components/operations/request-detail";
 import { currentActor } from "@/lib/collections/actor";
@@ -15,7 +14,6 @@ export default async function TenantRequestPage({ params }: { params: Promise<{ 
   });
   return (
     <div className="space-y-4">
-      <Link href="/tenant/maintenance" className="text-sm text-th-accent hover:underline">← Repairs</Link>
       <RequestDetail d={d} apiBase={`/api/tenant/maintenance/${d.request.id}`} viewer="TENANT" />
     </div>
   );

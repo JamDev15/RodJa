@@ -15,6 +15,7 @@ import { depositSummary, FUND_LABEL, type Fund } from "@/lib/operations/deposits
 import { DOC_LABEL, leaseView } from "@/lib/operations/leases";
 import { householdAdminView, MAX_OCCUPANTS } from "@/lib/operations/occupants";
 import { ChecklistCard } from "../../checklist-card";
+import { BackLink } from "@/components/back-link";
 
 const KIND_LABEL: Record<string, string> = { RECEIVED: "Received", APPLIED: "Applied to charges", REFUNDED: "Refunded", FORFEITED: "Kept by owner", REVERSAL: "Undone" };
 
@@ -46,7 +47,7 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-8">
       <div>
-        <Link href={`/dashboard/operations/tenancies?propertyId=${tenant.unit.propertyId}`} className="text-sm text-th-accent hover:underline">← Tenancies</Link>
+        <BackLink href={`/dashboard/operations/tenancies?propertyId=${tenant.unit.propertyId}`} label="Back to Tenancies" />
         <h1 className="mt-2 text-2xl font-bold text-th-ink">{tenant.name}</h1>
         <p className="text-sm text-th-muted">
           Room {tenant.unit.unitNumber} · {tenant.unit.property.name} · moved in {formatDateOnly(toDateOnly(tenant.moveInDate))}

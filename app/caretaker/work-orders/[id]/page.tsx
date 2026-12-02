@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { RequestDetail } from "@/components/operations/request-detail";
 import { currentActor } from "@/lib/collections/actor";
 import { BillingError } from "@/lib/collections/errors";
 import { requestDetail } from "@/lib/operations/maintenance";
+import { BackLink } from "@/components/back-link";
 
 export default async function WorkOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,7 +15,7 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ id: 
   });
   return (
     <div className="space-y-4">
-      <Link href="/caretaker/work-orders" className="text-sm text-th-accent hover:underline">← Work orders</Link>
+      <BackLink href="/caretaker/work-orders" label="Back to Work orders" always />
       <RequestDetail d={d} apiBase={`/api/caretaker/maintenance/${d.request.id}`} viewer="CARETAKER" />
     </div>
   );

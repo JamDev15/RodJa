@@ -64,6 +64,7 @@ export const FEATURES: FeatureInfo[] = [
       "For properties that bill on the 1st and 16th: statements with rent, water by number of occupants, VECO (electricity) receipts, penalties and running balance.",
       "Tenants upload proof; the office verifies it and a receipt is issued. Statements and receipts download as PDF.",
       "Turned on per property with \"Set up billing for this property\". Other properties keep the normal monthly ledger.",
+      "Found under Payments › Statements & billing.",
     ],
     offNote: "Statements already set up for a property keep being prepared; only the menu and pages are hidden.",
   },
@@ -112,7 +113,7 @@ export const FEATURES: FeatureInfo[] = [
     details: [
       "Each rule sends one message on a schedule, e.g. \"3 days before rent is due, email and SMS the tenant\".",
       "Can skip tenants who already paid. Everything sent appears in Message History.",
-      "Need several steps with waits in between? Use Workflows.",
+      "Need several steps with waits in between? Use the Multi-step follow-ups tab (Workflows) on the same page.",
     ],
     offNote: "Automation messages stop being sent while this is off.",
   },
@@ -122,7 +123,7 @@ export const FEATURES: FeatureInfo[] = [
     details: [
       "A sequence of steps over several days, e.g. send the invoice on the 1st, wait 3 days, SMS reminder, then alert you if still unpaid.",
       "Stops on its own once that month's bills are paid.",
-      "Need just one message? Use Automations.",
+      "Need just one message? Use the Single messages tab (Automations) on the same page.",
     ],
     offNote: "Workflow steps are paused while this is off and continue when it's turned back on.",
   },

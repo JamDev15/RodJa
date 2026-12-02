@@ -12,6 +12,7 @@ import { today } from "@/lib/operations/common";
 import { FUND_LABEL } from "@/lib/operations/deposits";
 import { moveOutDates, moveOutView } from "@/lib/operations/moveout";
 import { ChecklistCard } from "../../checklist-card";
+import { BackLink } from "@/components/back-link";
 
 export default async function MoveOutPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,7 +32,7 @@ export default async function MoveOutPage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-8">
       <div>
-        <Link href={`/dashboard/operations/tenancies/${v.tenant.id}`} className="text-sm text-th-accent hover:underline">← {v.tenant.name}</Link>
+        <BackLink href={`/dashboard/operations/tenancies/${v.tenant.id}`} />
         <h1 className="mt-2 text-2xl font-bold text-th-ink">Move-out · Room {v.tenant.unit.unitNumber}</h1>
         <p className="text-sm text-th-muted">
           {v.tenant.name} · planned {formatDateOnly(dates.planned)}

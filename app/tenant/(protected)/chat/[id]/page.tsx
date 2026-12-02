@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentActor } from "@/lib/collections/actor";
 import { BillingError } from "@/lib/collections/errors";
@@ -19,7 +18,6 @@ export default async function TenantChannelPage({ params }: { params: Promise<{ 
 
   return (
     <div className="space-y-3">
-      <Link href="/tenant/chat" className="text-sm text-th-accent hover:underline">← Chat</Link>
       <div className="flex items-center gap-3">
         <ChannelAvatar name={d.channel.name} photoFileId={d.channel.photoFileId} size={40} />
         <div className="min-w-0">
