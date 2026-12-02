@@ -20,6 +20,20 @@ const ADMIN_API_PREFIXES = ["/api/admin"];
 // channel membership (tenants) or the account (office) on every call (lib/channels.ts).
 const CHANNEL_API_PREFIXES = ["/api/channels"];
 
+/** Where a signed-in person belongs. */
+function homeFor(role: string | undefined): string | null {
+  if (role === "SUPER_ADMIN") return "/admin/dashboard";
+  if (role === "LANDLORD" || role === "STAFF") return "/dashboard";
+  if (role === "CARETAKER") return "/caretaker";
+  if (role === "TENANT") return "/tenant";
+  return null;
+}
+
+/** Only same-site paths, never to another website. */
+function safeNext(value: string | null): string | null {
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
+}
+
 function startsWithAny(pathname: string, prefixes: string[]): boolean {
   return prefixes.some((prefix) => pathname.startsWith(prefix));
 }
@@ -73,6 +87,19 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Still signed in (the sign-in lasts 60 days): opening the home page or a
+  // sign-in page goes straight back in instead of asking to sign in again.
+  if (session && (pathname === "/" || pathname === "/login" || pathname === "/tenant/login")) {
+    const home = homeFor(role);
+    const wantsTenant = pathname === "/tenant/login";
+    if (home && (!wantsTenant || role === "TENANT")) {
+      // A page they were heading to, if it's in their own area (avoids redirect loops).
+      const asked = pathname === "/login" ? safeNext(request.nextUrl.searchParams.get("callbackUrl")) : null;
+      const next = asked && asked.startsWith(home) ? asked : null;
+      return NextResponse.redirect(new URL(next ?? home, request.url));
+    }
+  }
+
   if (isAdminRoute) {
     if (!session || role !== "SUPER_ADMIN") {
       return NextResponse.redirect(new URL("/login", request.url));
@@ -104,5 +131,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/dashboard/:path*", "/tenant/:path*", "/caretaker/:path*", "/caretaker", "/api/:path*"],
+  matcher: ["/", "/login", "/admin/:path*", "/dashboard/:path*", "/tenant/:path*", "/caretaker/:path*", "/caretaker", "/api/:path*"],
 };

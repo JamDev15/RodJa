@@ -13,12 +13,13 @@ export async function PUT(req: Request) {
 
   const parsed = reminderConfigSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
-  const { smsEnabled, emailEnabled, inAppEnabled, daysBefore, daysAfter } = parsed.data;
+  const { smsEnabled, emailEnabled, inAppEnabled, daysBefore, daysAfter, enabled, billRemindersEnabled } = parsed.data;
+  const data = { smsEnabled, emailEnabled, inAppEnabled, daysBefore, daysAfter, enabled, billRemindersEnabled };
 
   const config = await prisma.reminderConfig.upsert({
     where: { accountId },
-    update: { smsEnabled, emailEnabled, inAppEnabled, daysBefore, daysAfter },
-    create: { accountId, smsEnabled, emailEnabled, inAppEnabled, daysBefore, daysAfter },
+    update: data,
+    create: { accountId, ...data },
   });
   return NextResponse.json(config);
 }

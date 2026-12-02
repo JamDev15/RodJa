@@ -68,6 +68,7 @@ export const profileUpdateSchema = z.object({
   electricUnitLabel: z.string().trim().min(1).max(10).optional(),
   vecoEnabled: z.boolean().optional(),
   vecoReceiptDueDay: z.number().int().min(1).max(28).optional(),
+  vecoRemindersEnabled: z.boolean().optional(),
   paymentInstructions: z.string().trim().max(2000).nullable().optional(),
   statementPrefix: z.string().trim().regex(/^[A-Z0-9-]{1,10}$/).optional(),
   receiptPrefix: z.string().trim().regex(/^[A-Z0-9-]{1,10}$/).optional(),

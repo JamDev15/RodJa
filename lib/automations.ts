@@ -9,7 +9,7 @@ import { logMessage, type LogContext } from "@/lib/message-log";
 import { daysBetween, dueDateForMonth, monthKeyOf, shiftMonthKey, toPhDateOnly } from "@/lib/due-dates";
 import { getMonthLabel } from "@/lib/utils";
 
-import { AUTOMATION_CHANNELS, type AutomationChannel } from "@/lib/automation-meta";
+import { AUTOMATION_CHANNELS, BILL_NAMES, asBillType, type AutomationChannel, type BillType } from "@/lib/automation-meta";
 import { copyToHousehold } from "@/lib/household";
 export * from "@/lib/automation-meta";
 
@@ -28,12 +28,22 @@ export type TenantFull = Tenant & {
   contracts: { endDate: Date | null }[];
 };
 
+const unpaidOf = (billed: number | null, paid: number | null, isPaid: boolean) => {
+  if (!billed) return 0;
+  if (paid != null) return Math.max(0, billed - paid);
+  return isPaid ? 0 : billed;
+};
+
+/** Unpaid amount of one bill on a tracker month. */
+function ledgerBillBalance(l: MonthlyLedger, bill: Exclude<BillType, "all">): number {
+  if (bill === "rent") return unpaidOf(l.rentAmount, l.rentPaidAmount, l.rentPaid);
+  if (bill === "electric") return unpaidOf(l.electricAmount, l.electricPaidAmount, l.electricPaid);
+  if (bill === "water") return unpaidOf(l.waterAmount, l.waterPaidAmount, l.waterPaid);
+  return unpaidOf(l.otherAmount, l.otherPaidAmount, l.otherPaid);
+}
+
 function ledgerBalance(l: MonthlyLedger): number {
-  const bill = (billed: number | null, paid: number | null, isPaid: boolean) => {
-    if (!billed) return 0;
-    if (paid != null) return Math.max(0, billed - paid);
-    return isPaid ? 0 : billed;
-  };
+  const bill = unpaidOf;
   return (
     bill(l.rentAmount, l.rentPaidAmount, l.rentPaid) +
     bill(l.electricAmount, l.electricPaidAmount, l.electricPaid) +
@@ -48,9 +58,18 @@ function ledgerBalance(l: MonthlyLedger): number {
  * the source of truth when the owner keeps one; otherwise fall back to the
  * Payment record (approved/waived = settled) and finally to the unit's rent.
  */
-export function amountDueFor(tenant: TenantFull, monthKey: string): number {
+function billIsSet(tenant: TenantFull, monthKey: string, bill: "electric" | "water" | "other"): boolean {
+  const l = tenant.ledger.find((x) => x.month === monthKey);
+  if (!l) return false;
+  const amount = bill === "electric" ? l.electricAmount : bill === "water" ? l.waterAmount : l.otherAmount;
+  return amount != null && amount > 0;
+}
+
+export function amountDueFor(tenant: TenantFull, monthKey: string, bill: BillType = "all"): number {
   const ledger = tenant.ledger.find((l) => l.month === monthKey);
-  if (ledger) return ledgerBalance(ledger);
+  if (ledger) return bill === "all" ? ledgerBalance(ledger) : ledgerBillBalance(ledger, bill);
+  // No tracker month yet: only rent is known (from the unit).
+  if (bill === "electric" || bill === "water" || bill === "other") return 0;
   const payment = tenant.payments.find((p) => p.month === monthKey);
   if (payment && ["approved", "waived"].includes(payment.status)) return 0;
   return payment?.amount ?? tenant.unit.rentAmount;
@@ -102,11 +121,16 @@ export function matchAutomation(automation: Pick<Automation, "trigger" | "offset
   return null;
 }
 
-export function varsFor(account: Account, tenant: TenantFull, automation: Pick<Automation, "offsetDays">, match: Match): Record<string, string> {
+export function varsFor(account: Account, tenant: TenantFull, automation: Pick<Automation, "offsetDays"> & { billType?: string }, match: Match): Record<string, string> {
+  const bill = asBillType(automation.billType);
   return {
     tenant_name: tenant.name,
     first_name: tenant.name.split(/\s+/)[0] ?? tenant.name,
-    amount_due: peso(amountDueFor(tenant, match.monthKey)),
+    amount_due: peso(amountDueFor(tenant, match.monthKey, bill)),
+    bill: BILL_NAMES[bill],
+    rent_due: peso(amountDueFor(tenant, match.monthKey, "rent")),
+    electric_due: peso(amountDueFor(tenant, match.monthKey, "electric")),
+    water_due: peso(amountDueFor(tenant, match.monthKey, "water")),
     rent: peso(tenant.unit.rentAmount),
     due_date: match.dueDate ? longDate(match.dueDate) : "",
     days: String(automation.offsetDays),
@@ -224,10 +248,13 @@ export async function runAutomationSweep(now: Date = new Date(), onlyAccountId?:
       const match = matchAutomation(automation, tenant, now);
       if (!match) continue;
 
-      const owes = amountDueFor(tenant, match.monthKey);
+      const owes = amountDueFor(tenant, match.monthKey, asBillType(automation.billType));
       // Overdue nudges only make sense while something is actually unpaid.
       const requireUnpaid = automation.onlyUnpaid || automation.trigger === "after_due";
-      if (requireUnpaid && match.dueDate && owes <= 0) {
+      // An electricity / water / other reminder needs that bill on the tenant's tracker month.
+      const bill = asBillType(automation.billType);
+      const billMissing = (bill === "electric" || bill === "water" || bill === "other") && !billIsSet(tenant, match.monthKey, bill);
+      if (billMissing || (requireUnpaid && match.dueDate && owes <= 0)) {
         result.skipped++;
         continue;
       }

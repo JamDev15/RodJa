@@ -44,4 +44,5 @@ export const PAYMENT_TABS: SectionTab[] = [
 export const AUTOMATION_TABS: SectionTab[] = [
   { href: "/dashboard/automations", label: "Single messages", hint: "One message on a schedule", feature: "automations" },
   { href: "/dashboard/workflows", label: "Multi-step follow-ups", hint: "Several steps with waits", feature: "workflows" },
+  { href: "/dashboard/reminders", label: "Built-in reminders", hint: "Ready-made reminders, statements, receipts", feature: "reminders" },
 ];

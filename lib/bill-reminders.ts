@@ -72,7 +72,11 @@ export async function runBillReminderSweep(now: Date = new Date()): Promise<Bill
     },
   });
 
+  // Owners who turned the built-in bill reminders off (Automations › Built-in reminders).
+  const off = new Set((await prisma.reminderConfig.findMany({ where: { billRemindersEnabled: false }, select: { accountId: true } })).map((c) => c.accountId));
+
   for (const account of accounts) {
+    if (off.has(account.id)) continue;
     const tenants = account.properties.flatMap((p) => p.units.flatMap((u) => u.tenants));
 
     for (const tenant of tenants) {

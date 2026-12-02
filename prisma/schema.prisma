@@ -279,6 +279,10 @@ model ReminderConfig {
   inAppEnabled Boolean  @default(true)
   daysBefore   Json     @default("[7, 3, 1]")
   daysAfter    Json     @default("[1, 3, 7]")
+  // Built-in "rent due" reminders (the days above) on/off.
+  enabled      Boolean  @default(true)
+  // Built-in itemized bill reminders (2 days, 1 day before and on the due date) on/off.
+  billRemindersEnabled Boolean @default(true)
   updatedAt    DateTime @updatedAt
 }
 
@@ -464,6 +468,8 @@ model Automation {
   onlyUnpaid Boolean         @default(true)
   // Only these tenants (ids). Null = every tenant.
   tenantIds  Json?
+  // Which bill this is about: all | rent | electric | water | other
+  billType   String          @default("all")
   lastRunAt  DateTime?
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
@@ -721,6 +727,8 @@ model BillingProfile {
   // VECO (tenants pay the utility directly; we only track receipts).
   vecoEnabled             Boolean  @default(false)
   // A month's VECO receipt counts as missing after this day of the next month.
+  /// Remind tenants about missing electricity receipts (Automations › Built-in reminders).
+  vecoRemindersEnabled Boolean @default(true)
   vecoReceiptDueDay       Int      @default(10)
   paymentInstructions     String?
   logoFileId              String?

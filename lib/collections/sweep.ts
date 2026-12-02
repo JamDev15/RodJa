@@ -33,7 +33,7 @@ export async function runCollectionsSweep(now: Date = new Date()) {
       });
       for (const st of due) if ((await sendStatementEmail(st.id)).sent) summary.sent++;
 
-      if (profile.vecoEnabled) {
+      if (profile.vecoEnabled && profile.vecoRemindersEnabled) {
         for (const m of await missingVecoReceipts(profile.propertyId, today)) {
           if (await sendVecoReminder(m, profile.accountId, profile.property.name, profile.electricProvider)) summary.vecoReminders++;
         }

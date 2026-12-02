@@ -34,7 +34,7 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
   let failed = 0;
 
   const configs = await prisma.reminderConfig.findMany({
-    where: { OR: [{ smsEnabled: true }, { emailEnabled: true }, { inAppEnabled: true }] },
+    where: { enabled: true, OR: [{ smsEnabled: true }, { emailEnabled: true }, { inAppEnabled: true }] },
   });
 
   // Owners who switched Reminders off in Settings › Features.
