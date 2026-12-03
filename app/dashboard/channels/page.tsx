@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { MessagesSquare, Plus, Users } from "lucide-react";
+import { MessagesSquare, Plus } from "lucide-react";
+import { ChannelsList } from "@/components/channels/channels-list";
 import { currentActor } from "@/lib/collections/actor";
 import { listChannels } from "@/lib/channels";
 import { ChannelAvatar } from "@/components/channels/channel-chat";
@@ -41,28 +42,17 @@ export default async function ChannelsPage() {
           <p className="mt-1 text-sm text-th-muted">Create one for a building, a floor, or all your tenants.</p>
         </div>
       ) : (
-        <ul className="divide-y divide-th-line overflow-hidden rounded-xl border border-th-line bg-th-surface">
-          {active.map((c) => (
-            <li key={c.id}>
-              <Link href={`/dashboard/channels/${c.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-th-raised">
-                <ChannelAvatar name={c.name} photoFileId={c.photoFileId} size={44} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-medium text-th-ink">{c.name}</p>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-th-faint"><Users className="h-3 w-3" />{c.memberCount}</span>
-                  </div>
-                  <p className="truncate text-sm text-th-muted">
-                    {c.lastMessage ? `${c.lastMessage.senderName}: ${c.lastMessage.body}` : c.description ?? "No messages yet"}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  {c.lastMessage && <span className="text-xs text-th-faint">{ago(c.lastMessage.sentAt)}</span>}
-                  {c.unread > 0 && <span className="rounded-full bg-th-brand px-2 py-0.5 text-xs font-semibold text-th-on-brand">{c.unread}</span>}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ChannelsList
+          rows={active.map((c) => ({
+            id: c.id,
+            name: c.name,
+            photoFileId: c.photoFileId,
+            memberCount: c.memberCount,
+            preview: c.lastMessage ? `${c.lastMessage.senderName}: ${c.lastMessage.body}` : c.description ?? "No messages yet",
+            when: c.lastMessage ? ago(c.lastMessage.sentAt) : null,
+            unread: c.unread,
+          }))}
+        />
       )}
 
       {archived.length > 0 && (
