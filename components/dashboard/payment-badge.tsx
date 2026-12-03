@@ -7,6 +7,7 @@ const statusConfig: Record<string, { label: string; variant: BadgeProps["variant
   pending: { label: "Pending", variant: "warning" },
   late: { label: "Late", variant: "destructive" },
   waived: { label: "Waived", variant: "secondary" },
+  rejected: { label: "Not accepted", variant: "destructive" },
 };
 
 export function PaymentBadge({ status }: { status: string }) {

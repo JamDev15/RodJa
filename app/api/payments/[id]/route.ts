@@ -1,3 +1,4 @@
+import { getMonthLabel } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -34,7 +35,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     data: {
       status: action === "approve" ? "approved" : "pending",
       paidDate: action === "approve" ? new Date() : null,
-      rejectedReason: action === "reject" ? rejectedReason : null,
+      rejectedReason: action === "reject" ? rejectedReason || "No reason given" : null,
     },
   });
 
@@ -59,6 +60,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     } catch (err) {
       console.error("Receipt on approval failed:", err);
     }
+  }
+  // Tell the tenant: rejected → email with the reason; approved without an
+  // automatic receipt → a short "approved" email. Both also show on their portal home.
+  if (action === "reject") {
+    const { notifyTenantRejected } = await import("@/lib/tenant-payments");
+    await notifyTenantRejected(updated.id);
+  } else if (payment.status !== "approved" && !account.autoSendReceipts && payment.tenant.email) {
+    const { sendPaymentApproved } = await import("@/lib/email");
+    await sendPaymentApproved(payment.tenant.email, payment.tenant.name, updated.amount, getMonthLabel(updated.month), {
+      accountId: account.id, tenantId: payment.tenantId, recipientType: "tenant", recipientName: payment.tenant.name, category: "receipt",
+    }).catch((err) => console.error("Approval email failed:", err));
   }
   return NextResponse.json(updated);
 }

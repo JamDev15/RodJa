@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 export function ProofPreview({ url, label = "Proof" }: { url: string | null; label?: string }) {
   if (!url) return <span className="text-th-faint">—</span>;
 
-  if (url.toLowerCase().endsWith(".pdf")) {
+  if (/\.pdf($|\?)|[?&]pdf\b/i.test(url)) {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-th-accent hover:text-th-accent text-xs">
         <FileText className="h-3.5 w-3.5" />

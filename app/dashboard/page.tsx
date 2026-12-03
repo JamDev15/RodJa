@@ -1,3 +1,4 @@
+import { ownerAttention } from "@/lib/owner-notifications";
 import { FeatureHelp } from "@/components/dashboard/feature-help";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -118,9 +119,23 @@ export default async function DashboardPage() {
     },
   ];
 
+  const { payments: awaiting, repairs: newRepairs } = accountId ? await ownerAttention(accountId) : { payments: 0, repairs: 0 };
+
   return (
     <div className="space-y-8">
       <FeatureHelp feature="overview" />
+      {awaiting > 0 && (
+        <Link href="/dashboard/payments?status=submitted" className="flex items-center justify-between gap-3 rounded-xl border border-th-due/40 bg-th-due-soft px-4 py-3 text-sm">
+          <span className="font-medium text-th-ink">{awaiting} tenant payment{awaiting > 1 ? "s" : ""} waiting for your approval</span>
+          <span className="shrink-0 font-medium text-th-accent">Review →</span>
+        </Link>
+      )}
+      {newRepairs > 0 && (
+        <Link href="/dashboard/operations/maintenance" className="flex items-center justify-between gap-3 rounded-xl border border-th-due/40 bg-th-due-soft px-4 py-3 text-sm">
+          <span className="font-medium text-th-ink">{newRepairs} new repair request{newRepairs > 1 ? "s" : ""} from tenants</span>
+          <span className="shrink-0 font-medium text-th-accent">Open →</span>
+        </Link>
+      )}
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-th-ink">Dashboard</h1>
