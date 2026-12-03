@@ -11,6 +11,7 @@ import type { PaymentMethodView } from "@/lib/payment-methods";
 
 interface PaymentInfo {
   rentAmount: number;
+  state?: "owed" | "waiting" | "paid";
   bills?: { month: string; items: { label: string; amount: number }[]; total: number; dueDate: string; invoiceUrl: string | null }[];
   currentPayment: { id: string; status: string; month: string } | null;
   account: { gcashNumber: string | null; mayaNumber: string | null; bankDetails: string | null };
@@ -25,6 +26,7 @@ export function TenantPayForm() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [payAnyway, setPayAnyway] = useState(false);
 
   useEffect(() => {
     fetch("/api/tenant/payment-info").then(r => r.json()).then(setInfo);
@@ -67,6 +69,29 @@ export function TenantPayForm() {
         <p className="text-th-muted text-center text-sm">Your landlord will review and approve your payment shortly.</p>
         <Button variant="outline" onClick={() => { setSubmitted(false); setFile(null); setPreview(null); }}>Submit another payment</Button>
         <div className="w-full pt-4"><PaymentHistory info={info} /></div>
+      </div>
+    );
+  }
+
+  // Nothing owed (all paid) or a payment already waiting: no upload form,
+  // unless the tenant chooses to send another payment (e.g. paying ahead).
+  if (info && (info.state === "paid" || info.state === "waiting") && !payAnyway) {
+    const paid = info.state === "paid";
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-col items-center rounded-xl border border-th-line bg-th-surface px-5 py-10 text-center">
+          <CheckCircle className={`h-14 w-14 ${paid ? "text-th-paid" : "text-th-due"}`} />
+          <h1 className="mt-3 text-xl font-bold text-th-ink">{paid ? "You're all paid up" : "Payment waiting for approval"}</h1>
+          <p className="mt-1 max-w-sm text-sm text-th-muted">
+            {paid
+              ? "There's nothing to pay right now. Your next bills will show here when your landlord sends them."
+              : "Your landlord is checking your payment. You'll see it on your Home page once it's approved."}
+          </p>
+          <button type="button" onClick={() => setPayAnyway(true)} className="mt-4 text-xs text-th-accent underline">
+            Paying ahead or something else? Send a payment
+          </button>
+        </div>
+        <PaymentHistory info={info} />
       </div>
     );
   }
@@ -170,7 +195,7 @@ function PaymentHistory({ info }: { info: PaymentInfo | null }) {
               <span className="min-w-0">
                 <span className="block font-medium text-th-ink">{formatCurrency(p.amount)} · {getMonthLabel(p.month)}</span>
                 <span className="block text-xs text-th-muted">
-                  {p.status === "pending" || p.status === "late" ? "Nothing sent yet" : `Sent ${new Date(p.createdAt).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}`}{p.method ? ` · ${p.method}` : ""}
+                  {p.status === "pending" || p.status === "late" ? "Nothing sent yet" : `Sent ${new Date(p.createdAt).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}`}{p.method ? ` · ${({ gcash: "GCash", maya: "Maya", bank: "Bank", cash: "Cash" } as Record<string, string>)[p.method] ?? p.method}` : ""}
                   {p.status === "rejected" && p.rejectedReason ? ` · ${p.rejectedReason}` : ""}
                 </span>
               </span>

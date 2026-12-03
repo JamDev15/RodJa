@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Home, CreditCard, Wrench, Bell, LogOut, ArrowLeft, FileText, MessagesSquare } from "lucide-react";
+import { Home, CreditCard, Wrench, Bell, LogOut, ArrowLeft, FileText, MessagesSquare, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
 import { useSmartBack } from "@/components/smart-back";
@@ -13,6 +13,7 @@ const navItems = [
   { href: "/tenant/documents", label: "Documents", icon: FileText },
   { href: "/tenant/maintenance", label: "Repairs", icon: Wrench },
   { href: "/tenant/notices", label: "Notices", icon: Bell },
+  { href: "/tenant/history", label: "History", icon: History },
 ];
 
 export function TenantNav({

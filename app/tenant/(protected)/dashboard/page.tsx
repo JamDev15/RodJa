@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getCurrentMonth, getMonthLabel } from "@/lib/utils";
 import { unpaidBills, latestTrackerMonth } from "@/lib/tenant-bills";
-import { receiptItemsFromPayment } from "@/lib/invoices";
+import { PaymentHistoryList } from "@/components/tenant/payment-history";
 import { latestPaymentDecision } from "@/lib/tenant-payments";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { CreditCard, Home, Phone, AlertCircle, CheckCircle2, XCircle } from "lucide-react";
@@ -51,14 +51,6 @@ export default async function TenantDashboardPage() {
   const decision = await latestPaymentDecision(tenant.id);
   // Everything paid: still show the month's full bills (rent, electricity, water…).
   const tracker = !billing && bills.length === 0 ? await latestTrackerMonth(tenant.id) : null;
-  // Payment history: what the tenant actually sent (not unpaid reminder placeholders).
-  const history = tenant.payments
-    .filter((p) => p.proofUrl || p.paidDate || p.rejectedReason || !["pending", "late"].includes(p.status))
-    .slice(0, 12);
-  const receipts = await prisma.invoice.findMany({
-    where: { tenantId: tenant.id, type: "receipt", paymentId: { in: history.map((p) => p.id) } },
-    select: { paymentId: true, token: true },
-  });
 
   return (
     <div className="space-y-5">
@@ -194,43 +186,13 @@ export default async function TenantDashboardPage() {
         <PaymentMethodsList methods={methods} compact />
       </div>
 
-      {/* Payment history */}
+      {/* Payment history (latest few; the History tab has everything) */}
       {!billing && <div>
-        <h2 className="text-sm font-semibold text-th-ink mb-2">Payment History</h2>
-        {history.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-th-line px-4 py-6 text-center text-sm text-th-faint">No payments yet. Payments you send will show here.</p>
-        ) : (
-          <div className="space-y-2">
-            {history.map((p) => {
-              const rejected = p.status === "pending" && !!p.rejectedReason;
-              const receipt = receipts.find((r) => r.paymentId === p.id);
-              const items = receiptItemsFromPayment(p);
-              return (
-                <div key={p.id} className="rounded-lg border border-th-line bg-th-surface px-4 py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-th-ink">{formatCurrency(p.amount)} · {getMonthLabel(p.month)}</p>
-                      <p className="text-xs text-th-faint">
-                        {p.status === "approved" && p.paidDate ? `Paid ${formatDate(p.paidDate)}` : `Sent ${formatDate(p.createdAt)}`}
-                        {p.method ? ` · ${({ gcash: "GCash", maya: "Maya", bank: "Bank", cash: "Cash" } as Record<string, string>)[p.method] ?? p.method}` : ""}
-                      </p>
-                    </div>
-                    <PaymentBadge status={rejected ? "rejected" : p.status} />
-                  </div>
-                  {items.length > 1 && (
-                    <div className="mt-2 space-y-0.5 text-xs text-th-muted">
-                      {items.map((i) => (
-                        <p key={i.label} className="flex justify-between"><span>{i.label}</span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
-                      ))}
-                    </div>
-                  )}
-                  {rejected && <p className="mt-1 text-xs text-th-danger">Not accepted: {p.rejectedReason}</p>}
-                  {receipt && <a href={`/docs/${receipt.token}`} className="mt-1 inline-block text-xs text-th-accent hover:underline">View receipt</a>}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-th-ink">Payment History</h2>
+          <Link href="/tenant/history" className="text-xs text-th-accent hover:underline">See all →</Link>
+        </div>
+        <PaymentHistoryList tenantId={tenant.id} take={3} />
       </div>}
 
       {/* Unit Info */}
