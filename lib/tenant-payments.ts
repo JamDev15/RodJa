@@ -47,10 +47,21 @@ export async function recentTenantPayments(tenantId: string, take = 12) {
     where: { tenantId },
     orderBy: { createdAt: "desc" },
     take,
-    select: { id: true, month: true, amount: true, status: true, method: true, createdAt: true, rejectedReason: true },
+    select: { id: true, month: true, amount: true, status: true, method: true, createdAt: true, rejectedReason: true, proofUrl: true, paidDate: true },
   });
+  // Only what the tenant actually sent, not unpaid reminder placeholders.
   // A rejected payment goes back to "pending" with the owner's reason.
-  return rows.map((p) => ({ ...p, status: p.status === "pending" && p.rejectedReason ? "rejected" : p.status }));
+  return rows
+    .filter((p) => p.proofUrl || p.paidDate || p.rejectedReason || !["pending", "late"].includes(p.status))
+    .map((p) => ({
+      id: p.id,
+      month: p.month,
+      amount: p.amount,
+      method: p.method,
+      createdAt: p.createdAt,
+      rejectedReason: p.rejectedReason,
+      status: p.status === "pending" && p.rejectedReason ? "rejected" : p.status,
+    }));
 }
 
 export interface PaymentDecision {
