@@ -14,14 +14,18 @@ export async function GET() {
   const accountId = (session?.user as any)?.accountId;
   if (!accountId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Every unit, with who's in it now (not the status flag, which could be
+  // stale). Empty units first; occupied ones can take another tenant (shared room).
   const units = await prisma.unit.findMany({
-    // Rooms free for a new tenant: no current tenant (not the status flag,
-    // which could be stale after a tenant was deleted).
-    where: { property: { accountId }, removedAt: null, tenants: { none: { isActive: true, deletedAt: null } } },
-    include: { property: { select: { name: true } } },
-    orderBy: { unitNumber: "asc" },
+    where: { property: { accountId }, removedAt: null },
+    include: {
+      property: { select: { name: true } },
+      tenants: { where: { isActive: true, deletedAt: null }, select: { name: true }, orderBy: { moveInDate: "asc" } },
+    },
+    orderBy: [{ property: { name: "asc" } }, { unitNumber: "asc" }],
   });
-  return NextResponse.json(units);
+  const rows = units.map((u) => ({ id: u.id, unitNumber: u.unitNumber, rentAmount: u.rentAmount, property: u.property, occupants: u.tenants.map((t) => t.name) }));
+  return NextResponse.json([...rows.filter((u) => u.occupants.length === 0), ...rows.filter((u) => u.occupants.length > 0)]);
 }
 
 export async function POST(req: Request) {
