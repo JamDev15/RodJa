@@ -5,7 +5,7 @@
 
 import type { MonthlyLedger } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { invoiceItemsFromLedger, type InvoiceItem } from "@/lib/invoices";
+import { invoiceItemsFromLedger, ledgerLines, type InvoiceItem } from "@/lib/invoices";
 import { dueDateForMonth, shiftMonthKey } from "@/lib/due-dates";
 import { getMonthLabel } from "@/lib/utils";
 import { APP_URL } from "@/lib/email";
@@ -94,4 +94,41 @@ function settleData(l: MonthlyLedger) {
   }
   if (l.balance > 0 && !l.balancePaid) data.balancePaid = true;
   return data;
+}
+
+export interface TrackerMonth {
+  month: string;
+  monthLabel: string;
+  lines: { label: string; amount: number; balance: number; settled: boolean }[];
+  total: number;
+  balance: number;
+  dueDate: Date;
+}
+
+/**
+ * This month's bills on the Monthly Bill Tracker (or the latest month that
+ * has any), paid or not: rent, electricity, water and other, each with what's
+ * left on it. Shown on the portal home once everything is paid, so the tenant
+ * still sees the full month, not just the rent.
+ */
+export async function latestTrackerMonth(tenantId: string): Promise<TrackerMonth | null> {
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { dueDay: true } });
+  if (!tenant) return null;
+  const rows = await prisma.monthlyLedger.findMany({
+    where: { tenantId, month: { lte: shiftMonthKey(manilaMonth(), 1) } },
+    orderBy: { month: "desc" },
+    take: 6,
+  });
+  const now = manilaMonth();
+  const pick = rows.find((l) => l.month === now && ledgerLines(l).length > 0) ?? rows.find((l) => ledgerLines(l).length > 0);
+  if (!pick) return null;
+  const lines = ledgerLines(pick);
+  return {
+    month: pick.month,
+    monthLabel: getMonthLabel(pick.month),
+    lines,
+    total: sum(lines.map((l) => l.amount)),
+    balance: sum(lines.map((l) => l.balance)),
+    dueDate: dueDateForMonth(pick.month, tenant.dueDay),
+  };
 }
