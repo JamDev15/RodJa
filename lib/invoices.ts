@@ -34,6 +34,13 @@ function bill(ledger: MonthlyLedger, key: (typeof BILLS)[number]["key"]) {
   return { billed: billed ?? 0, paidAmt, label, balance, settled };
 }
 
+/** Every bill on a ledger month with what's left on it (for "this month's bills" cards). */
+export function ledgerLines(ledger: MonthlyLedger): { label: string; amount: number; balance: number; settled: boolean }[] {
+  return BILLS.map(({ key }) => bill(ledger, key))
+    .filter((b) => b.billed > 0)
+    .map((b) => ({ label: b.label, amount: b.billed, balance: b.balance, settled: b.settled }));
+}
+
 /** What's still owed on a ledger month, line by line. */
 export function invoiceItemsFromLedger(ledger: MonthlyLedger): InvoiceItem[] {
   const items: InvoiceItem[] = [];
