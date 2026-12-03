@@ -2,12 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { Plus, Users, Phone, MapPin, Trash2 } from "lucide-react";
-import { RestoreTenantButton } from "./trash-buttons";
+import { RestoreTenantButton, PurgeTenantButton } from "./trash-buttons";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 
 export default async function TenantsPage() {
   const session = await auth();
+  const isOwner = (session?.user as { role?: string } | undefined)?.role === "LANDLORD";
   const accountId = (session?.user as any)?.accountId;
 
   const tenants = await prisma.tenant.findMany({
@@ -109,11 +110,14 @@ export default async function TenantsPage() {
                   <Link href={`/dashboard/tenants/${t.id}`} className="font-medium text-th-ink hover:text-th-accent">{t.name}</Link>
                   <span className="text-th-muted"> · {t.unit.property.name} – {t.unit.unitNumber} · deleted {formatDate(t.deletedAt!)}</span>
                 </span>
-                <RestoreTenantButton tenantId={t.id} name={t.name} />
+                <span className="flex flex-wrap gap-2">
+                  <RestoreTenantButton tenantId={t.id} name={t.name} />
+                  {isOwner && <PurgeTenantButton tenantId={t.id} name={t.name} />}
+                </span>
               </li>
             ))}
           </ul>
-          <p className="px-4 pb-3 text-xs text-th-faint">Their bills, payments and contracts are kept. Restore brings them back exactly as they were.</p>
+          <p className="px-4 pb-3 text-xs text-th-faint">Their bills, payments and contracts are kept. Restore brings them back exactly as they were. Delete permanently erases them and all their records for good.</p>
         </details>
       )}
     </div>

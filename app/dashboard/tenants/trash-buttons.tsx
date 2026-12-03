@@ -53,3 +53,38 @@ export function DeleteTenantButton({ tenantId, name }: { tenantId: string; name:
     </button>
   );
 }
+
+/** Owner: erase a tenant in Deleted tenants for good (type the name to confirm). */
+export function PurgeTenantButton({ tenantId, name }: { tenantId: string; name: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className="flex items-center gap-1.5 rounded-lg border border-th-danger/40 bg-th-surface px-3 py-1.5 text-sm text-th-danger hover:bg-th-danger-soft disabled:opacity-50"
+      onClick={async () => {
+        const typed = prompt(
+          `Delete ${name} permanently?\n\nThis erases ${name} and everything about them: bills, payments, receipts, statements, contracts, repairs, messages and household. It can't be undone, and these amounts disappear from your reports.\n\nType their name to confirm:`
+        );
+        if (typed === null) return;
+        if (typed.trim().toLowerCase() !== name.trim().toLowerCase()) {
+          toast({ title: "The name didn't match, nothing was deleted", variant: "destructive" });
+          return;
+        }
+        setBusy(true);
+        const res = await fetch(`/api/tenants/${tenantId}/purge`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmName: typed }) });
+        if (res.ok) {
+          toast({ title: `${name} deleted permanently`, variant: "success" });
+          window.location.reload();
+        } else {
+          const data = await res.json().catch(() => ({}));
+          toast({ title: data.error ?? "Couldn't delete", variant: "destructive" });
+        }
+        setBusy(false);
+      }}
+    >
+      <Trash2 className="h-3.5 w-3.5" />Delete permanently
+    </button>
+  );
+}
