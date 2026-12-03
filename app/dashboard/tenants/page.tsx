@@ -1,9 +1,9 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { Plus, Users, Phone, MapPin, Trash2 } from "lucide-react";
+import { Plus, Users, Trash2 } from "lucide-react";
 import { RestoreTenantButton, PurgeTenantButton, PurgeAllButton } from "./trash-buttons";
-import { Badge } from "@/components/ui/badge";
+import { TenantsTable } from "./tenants-table";
 import { formatDate } from "@/lib/utils";
 
 export default async function TenantsPage() {
@@ -52,51 +52,19 @@ export default async function TenantsPage() {
         </div>
       )}
 
-      <div className="rounded-xl border border-th-line overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-th-line bg-th-surface">
-              <th className="text-left px-4 py-3 text-th-muted font-medium">Name</th>
-              <th className="text-left px-4 py-3 text-th-muted font-medium hidden md:table-cell">Unit</th>
-              <th className="text-left px-4 py-3 text-th-muted font-medium hidden lg:table-cell">Phone</th>
-              <th className="text-left px-4 py-3 text-th-muted font-medium hidden md:table-cell">Move-in</th>
-              <th className="text-left px-4 py-3 text-th-muted font-medium">Status</th>
-              <th className="text-left px-4 py-3 text-th-muted font-medium">Last Payment</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-th-line">
-            {shown.map((tenant) => {
-              const lastPayment = tenant.payments[0];
-              return (
-                <tr key={tenant.id} className="hover:bg-th-raised transition-colors">
-                  <td className="px-4 py-3">
-                    <Link href={`/dashboard/tenants/${tenant.id}`} className="font-medium text-th-ink hover:text-th-accent transition-colors">
-                      {tenant.name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-th-muted hidden md:table-cell">
-                    {tenant.unit.property.name} – {tenant.unit.unitNumber}
-                  </td>
-                  <td className="px-4 py-3 text-th-muted hidden lg:table-cell">{tenant.phone}</td>
-                  <td className="px-4 py-3 text-th-muted hidden md:table-cell">{formatDate(tenant.moveInDate)}</td>
-                  <td className="px-4 py-3">
-                    <Badge variant={tenant.isActive ? "success" : "secondary"}>
-                      {tenant.isActive ? "Active" : "Past"}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-th-muted">
-                    {lastPayment ? (
-                      <span className={lastPayment.status === "approved" ? "text-th-paid" : lastPayment.status === "late" ? "text-th-danger" : "text-th-due"}>
-                        {lastPayment.month}
-                      </span>
-                    ) : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {shown.length > 0 && (
+        <TenantsTable
+          rows={shown.map((t) => ({
+            id: t.id,
+            name: t.name,
+            unit: `${t.unit.property.name} – ${t.unit.unitNumber}`,
+            phone: t.phone,
+            moveIn: formatDate(t.moveInDate),
+            isActive: t.isActive,
+            lastPayment: t.payments[0] ? { month: t.payments[0].month, status: t.payments[0].status } : null,
+          }))}
+        />
+      )}
 
       {deleted.length > 0 && (
         <details className="rounded-xl border border-th-line bg-th-surface">
