@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentMonth } from "@/lib/utils";
 import { paymentMethodsFor } from "@/lib/payment-methods";
 import { recentTenantPayments } from "@/lib/tenant-payments";
+import { unpaidBills } from "@/lib/tenant-bills";
 
 export async function GET() {
   const session = await auth();
@@ -24,6 +25,8 @@ export async function GET() {
     currentPayment: tenant.payments[0] ?? null,
     methods: await paymentMethodsFor(tenant.unit.property.accountId),
     recent: await recentTenantPayments(tenant.id),
+    // Unpaid bills on the Monthly Bill Tracker (what the invoice showed).
+    bills: (await unpaidBills(tenant.id)).map((b) => ({ month: b.monthLabel, items: b.items, total: b.total, dueDate: b.dueDate, invoiceUrl: b.invoiceUrl })),
     account: {
       gcashNumber: tenant.unit.property.account.gcashNumber,
       mayaNumber: tenant.unit.property.account.mayaNumber,

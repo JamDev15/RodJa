@@ -210,6 +210,8 @@ model Payment {
   method         String?
   notes          String?
   rejectedReason String?
+  // Monthly Bill Tracker months this payment pays for; approving it marks them paid.
+  ledgerIds      Json?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }
