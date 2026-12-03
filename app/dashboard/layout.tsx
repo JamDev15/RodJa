@@ -9,6 +9,7 @@ import { createSignedToken } from "@/lib/tokens";
 import { disabledFeatures, FEATURES } from "@/lib/features";
 import { currentActor } from "@/lib/collections/actor";
 import { channelUnreadCount } from "@/lib/channels";
+import { ownerAttention } from "@/lib/owner-notifications";
 
 // Private app area — keep it out of search results.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -39,6 +40,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const off = await disabledFeatures(user.accountId);
   const hiddenHrefs = FEATURES.filter((f) => off.has(f.key)).map((f) => f.href);
   const badges: Record<string, number> = {};
+  // Tenant payments waiting for approval and new repair requests.
+  if (user.accountId) {
+    const a = await ownerAttention(user.accountId);
+    badges["/dashboard/payments"] = a.payments;
+    badges["/dashboard/operations"] = a.repairs;
+  }
   if (!off.has("channels")) badges["/dashboard/channels"] = await channelUnreadCount(await currentActor());
 
   return (

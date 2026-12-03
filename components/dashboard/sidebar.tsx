@@ -74,10 +74,11 @@ export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarP
           <ThemeToggle />
           <button
             onClick={() => setOpen(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-th-muted hover:bg-th-raised hover:text-th-ink"
+            className="relative flex h-9 w-9 items-center justify-center rounded-lg text-th-muted hover:bg-th-raised hover:text-th-ink"
             aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
+            {Object.values(badges).some((n) => n > 0) && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-th-danger" aria-hidden="true" />}
           </button>
         </div>
         </div>
@@ -140,7 +141,7 @@ export function Sidebar({ accountName, hiddenHrefs = [], badges = {} }: SidebarP
                 <Icon className="h-4 w-4 shrink-0" />
                 {label}
                 {badges[href] ? (
-                  <span className="ml-auto rounded-full bg-th-brand px-1.5 py-0.5 text-[10px] font-semibold leading-none text-th-on-brand" aria-label={`${badges[href]} unread`}>
+                  <span className="ml-auto rounded-full bg-th-brand px-1.5 py-0.5 text-[10px] font-semibold leading-none text-th-on-brand" aria-label={href === "/dashboard/payments" ? `${badges[href]} waiting for approval` : href === "/dashboard/operations" ? `${badges[href]} new repair requests` : `${badges[href]} unread`}>
                     {badges[href] > 99 ? "99+" : badges[href]}
                   </span>
                 ) : active ? <ChevronRight className="ml-auto h-3 w-3" /> : null}

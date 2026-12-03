@@ -61,7 +61,7 @@ function parsePriority(v: unknown): (typeof PRIORITIES)[number] {
 /** Tenant: report a problem in their room. */
 export async function createTenantRequest(actor: Actor, input: { title?: unknown; description?: unknown; priority?: unknown; category?: unknown }) {
   const tenant = await ownTenancy(actor);
-  return prisma.maintenanceRequest.create({
+  const created = await prisma.maintenanceRequest.create({
     data: {
       tenantId: tenant.id,
       accountId: tenant.unit.property.accountId,
@@ -75,6 +75,10 @@ export async function createTenantRequest(actor: Actor, input: { title?: unknown
       source: "TENANT",
     },
   });
+  // Let the owner know right away (email + push); never fails the request.
+  const { notifyOwnerOfRepair } = await import("@/lib/owner-notifications");
+  await notifyOwnerOfRepair(created.id);
+  return created;
 }
 
 /** Administrator: log a request for a room (on a tenant's behalf) or a common area. */

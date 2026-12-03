@@ -49,11 +49,11 @@ export function TenantPayForm() {
       formData.append("method", method);
       formData.append("month", getCurrentMonth());
       const res = await fetch("/api/tenant/pay", { method: "POST", body: formData });
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Error submitting payment");
       setSubmitted(true);
       toast({ title: "Payment submitted!", description: "Your landlord will verify it shortly.", variant: "success" });
-    } catch {
-      toast({ title: "Error submitting payment", variant: "destructive" });
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Error submitting payment", variant: "destructive" });
     } finally {
       setLoading(false);
     }

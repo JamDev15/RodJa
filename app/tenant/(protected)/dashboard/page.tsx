@@ -2,8 +2,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getCurrentMonth, getMonthLabel } from "@/lib/utils";
 import { unpaidBills } from "@/lib/tenant-bills";
+import { latestPaymentDecision } from "@/lib/tenant-payments";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
-import { CreditCard, Home, Phone, AlertCircle } from "lucide-react";
+import { CreditCard, Home, Phone, AlertCircle, CheckCircle2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { getProfile } from "@/lib/collections/profile";
 import { loadTenantLedger } from "@/lib/collections/ledger";
@@ -31,7 +32,11 @@ export default async function TenantDashboardPage() {
   const account = tenant.unit.property.account;
   const methods = await paymentMethodsFor(account.id);
   const currentMonth = getCurrentMonth();
-  const currentPayment = tenant.payments.find((p) => p.month === currentMonth);
+  // This month's payment: an approved one wins over a waiting one, which wins
+  // over an unpaid/rejected placeholder, so a resent-and-approved payment
+  // doesn't still show "Pending".
+  const thisMonth = tenant.payments.filter((p) => p.month === currentMonth);
+  const currentPayment = ["approved", "waived", "submitted"].map((st) => thisMonth.find((p) => p.status === st)).find(Boolean) ?? thisMonth[0];
   const overduePayments = tenant.payments.filter((p) => p.status === "late");
 
   // Properties on statement billing show the live balance from the
@@ -42,6 +47,7 @@ export default async function TenantDashboardPage() {
   const bills = billing ? [] : await unpaidBills(tenant.id);
   const billsTotal = bills.reduce((s, b) => s + b.total, 0);
   const waiting = tenant.payments.find((p) => p.status === "submitted");
+  const decision = await latestPaymentDecision(tenant.id);
 
   return (
     <div className="space-y-5">
@@ -49,6 +55,27 @@ export default async function TenantDashboardPage() {
         <h1 className="text-xl font-bold text-th-ink">Hi, {tenant.name.split(" ")[0]}! 👋</h1>
         <p className="text-th-faint text-sm">{tenant.unit.property.name} · Unit {tenant.unit.unitNumber}</p>
       </div>
+
+      {/* The landlord's answer on the last payment sent */}
+      {decision?.outcome === "approved" && (
+        <div className="flex items-start gap-3 rounded-xl border border-th-paid/30 bg-th-paid-soft p-4">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-th-paid" />
+          <div>
+            <p className="text-sm font-medium text-th-paid">Payment approved</p>
+            <p className="mt-0.5 text-xs text-th-muted">Your payment of {formatCurrency(decision.amount)} for {getMonthLabel(decision.month)} was approved on {formatDate(decision.at)}. Thank you!</p>
+          </div>
+        </div>
+      )}
+      {decision?.outcome === "rejected" && (
+        <div className="flex items-start gap-3 rounded-xl border border-th-danger/30 bg-th-danger-soft p-4">
+          <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-th-danger" />
+          <div>
+            <p className="text-sm font-medium text-th-danger">Payment not accepted</p>
+            <p className="mt-0.5 text-xs text-th-muted">Your payment of {formatCurrency(decision.amount)} for {getMonthLabel(decision.month)} wasn&apos;t accepted{decision.reason ? `: ${decision.reason}` : "."}</p>
+            <Link href="/tenant/pay" className="mt-2 inline-block text-xs font-medium text-th-accent underline">Send payment again</Link>
+          </div>
+        </div>
+      )}
 
       {billing && (
         <Link href="/tenant/billing" className="block rounded-xl border border-th-line bg-th-surface p-5">

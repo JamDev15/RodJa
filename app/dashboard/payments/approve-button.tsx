@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
-import { CheckCircle, XCircle, Eye } from "lucide-react";
+import { CheckCircle, XCircle, Eye, FileText } from "lucide-react";
+
+const isPdf = (u: string) => /\.pdf($|\?)|[?&]pdf\b/i.test(u);
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
@@ -20,6 +22,7 @@ export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount }
   const [loading, setLoading] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [showReject, setShowReject] = useState(false);
+  const [broken, setBroken] = useState(false);
 
   async function handleAction(action: "approve" | "reject") {
     setLoading(true);
@@ -64,16 +67,25 @@ export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount }
             <span className="text-th-ink font-bold text-lg">{formatCurrency(amount)}</span>
           </div>
 
-          {proofUrl ? (
+          {proofUrl && isPdf(proofUrl) ? (
+            <a href={proofUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-lg border border-th-line bg-th-surface p-6 text-sm font-medium text-th-accent hover:underline">
+              <FileText className="h-4 w-4" /> Open proof of payment (PDF)
+            </a>
+          ) : proofUrl && !broken ? (
             <div className="space-y-2">
-              <p className="text-sm text-th-muted">Payment Proof:</p>
+              <p className="text-sm text-th-muted">Payment proof (tap to open full size):</p>
               <a href={proofUrl} target="_blank" rel="noopener noreferrer">
                 <img
                   src={proofUrl}
                   alt="Payment proof"
-                  className="w-full rounded-lg border border-th-line max-h-64 object-contain bg-black/20"
+                  onError={() => setBroken(true)}
+                  className="w-full rounded-lg border border-th-line max-h-[60vh] object-contain bg-black/20"
                 />
               </a>
+            </div>
+          ) : proofUrl ? (
+            <div className="rounded-lg border border-th-line bg-th-surface p-6 text-center text-sm text-th-faint">
+              The proof image couldn&apos;t be loaded. <a href={proofUrl} target="_blank" rel="noopener noreferrer" className="text-th-accent underline">Try opening it</a>, or ask the tenant to send it again.
             </div>
           ) : (
             <div className="rounded-lg border border-th-line bg-th-surface p-6 text-center text-th-faint text-sm">
