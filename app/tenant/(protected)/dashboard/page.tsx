@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatCurrency, formatDate, getCurrentMonth } from "@/lib/utils";
+import { formatCurrency, formatDate, getCurrentMonth, getMonthLabel } from "@/lib/utils";
+import { unpaidBills } from "@/lib/tenant-bills";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { CreditCard, Home, Phone, AlertCircle } from "lucide-react";
 import Link from "next/link";
@@ -37,6 +38,10 @@ export default async function TenantDashboardPage() {
   // collections ledger instead of the legacy one-payment-per-month card.
   const profile = await getProfile(tenant.unit.propertyId);
   const billing = profile?.enabled ? await loadTenantLedger(prisma, tenant.id, todayIn(profile.timezone)) : null;
+  // Otherwise, unpaid bills on the Monthly Bill Tracker (what the invoice showed).
+  const bills = billing ? [] : await unpaidBills(tenant.id);
+  const billsTotal = bills.reduce((s, b) => s + b.total, 0);
+  const waiting = tenant.payments.find((p) => p.status === "submitted");
 
   return (
     <div className="space-y-5">
@@ -69,8 +74,38 @@ export default async function TenantDashboardPage() {
         </div>
       )}
 
+      {/* Unpaid bills (Monthly Bill Tracker) */}
+      {!billing && bills.length > 0 && (
+        <div className="rounded-xl border border-th-line bg-th-surface p-5">
+          <p className="text-xs text-th-faint mb-1">Amount due</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-bold text-th-ink">{formatCurrency(billsTotal)}</p>
+            {waiting && <PaymentBadge status="submitted" />}
+          </div>
+          <div className="mt-3 space-y-3">
+            {bills.map((b) => (
+              <div key={b.ledgerId} className="rounded-lg bg-th-raised p-3 text-sm">
+                <p className="mb-1 flex justify-between font-medium text-th-ink"><span>{b.monthLabel}</span><span className={`text-xs font-normal ${b.dueDate < new Date() ? "text-th-danger" : "text-th-muted"}`}>Due {formatDate(b.dueDate)}</span></p>
+                {b.items.map((i) => (
+                  <p key={i.label} className="flex justify-between text-th-muted"><span>{i.label}</span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
+                ))}
+                {b.invoiceUrl && <a href={b.invoiceUrl} className="mt-1 inline-block text-xs text-th-accent hover:underline">View invoice</a>}
+              </div>
+            ))}
+          </div>
+          {waiting ? (
+            <p className="mt-4 text-center text-sm text-th-muted">Your payment is waiting for your landlord&apos;s approval.</p>
+          ) : (
+            <Link href="/tenant/pay" className="flex items-center justify-center gap-2 w-full mt-4 rounded-lg bg-th-brand py-2.5 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover transition-colors">
+              <CreditCard className="h-4 w-4" />
+              Pay Now
+            </Link>
+          )}
+        </div>
+      )}
+
       {/* Current Month */}
-      {!billing && <div className="rounded-xl border border-th-line bg-th-surface p-5">
+      {!billing && bills.length === 0 && <div className="rounded-xl border border-th-line bg-th-surface p-5">
         <p className="text-xs text-th-faint mb-1">This Month&apos;s Rent</p>
         <div className="flex items-end justify-between">
           <p className="text-3xl font-bold text-th-ink">{formatCurrency(tenant.unit.rentAmount)}</p>
@@ -103,7 +138,7 @@ export default async function TenantDashboardPage() {
           {tenant.payments.map((p) => (
             <div key={p.id} className="flex items-center justify-between rounded-lg border border-th-line bg-th-surface px-4 py-3">
               <div>
-                <p className="text-sm font-medium text-th-ink">{p.month}</p>
+                <p className="text-sm font-medium text-th-ink">{getMonthLabel(p.month)}</p>
                 <p className="text-xs text-th-faint">{formatCurrency(p.amount)}</p>
               </div>
               <PaymentBadge status={p.status} />

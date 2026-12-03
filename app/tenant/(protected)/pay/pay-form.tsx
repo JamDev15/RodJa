@@ -11,6 +11,7 @@ import type { PaymentMethodView } from "@/lib/payment-methods";
 
 interface PaymentInfo {
   rentAmount: number;
+  bills?: { month: string; items: { label: string; amount: number }[]; total: number; dueDate: string; invoiceUrl: string | null }[];
   currentPayment: { id: string; status: string; month: string } | null;
   account: { gcashNumber: string | null; mayaNumber: string | null; bankDetails: string | null };
   methods?: PaymentMethodView[];
@@ -81,7 +82,20 @@ export function TenantPayForm() {
       {info && (
         <div className="rounded-xl border border-th-line bg-th-surface p-4 text-center">
           <p className="text-xs text-th-faint mb-1">Amount to Pay</p>
-          <p className="text-3xl font-bold text-th-ink">{formatCurrency(info.rentAmount)}</p>
+          <p className="text-3xl font-bold text-th-ink">{formatCurrency(info.bills?.length ? info.bills.reduce((s, b) => s + b.total, 0) : info.rentAmount)}</p>
+          {info.bills && info.bills.length > 0 && (
+            <div className="mt-3 space-y-2 text-left">
+              {info.bills.map((b) => (
+                <div key={b.month} className="rounded-lg bg-th-raised p-3 text-sm">
+                  <p className="mb-1 flex justify-between font-medium text-th-ink"><span>{b.month}</span><span className="text-xs font-normal text-th-muted">Due {new Date(b.dueDate).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}</span></p>
+                  {b.items.map((i) => (
+                    <p key={i.label} className="flex justify-between text-th-muted"><span>{i.label}</span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
+                  ))}
+                  {b.invoiceUrl && <a href={b.invoiceUrl} className="mt-1 inline-block text-xs text-th-accent hover:underline">View invoice</a>}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

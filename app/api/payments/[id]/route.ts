@@ -38,6 +38,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     },
   });
 
+  // The tracker months this payment was for are now paid.
+  if (action === "approve" && payment.status !== "approved") {
+    const { settleLedgers } = await import("@/lib/tenant-bills");
+    await settleLedgers(payment.tenantId, payment.ledgerIds).catch((err) => console.error("[payments] could not mark bills paid", err));
+  }
+
   // Approving a payment emails the tenant a receipt (unless the owner turned that off).
   const account = payment.tenant.unit.property.account;
   if (action === "approve" && payment.status !== "approved" && account.autoSendReceipts) {
