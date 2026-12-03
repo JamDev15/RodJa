@@ -44,3 +44,45 @@ export async function restoreTenant(actor: Actor | null, tenantId: string) {
   await syncUnitStatus(t.unitId);
   return { id: t.id, restored: true };
 }
+
+/**
+ * Deletes a tenant in the trash for good, with everything that belongs to
+ * them: bills, payments, statements, receipts, contracts, invoices, repairs,
+ * notices, household and messages. Can't be undone. Owner only.
+ */
+export async function purgeTenant(actor: Actor | null, tenantId: string) {
+  requireAdmin(actor);
+  if (actor.role !== "LANDLORD") throw conflict("Only the owner can delete a tenant permanently");
+  const t = await accountTenant(actor, tenantId);
+  if (!t.deletedAt) throw conflict("Delete the tenant first; only tenants in Deleted tenants can be removed permanently");
+
+  const charges = (await prisma.charge.findMany({ where: { tenantId: t.id }, select: { id: true } })).map((c) => c.id);
+  await prisma.$transaction(async (tx) => {
+    const db = tx as unknown as typeof prisma;
+    // Collections records, children first.
+    await db.paymentAllocation.deleteMany({ where: { OR: [{ chargeId: { in: charges } }, { payment: { tenantId: t.id } }] } });
+    await db.chargeAdjustment.deleteMany({ where: { chargeId: { in: charges } } });
+    await db.waterExcessProposal.updateMany({ where: { chargeId: { in: charges } }, data: { chargeId: null } });
+    await db.electricCharge.updateMany({ where: { chargeId: { in: charges } }, data: { chargeId: null } });
+    await db.charge.deleteMany({ where: { tenantId: t.id } });
+    await db.rentPayment.deleteMany({ where: { tenantId: t.id } });
+    await db.statement.deleteMany({ where: { tenantId: t.id } });
+    await db.vecoReceipt.deleteMany({ where: { tenantId: t.id } });
+    // Everything else that points at the tenant.
+    await db.payment.deleteMany({ where: { tenantId: t.id } });
+    await db.maintenanceRequest.deleteMany({ where: { tenantId: t.id } });
+    await db.reminder.deleteMany({ where: { tenantId: t.id } });
+    await db.notice.deleteMany({ where: { tenantId: t.id } });
+    await db.occupant.deleteMany({ where: { tenantId: t.id } });
+    await db.tenancyChecklist.deleteMany({ where: { tenantId: t.id } });
+    await db.depositTransaction.deleteMany({ where: { tenantId: t.id } });
+    await db.leaseTerm.deleteMany({ where: { tenantId: t.id } });
+    await db.leaseDocument.deleteMany({ where: { tenantId: t.id } });
+    await db.moveOut.deleteMany({ where: { tenantId: t.id } });
+    await db.messageThread.deleteMany({ where: { tenantId: t.id } });
+    // Bill tracker, contracts, invoices, chat memberships go with the tenant.
+    await db.tenant.delete({ where: { id: t.id } });
+  });
+  await syncUnitStatus(t.unitId);
+  return { id: t.id, name: t.name };
+}

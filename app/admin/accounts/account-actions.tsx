@@ -17,11 +17,30 @@ import {
 interface Props {
   accountId: string;
   accountName: string;
+  accountEmail: string;
   isActive: boolean;
   lifetimeAccess: boolean;
 }
 
-export function AccountActions({ accountId, accountName, isActive, lifetimeAccess }: Props) {
+export function AccountActions({ accountId, accountName, accountEmail, isActive, lifetimeAccess }: Props) {
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+
+  async function handleEmail() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/accounts/${accountId}/email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: newEmail }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Couldn't change the email");
+      toast({ title: `${accountName} now signs in with ${data.email}`, variant: "success" });
+      setEmailOpen(false);
+      window.location.reload();
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }
   const [loading, setLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [confirmName, setConfirmName] = useState("");
@@ -107,6 +126,33 @@ export function AccountActions({ accountId, accountName, isActive, lifetimeAcces
       >
         {lifetimeAccess ? "Revoke Lifetime" : "Grant Lifetime"}
       </Button>
+
+      <Dialog open={emailOpen} onOpenChange={(o) => { setEmailOpen(o); if (o) setNewEmail(""); }}>
+        <DialogTrigger asChild>
+          <Button size="sm" variant="outline">Change email</Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change login email for {accountName}</DialogTitle>
+            <DialogDescription>
+              They&apos;ll sign in with the new email (same password), and every TenantHub email goes there from now on. All their data stays as it is.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-th-muted">Current: <span className="font-medium text-th-ink">{accountEmail}</span></p>
+            <div className="space-y-2">
+              <Label htmlFor={`email-${accountId}`}>New email</Label>
+              <Input id={`email-${accountId}`} type="email" autoComplete="off" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="name@gmail.com" />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-4">
+            <DialogClose asChild>
+              <Button type="button" variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button type="button" disabled={loading || !newEmail.includes("@")} onClick={handleEmail}>{loading ? "Saving..." : "Change email"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {!lifetimeAccess && (
         <Dialog open={grantOpen} onOpenChange={setGrantOpen}>
