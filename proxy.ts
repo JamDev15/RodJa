@@ -25,7 +25,7 @@ function homeFor(role: string | undefined): string | null {
   if (role === "SUPER_ADMIN") return "/admin/dashboard";
   if (role === "LANDLORD" || role === "STAFF") return "/dashboard";
   if (role === "CARETAKER") return "/caretaker";
-  if (role === "TENANT") return "/tenant";
+  if (role === "TENANT") return "/tenant/dashboard";
   return null;
 }
 
