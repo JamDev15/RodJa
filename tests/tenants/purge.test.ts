@@ -66,5 +66,29 @@ function run() {
       assert.equal(await prisma.tenant.count({ where: { id: keepId } }), 1);
       assert.equal((await prisma.unit.findUniqueOrThrow({ where: { id: unitId } })).status, "occupied", "Keep Me is still in the unit");
     });
+
+    test("delete all: the owner's trash, and the admin's across accounts; active tenants are never touched", async () => {
+      const mk = async (name: string, deleted: boolean, account = accountId) => {
+        const prop = await prisma.property.findFirstOrThrow({ where: { accountId: account } }).catch(async () => prisma.property.create({ data: { accountId: account, name: "P2", address: "Cebu", type: "apartment" } }));
+        const u = await prisma.unit.create({ data: { propertyId: prop.id, unitNumber: name, rentAmount: 1000 } });
+        const t = await prisma.tenant.create({ data: { unitId: u.id, name, phone: `09${String(Date.now()).slice(-6)}${Math.floor(Math.random() * 1000).toString().padStart(3, "0")}`, moveInDate: new Date(), portalPin: "x", ...(deleted ? { deletedAt: new Date(), isActive: false } : {}) } });
+        await prisma.payment.create({ data: { tenantId: t.id, amount: 1000, month: "2026-12", dueDate: new Date(), status: "approved" } });
+        return t.id;
+      };
+      const a1 = await mk("Gone A", true), a2 = await mk("Gone B", true);
+      await assert.rejects(trash.purgeAllDeleted(staff), /Only the owner/);
+      assert.deepEqual(await trash.purgeAllDeleted(owner), { deleted: 2 });
+      assert.equal(await prisma.tenant.count({ where: { id: { in: [a1, a2] } } }), 0);
+      assert.equal(await prisma.tenant.count({ where: { id: keepId } }), 1, "active tenant kept");
+
+      const otherAccount = other.accountId;
+      const o1 = await mk("Other gone", true, otherAccount), o2 = await mk("Other active", false, otherAccount);
+      const mine = await mk("Mine gone", true);
+      assert.deepEqual(await trash.adminPurgeDeleted([o2]), { deleted: 0 }, "an active tenant id is ignored");
+      const r = await trash.adminPurgeDeleted();
+      assert.ok(r.deleted >= 2);
+      assert.equal(await prisma.tenant.count({ where: { id: { in: [o1, mine] } } }), 0);
+      assert.equal(await prisma.tenant.count({ where: { id: o2 } }), 1);
+    });
   });
 }

@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { Plus, Users, Phone, MapPin, Trash2 } from "lucide-react";
-import { RestoreTenantButton, PurgeTenantButton } from "./trash-buttons";
+import { RestoreTenantButton, PurgeTenantButton, PurgeAllButton } from "./trash-buttons";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 
@@ -117,7 +117,10 @@ export default async function TenantsPage() {
               </li>
             ))}
           </ul>
-          <p className="px-4 pb-3 text-xs text-th-faint">Their bills, payments and contracts are kept. Restore brings them back exactly as they were. Delete permanently erases them and all their records for good.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
+            <p className="text-xs text-th-faint">Their bills, payments and contracts are kept. Restore brings them back exactly as they were. Delete permanently erases them and all their records for good.</p>
+            {isOwner && deleted.length > 1 && <PurgeAllButton count={deleted.length} />}
+          </div>
         </details>
       )}
     </div>

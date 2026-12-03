@@ -55,7 +55,27 @@ export async function purgeTenant(actor: Actor | null, tenantId: string) {
   if (actor.role !== "LANDLORD") throw conflict("Only the owner can delete a tenant permanently");
   const t = await accountTenant(actor, tenantId);
   if (!t.deletedAt) throw conflict("Delete the tenant first; only tenants in Deleted tenants can be removed permanently");
+  return eraseTenant(t);
+}
 
+/** Owner: permanently delete every tenant in their Deleted tenants. */
+export async function purgeAllDeleted(actor: Actor | null) {
+  requireAdmin(actor);
+  if (actor.role !== "LANDLORD") throw conflict("Only the owner can delete tenants permanently");
+  const list = await prisma.tenant.findMany({ where: { deletedAt: { not: null }, unit: { property: { accountId: actor.accountId } } } });
+  for (const t of list) await eraseTenant(t);
+  return { deleted: list.length };
+}
+
+/** Platform admin: permanently delete deleted tenants across all accounts (or the ids given). */
+export async function adminPurgeDeleted(ids?: string[]) {
+  const list = await prisma.tenant.findMany({ where: { deletedAt: { not: null }, ...(ids ? { id: { in: ids } } : {}) } });
+  for (const t of list) await eraseTenant(t);
+  return { deleted: list.length };
+}
+
+/** Erases one (already deleted) tenant and everything that belongs to them. */
+async function eraseTenant(t: { id: string; name: string; unitId: string }) {
   const charges = (await prisma.charge.findMany({ where: { tenantId: t.id }, select: { id: true } })).map((c) => c.id);
   await prisma.$transaction(async (tx) => {
     const db = tx as unknown as typeof prisma;
