@@ -224,13 +224,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.tenantId = (user as any).tenantId;
         token.occupantId = (user as any).occupantId;
         token.accountName = (user as any).accountName;
-        if (token.occupantId) token.memberCheckedAt = Date.now();
+        if (token.occupantId || token.tenantId) token.memberCheckedAt = Date.now();
       }
       // A household member's login ends as soon as the owner turns it off or
       // they move out (checked at most every few minutes).
       if (token.occupantId && Date.now() - Number(token.memberCheckedAt ?? 0) > MEMBER_RECHECK_MS) {
         const { memberStillActive } = await import("@/lib/household");
         if (!(await memberStillActive(String(token.occupantId), String(token.tenantId)))) return null;
+        token.memberCheckedAt = Date.now();
+      }
+      // Same for the tenant's own login: it ends once the tenant is deleted
+      // or no longer active, so the portal never shows an old record.
+      if (token.role === "TENANT" && !token.occupantId && token.tenantId && Date.now() - Number(token.memberCheckedAt ?? 0) > MEMBER_RECHECK_MS) {
+        const { tenantStillActive } = await import("@/lib/household");
+        if (!(await tenantStillActive(String(token.tenantId)))) return null;
         token.memberCheckedAt = Date.now();
       }
       return token;

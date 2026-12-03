@@ -175,6 +175,20 @@ export async function memberStillActive(occupantId: string, tenantId: string): P
   }
 }
 
+/**
+ * A tenant's own portal login stays valid only while that tenant is still
+ * active and not deleted. Without this a tenant who was deleted (or moved
+ * out) and re-added keeps seeing the old record for the life of the cookie.
+ */
+export async function tenantStillActive(tenantId: string): Promise<boolean> {
+  try {
+    const t = await prisma.tenant.findFirst({ where: { id: tenantId, isActive: true, deletedAt: null }, select: { id: true } });
+    return !!t;
+  } catch {
+    return true; // a database hiccup shouldn't sign everyone out
+  }
+}
+
 // ─── Reminder copies ────────────────────────────────────────────────────────
 
 export interface HouseholdContact {
