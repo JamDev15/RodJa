@@ -10,7 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 
-interface Unit { id: string; unitNumber: string; property: { name: string } }
+interface Unit { id: string; unitNumber: string; property: { name: string }; occupants?: string[] }
 
 export default function NewTenantPage() {
   const router = useRouter();
@@ -90,16 +90,25 @@ export default function NewTenantPage() {
             <SelectContent>
               {units.map((u) => (
                 <SelectItem key={u.id} value={u.id}>
-                  {u.property.name} – Unit {u.unitNumber}
+                  {u.property.name} – Unit {u.unitNumber}{u.occupants?.length ? ` · has ${u.occupants.join(", ")}` : " · empty"}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           {loadedUnits && units.length === 0 && (
             <p className="text-sm text-th-muted">
-              Every unit has a tenant. <Link href="/dashboard/properties" className="font-medium text-th-brand hover:underline">Add a unit</Link> to a property first, or move a tenant out.
+              You have no units yet. <Link href="/dashboard/properties" className="font-medium text-th-brand hover:underline">Add a unit</Link> to a property first.
             </p>
           )}
+          {(() => {
+            const picked = units.find((u) => u.id === form.unitId);
+            return picked?.occupants?.length ? (
+              <p className="text-sm text-th-muted">
+                Unit {picked.unitNumber} already has {picked.occupants.join(", ")}. The new tenant will share it with their own login and bills.
+                If they&apos;re part of {picked.occupants[0]}&apos;s household instead, add them under Household on {picked.occupants[0]}&apos;s page.
+              </p>
+            ) : null;
+          })()}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4" suppressHydrationWarning>
