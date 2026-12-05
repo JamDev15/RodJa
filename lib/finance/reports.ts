@@ -231,8 +231,16 @@ async function receivables(p: ReportParams): Promise<ReportTable> {
 }
 
 async function utilities(p: ReportParams & { from: MonthKey; to: MonthKey }, months: MonthKey[]): Promise<ReportTable> {
-  const [charges, bills, roomReadings, masterReadings, veco, tenants] = await Promise.all([
+  const [charges, waterCash, bills, roomReadings, masterReadings, veco, tenants] = await Promise.all([
     prisma.charge.findMany({ where: { propertyId: p.propertyId, status: "POSTED", type: { in: ["WATER", "WATER_EXCESS"] }, billingMonth: { gte: p.from, lte: p.to } }, include: { adjustments: { where: { reversedAt: null } }, allocations: { where: { reversedAt: null, payment: { status: "APPROVED" } } } } }),
+    prisma.paymentAllocation.findMany({
+      where: {
+        reversedAt: null,
+        charge: { propertyId: p.propertyId, status: "POSTED", type: { in: ["WATER", "WATER_EXCESS"] } },
+        payment: { status: "APPROVED", paidOn: { gte: toDbDate(monthStart(p.from)), lte: toDbDate(monthEnd(p.to)) } },
+      },
+      select: { amountCentavos: true, payment: { select: { paidOn: true } } },
+    }),
     prisma.utilityBill.findMany({ where: { propertyId: p.propertyId, status: { not: "VOID" }, billingMonth: { gte: p.from, lte: p.to } } }),
     prisma.meterReading.findMany({ where: { propertyId: p.propertyId, status: "ACTIVE", readingDate: { gte: toDbDate(monthStart(p.from)), lte: toDbDate(monthEnd(p.to)) } }, select: { readingDate: true, usage: true } }),
     prisma.masterMeterReading.findMany({ where: { propertyId: p.propertyId, status: "ACTIVE", utility: "WATER", readingDate: { gte: toDbDate(monthStart(p.from)), lte: toDbDate(monthEnd(p.to)) } }, select: { readingDate: true, usage: true } }),
@@ -242,9 +250,11 @@ async function utilities(p: ReportParams & { from: MonthKey; to: MonthKey }, mon
   const columns: ReportColumn[] = [
     { key: "month", label: "Month", kind: "text" },
     money("waterBilled", "Water billed to tenants"),
-    money("waterCollected", "Water collected"),
+    money("waterCollected", "Collections against this month’s water bills"),
+    money("waterCashCollected", "Water payments received this month"),
     money("masterWater", "Master water bill"),
-    money("waterNet", "Billed minus master bill"),
+    money("waterNet", "Water billed minus master bill"),
+    money("waterCashNet", "Water payments minus master bill"),
     { key: "roomUsage", label: "Room meters usage (m³)", kind: "number" },
     { key: "masterUsage", label: "Main meter usage (m³)", kind: "number" },
     money("commonElectric", "Common-area electricity bill"),
@@ -255,6 +265,7 @@ async function utilities(p: ReportParams & { from: MonthKey; to: MonthKey }, mon
     const cs = charges.filter((c) => c.billingMonth === m);
     const waterBilled = cs.reduce((s, c) => s + c.amountCentavos + c.adjustments.reduce((x, a) => x + a.amountCentavos, 0), 0);
     const waterCollected = cs.reduce((s, c) => s + c.allocations.reduce((x, a) => x + a.amountCentavos, 0), 0);
+    const waterCashCollected = waterCash.filter((a) => inMonth(a.payment.paidOn) === m).reduce((sum, a) => sum + a.amountCentavos, 0);
     const masterWater = bills.filter((b) => b.billingMonth === m && b.utility === "WATER" && b.scope === "MASTER").reduce((s, b) => s + b.amountCentavos, 0);
     const commonElectric = bills.filter((b) => b.billingMonth === m && b.utility === "ELECTRICITY").reduce((s, b) => s + b.amountCentavos, 0);
     const billConsumption = bills.filter((b) => b.billingMonth === m && b.utility === "WATER" && b.scope === "MASTER" && b.consumption).reduce((s, b) => s + Number(b.consumption), 0);
@@ -267,8 +278,10 @@ async function utilities(p: ReportParams & { from: MonthKey; to: MonthKey }, mon
       month: m,
       waterBilled,
       waterCollected,
+      waterCashCollected,
       masterWater,
       waterNet: waterBilled - masterWater,
+      waterCashNet: waterCashCollected - masterWater,
       roomUsage: Math.round(roomUsage * 1000) / 1000,
       masterUsage: Math.round((billConsumption || meterUsage) * 1000) / 1000,
       commonElectric,
@@ -283,7 +296,7 @@ async function utilities(p: ReportParams & { from: MonthKey; to: MonthKey }, mon
     rows,
     totals: sumRows(rows, columns, "month"),
     notes: [
-      "Water billed: water and approved excess-water charges issued for the month, net of waivers. Collected: the part of those paid by approved payments.",
+      "Water billed includes issued water and excess charges net of waivers. Collections against those bills are grouped by the bill month. Water payments received are grouped by payment date, including payments allocated to earlier water bills.",
       "Master bill and common-area electricity come from the bills recorded under Utilities (voided bills excluded). Main meter usage uses the bill's consumption if entered, otherwise the building meter readings.",
       "Room electricity (VECO) is paid by tenants directly and is never income; the count shows receipts submitted per month.",
     ],

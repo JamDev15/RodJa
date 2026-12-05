@@ -628,4 +628,85 @@ function run() {
     });
   });
 
+  test("Dawson assigned dates prepare one full monthly bill and release approved and automatic drafts on schedule", async () => {
+    const { runCollectionsSweep } = await import("@/lib/collections/sweep");
+    const { cycleSchedule } = await import("@/lib/collections/calendar");
+    const prop = await m.prisma.property.create({
+      data: { accountId, name: "Assigned billing fixture", address: "Cebu", type: "apartment" },
+    });
+    const profile = await m.profile.upsertProfile(admin, prop.id, {
+      enabled: true, assignedMonthlyStart: "2027-02", generateDaysBefore: 10, distributeDaysBefore: 7,
+      dueDaysAfter: 0, shortMonthPolicy: "LAST_DAY", autoGenerate: true, requireReview: false,
+      waterEnabled: true, penaltyEnabled: false, meterAllowance: "10", meterExcessRateCentavos: 3500,
+    });
+    for (const [key, cycle] of [["D15", "A"], ["D30", "B"], ["Dnone", null]] as const) {
+      units[key] = (await m.prisma.unit.create({ data: { propertyId: prop.id, unitNumber: key, rentAmount: 5000 } })).id;
+      const tenant = await makeTenant(key, key, { occupants: 2, email: null });
+      if (cycle) await m.rooms.updateTenantBilling(admin, tenant.id, { statementCycleKey: cycle });
+      await m.rooms.addRecurringCharge(admin, units[key], {
+        type: "RENT", description: "Monthly rent", amountCentavos: 500000, amountBasis: "MONTHLY_SPLIT", frequency: "EVERY_CYCLE", startMonth: "2027-02",
+      });
+      await m.rooms.addRecurringCharge(admin, units[key], {
+        type: "INTERNET", description: "Internet", amountCentavos: 50000, amountBasis: "PER_OCCURRENCE",
+        frequency: "MONTHLY", cycleKey: "A", startMonth: "2027-02",
+      });
+    }
+
+    const at = (day: string) => new Date(`${day}T00:00:00Z`);
+    const rows = () => m.prisma.statement.findMany({ where: { propertyId: prop.id }, include: { charges: true }, orderBy: { periodKey: "asc" } });
+    const feb = cycleSchedule(m.profile.scheduleOf(profile), "2028-02-B")!;
+    assert.equal(feb.dueDate, "2028-02-29");
+    assert.equal(feb.periodEnd, "2028-03-29");
+    await runCollectionsSweep(at("2027-02-04"));
+    assert.equal((await rows()).length, 0);
+    await runCollectionsSweep(at("2027-02-05"));
+    let [first] = await rows();
+    assert.equal(first.tenantId, tenants.D15);
+    assert.equal(first.status, "DRAFT");
+    assert.equal(first.periodEnd.toISOString().slice(0, 10), "2027-03-14");
+    await assert.rejects(m.statements.publishStatement(admin, first.id, at("2027-02-06")), /scheduled release date/);
+    await m.profile.upsertProfile(admin, prop.id, { requireReview: true });
+    await runCollectionsSweep(at("2027-02-08"));
+    assert.equal((await rows())[0].status, "DRAFT", "review-required drafts wait for approval");
+    await m.statements.approveScheduledStatement(admin, first.id);
+    assert.equal((await rows())[0].status, "DRAFT");
+    await runCollectionsSweep(at("2027-02-08"));
+    await runCollectionsSweep(at("2027-02-08"));
+    [first] = await rows();
+    assert.equal(first.status, "PUBLISHED");
+    assert.equal(first.approvedBy, admin.id);
+    assert.equal(first.totalDueCentavos, 605000);
+    await m.profile.upsertProfile(admin, prop.id, { requireReview: false });
+
+    await m.rooms.updateTenantBilling(admin, tenants.D30, {
+      waterLeaseAmountCentavos: 55000, waterLeaseAllowance: "17", waterLeaseExcessRateCentavos: 3500,
+    });
+    await m.rooms.updateRoomSettings(admin, units.D30, { meterId: "dawson-30" });
+    await m.meters.addMeterReading(admin, { unitId: units.D30, readingDate: "2027-01-15", value: "20" });
+    const meter = await m.meters.addMeterReading(admin, { unitId: units.D30, readingDate: "2027-02-15", value: "39" });
+    const excess = await m.prisma.waterExcessProposal.findUniqueOrThrow({ where: { id: meter.proposalId! } });
+    assert.equal(excess.allowance.toString(), "17");
+    assert.equal(excess.proposedCentavos, 7000);
+    await m.meters.decideExcessProposal(admin, excess.id, "APPROVE");
+
+    await runCollectionsSweep(at("2027-02-18"));
+    let [, second] = await rows();
+    assert.equal(second.tenantId, tenants.D30);
+    assert.equal(second.status, "DRAFT");
+    assert.equal(second.dueDate.toISOString().slice(0, 10), "2027-02-28");
+    assert.equal(second.distributeOn.toISOString().slice(0, 10), "2027-02-21");
+    assert.deepEqual(second.charges.map((c) => c.amountCentavos).sort((a, b) => a - b), [7000, 50000, 55000, 500000]);
+    await runCollectionsSweep(at("2027-02-21"));
+    [, second] = await rows();
+    assert.equal(second.status, "PUBLISHED");
+    assert.equal(second.approvedAt, null);
+    assert.equal(second.totalDueCentavos, 612000);
+    const releases = await m.prisma.billingAuditLog.findMany({ where: { entityId: { in: [first.id, second.id] }, action: "published" } });
+    assert.deepEqual(releases.map((e) => (e.details as { release: string }).release).sort(), ["APPROVED_IN_ADVANCE", "AUTOMATIC"]);
+
+    await m.rooms.updateTenantBilling(admin, tenants.D15, { statementCycleKey: "B" });
+    await m.statements.generateStatements(admin, prop.id, "2027-02-B");
+    assert.equal((await rows()).length, 2, "changing an assignment cannot generate a second statement in the same month");
+  });
+
 }

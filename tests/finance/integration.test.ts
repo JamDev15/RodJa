@@ -251,6 +251,9 @@ function run() {
       assert.equal(u.rows[0].commonElectric, 180000);
       assert.equal(u.rows[0].masterUsage, 60.5, "bill consumption preferred over meter readings");
       assert.equal(u.rows[0].waterNet, (u.rows[0].waterBilled as number) - 430000);
+      const income = await m.reports.runReport(admin, "income", { propertyId, from: "2027-02", to: "2027-02" });
+      assert.equal(u.rows[0].waterCashCollected, income.rows[0].water);
+      assert.equal(u.rows[0].waterCashNet, (income.rows[0].water as number) - 430000);
       const o = await m.reports.runReport(admin, "occupancy", { propertyId, from: "2027-01", to: "2027-02" });
       assert.equal(o.rows[0].rate, 50, "Jan: 2 of 4 rooms all month");
       assert.equal(o.rows[1].occupiedEnd, 3);

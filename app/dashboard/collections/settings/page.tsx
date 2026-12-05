@@ -84,14 +84,16 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
           successMessage="Settings saved"
           fields={[
             { name: "enabled", label: "Statement billing is on for this property", type: "checkbox", defaultValue: profile.enabled },
-            { name: "setupStyle", label: "Setup style", type: "select", defaultValue: profile.setupStyle, options: [{ value: "DAWSON", label: "Dawson setup (first person + extra person water, VECO receipts)" }, { value: "CUSTOM", label: "Custom (choose your own water and electricity billing)" }], hint: "After changing this, click Save settings to see the matching options." },
+            { name: "setupStyle", label: "Setup style", type: "select", defaultValue: profile.setupStyle, options: [{ value: "DAWSON", label: "Dawson utilities (tiered water and VECO receipts)" }, { value: "CUSTOM", label: "Custom (choose your own water and electricity billing)" }], hint: "After changing this, click Save settings to see the matching options." },
+            { name: "assignedMonthlyStart", label: "First month for one monthly statement per tenant", type: "month", defaultValue: profile.assignedMonthlyStart ?? "", hint: "Set a month to use each tenant’s assigned billing date. Leave blank to use the property-wide cycles. Review rent amounts and assign each tenant before enabling automatic preparation." },
             { name: "cycleDays", label: "Billing cycle days", type: "text", defaultValue: cycles.map((c) => c.day).join(", "), hint: `Days of the month, e.g. "15, 30". In February these fall on ${example.map((c) => formatDateOnly(c.cycleDate)).join(" and ")}.` },
             { name: "shortMonthPolicy", label: "When a cycle day doesn't exist in a month", type: "select", defaultValue: profile.shortMonthPolicy, options: [{ value: "LAST_DAY", label: "Use the last day of the month (recommended)" }, { value: "NEXT_MONTH_FIRST", label: "Use the 1st of the next month" }] },
             { name: "generateDaysBefore", label: "Prepare drafts this many days before the cycle date", type: "number", defaultValue: String(profile.generateDaysBefore) },
+            { name: "distributeDaysBefore", label: "Release this many days before the cycle date", type: "number", defaultValue: String(profile.distributeDaysBefore) },
             { name: "dueDaysAfter", label: "Payment due this many days after the cycle date", type: "number", defaultValue: String(profile.dueDaysAfter) },
             { name: "monthlyCycleKey", label: "Once-a-month items (water, internet) go on", type: "select", defaultValue: profile.monthlyCycleKey, options: cycles.map((c) => ({ value: c.key, label: `The ${ordinal(c.day)} cycle` })) },
             { name: "autoGenerate", label: "Prepare drafts automatically on schedule", type: "checkbox", defaultValue: profile.autoGenerate },
-            { name: "requireReview", label: "Hold drafts for my review before issuing", type: "checkbox", defaultValue: profile.requireReview, hint: "Turn off only if you want scheduled statements issued without review." },
+            { name: "requireReview", label: "Hold drafts for my review before issuing", type: "checkbox", defaultValue: profile.requireReview, hint: "For assigned monthly billing, approved drafts release on schedule. Clear this setting to also release unapproved drafts on schedule." },
             ...waterFields,
             { name: "penaltyEnabled", label: "Add late penalties automatically", type: "checkbox", defaultValue: profile.penaltyEnabled, hint: "Needs a percentage and a grace period. One penalty per unpaid statement, on that statement's own charges — never on earlier balances or penalties." },
             { name: "penaltyPercent", label: "Late penalty (%)", type: "text", defaultValue: profile.penaltyRateBps != null ? String(profile.penaltyRateBps / 100) : "", placeholder: "Awaiting owner decision" },
@@ -111,14 +113,25 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
 
       <Section title="Rooms">
         <p className="text-sm text-th-muted">
-          Rent is set per room. Choose whether the amount you enter is charged <strong>every cycle</strong> or is the <strong>monthly total split</strong> across the cycles — the app never assumes, so a monthly rent can&apos;t be doubled by mistake.
+          {profile.assignedMonthlyStart ? <>Enter the full monthly rent for each room. Assign each tenant to a cycle in the tenant’s billing settings.</> : <>Rent is set per room. Choose whether the amount you enter is charged <strong>every cycle</strong> or is the <strong>monthly total split</strong> across the cycles — the app never assumes, so a monthly rent can&apos;t be doubled by mistake.</>}
         </p>
         <div className="space-y-4">
           {units.map((u) => (
             <div key={u.id} className="space-y-3 rounded-xl border border-th-line bg-th-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold text-th-ink">Room {u.unitNumber}</h3>
-                <span className="text-xs text-th-muted">{u.tenants.length ? u.tenants.map((t) => `${t.name} (${t.occupantCount ?? "?"} occupant${t.occupantCount === 1 ? "" : "s"})`).join(", ") : "Vacant — no statements"}</span>
+                {u.tenants.length ? (
+                  <span className="flex flex-wrap gap-2 text-xs text-th-muted">
+                    {u.tenants.map((tenant) => {
+                      const cycle = cycles.find((c) => c.key === tenant.statementCycleKey);
+                      return (
+                        <Link key={tenant.id} href={`/dashboard/collections/tenants/${tenant.id}`} className="text-th-accent hover:underline">
+                          {tenant.name} ({profile.assignedMonthlyStart ? cycle ? `day ${cycle.day}` : "unassigned" : `${tenant.occupantCount ?? "?"} occupants`})
+                        </Link>
+                      );
+                    })}
+                  </span>
+                ) : <span className="text-xs text-th-muted">Vacant</span>}
               </div>
               <ul className="space-y-1 text-sm">
                 {u.recurringCharges.length === 0 && <li className="text-th-faint">No recurring charges yet.</li>}

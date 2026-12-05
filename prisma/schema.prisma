@@ -160,6 +160,10 @@ model Tenant {
   // (1-4) — drives the occupant-based water charge. Null = not recorded,
   // so no water charge is generated automatically.
   occupantCount            Int?
+  statementCycleKey        String?
+  waterLeaseAmountCentavos Int?
+  waterLeaseAllowance      Decimal?                  @db.Decimal(12, 3)
+  waterLeaseExcessRateCentavos Int?
   // Per-tenant exception to automatic late penalties (with the reason).
   penaltyExempt            Boolean                   @default(false)
   penaltyExemptReason      String?
@@ -688,6 +692,7 @@ model BillingProfile {
   // Once-a-month items (water, internet, monthly parking) are billed on
   // this cycle only, so they can never be charged twice in a month.
   monthlyCycleKey         String   @default("A")
+  assignedMonthlyStart    String?
   autoGenerate            Boolean  @default(false)
   requireReview           Boolean  @default(true)
   // Occupant-based water: base + perExtra × (occupants − 1), up to max.
@@ -812,6 +817,9 @@ model Statement {
   penaltiesCentavos       Int?
   totalDueCentavos        Int?
   snapshot                Json?
+  scheduledMonthly        Boolean   @default(false)
+  approvedAt              DateTime?
+  approvedBy              String?
   publishedAt             DateTime?
   publishedBy             String?
   sentAt                  DateTime?
