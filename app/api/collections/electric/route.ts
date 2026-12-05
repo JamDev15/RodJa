@@ -17,17 +17,21 @@ export async function POST(req: Request) {
         return approveElectricCharges(actor, str(body.propertyId), body.rate, Array.isArray(body.ids) ? body.ids.filter((x): x is string => typeof x === "string") : undefined);
       case "reject":
         return rejectElectricCharge(actor, str(body.id), str(body.note));
-      case "bill":
+      case "bill": {
+        const destination = body.destination;
+        if (destination !== undefined && destination !== "LEDGER" && destination !== "STATEMENT") throw invalid("Choose a billing destination");
         return submitElectricBill(actor, str(body.propertyId), {
           billAmount: body.billAmount,
           billKwh: body.billKwh,
           billingMonth: body.billingMonth,
           readingDate: body.readingDate,
           sendEmail: body.sendEmail,
+          destination,
           rooms: Array.isArray(body.rooms)
             ? body.rooms.filter((r): r is Record<string, unknown> => !!r && typeof r === "object").map((r) => ({ unitId: str(r.unitId), oldValue: typeof r.oldValue === "string" ? r.oldValue : null, newValue: typeof r.newValue === "string" ? r.newValue : null, include: r.include !== false }))
             : [],
         });
+      }
       case "void":
         return voidElectricReading(actor, str(body.readingId), str(body.reason));
       default:

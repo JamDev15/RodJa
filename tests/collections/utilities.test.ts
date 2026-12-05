@@ -248,6 +248,44 @@ function run() {
       );
     });
 
+    test("statement-enabled property can bill the tracker for the chosen month with an atomic, retry-safe save", async () => {
+      const property = await prisma.property.create({ data: { accountId: admin.accountId, name: "Tracker destination (test)", address: "Cebu", type: "apartment" } });
+      await profile.upsertProfile(admin, property.id, { enabled: true, vecoEnabled: false });
+      const fixtures = await Promise.all(["A", "B"].map(async (n) => {
+        const unit = await prisma.unit.create({ data: { propertyId: property.id, unitNumber: n, rentAmount: 3500 } });
+        const tenant = await prisma.tenant.create({ data: { unitId: unit.id, name: `Tracker ${n}`, phone: `+63922${tag}${n}`, moveInDate: new Date("2026-10-01T00:00:00+08:00"), portalPin: "x" } });
+        return { unitId: unit.id, tenantId: tenant.id };
+      }));
+      const [first, second] = fixtures;
+      const paid = await prisma.monthlyLedger.create({ data: { tenantId: second.tenantId, month: "2026-11", rentAmount: 3500, rentPaid: true, electricAmount: 90, electricPaid: true } });
+      const payload = {
+        billAmount: "3,307.25", billKwh: "227", billingMonth: "2026-11", readingDate: "2026-12-01",
+        destination: "LEDGER" as const, sendEmail: false,
+        rooms: [
+          { unitId: first.unitId, oldValue: "2443", newValue: "2456" },
+          { unitId: second.unitId, oldValue: "762", newValue: "771" },
+        ],
+      };
+      await assert.rejects(electric.submitElectricBill(admin, property.id, payload), /already marked paid/);
+      assert.equal(await prisma.electricBill.count({ where: { propertyId: property.id } }), 0);
+      assert.equal(await prisma.electricReading.count({ where: { propertyId: property.id } }), 0);
+      assert.equal(await prisma.monthlyLedger.count({ where: { tenantId: first.tenantId } }), 0);
+      assert.equal((await prisma.monthlyLedger.findUniqueOrThrow({ where: { id: paid.id } })).electricAmount, 90);
+
+      await prisma.monthlyLedger.update({ where: { id: paid.id }, data: { electricPaid: false } });
+      const result = await electric.submitElectricBill(admin, property.id, payload);
+      assert.equal(result.mode, "LEDGER");
+      assert.deepEqual(result.results.map((r) => [r.tenantId, r.usage, r.amountCentavos]), [
+        [first.tenantId, "13", 18940], [second.tenantId, "9", 13112],
+      ]);
+      await assert.rejects(electric.submitElectricBill(admin, property.id, payload), /already has a reading/);
+      const entries = await prisma.monthlyLedger.findMany({ where: { tenantId: { in: fixtures.map((f) => f.tenantId) } } });
+      assert.deepEqual(entries.map((e) => e.electricAmount).sort((a, b) => a! - b!), [131.12, 189.4]);
+      assert.ok(entries.every((e) => e.month === "2026-11"));
+      await statements.generateStatements(admin, property.id, "2026-12-B");
+      assert.equal(await prisma.charge.count({ where: { propertyId: property.id, type: "ELECTRICITY" } }), 0);
+    });
+
     test("turning sub-meter billing off blocks new readings", async () => {
       await profile.upsertProfile(admin, propertyId, { electricSubmeterEnabled: false });
       await assert.rejects(electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2027-01-10", value: "1300" }), /turned off/);

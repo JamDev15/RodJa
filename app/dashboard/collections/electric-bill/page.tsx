@@ -18,7 +18,7 @@ export default async function ElectricBillPage({ searchParams }: { searchParams:
   if (!propertyId) redirect("/dashboard/properties");
   const property = await prisma.property.findFirst({ where: { id: propertyId, accountId: actor.accountId }, include: { billingProfile: true } });
   if (!property) redirect("/dashboard/collections");
-  const statementMode = !!property.billingProfile?.enabled;
+  const statementEnabled = !!property.billingProfile?.enabled;
   const provider = property.billingProfile?.electricProvider || "VECO";
   const method: ElectricMethod = property.billingProfile?.vecoEnabled ? "OWN_BILL" : "COLLECT";
   const unit = property.billingProfile?.electricUnitLabel ?? "kWh";
@@ -36,8 +36,7 @@ export default async function ElectricBillPage({ searchParams }: { searchParams:
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-th-ink">Electric bill</h1>
           <p className="text-sm text-th-muted">
-            Type the main bill and each room&apos;s readings. Rate = bill ÷ {unit}; each room pays (new − old) × rate, exact to the centavo.{" "}
-            {statementMode ? "Amounts go on each tenant's next statement." : "Amounts go in the Electric column of each tenant's Monthly Bill Tracker."}
+            Type the main bill and each room&apos;s readings. Rate = bill ÷ {unit}; each room pays (new − old) × rate, rounded to the centavo.
           </p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />
@@ -59,7 +58,7 @@ export default async function ElectricBillPage({ searchParams }: { searchParams:
       ) : rooms.length === 0 ? (
         <p className="rounded-xl border border-th-line bg-th-surface p-4 text-sm text-th-muted">Add units to this property first.</p>
       ) : (
-        <ElectricBillSheet propertyId={propertyId} rooms={rooms} unit={unit} defaultMonth={lastMonth} today={today} mode={statementMode ? "STATEMENT" : "LEDGER"} />
+        <ElectricBillSheet propertyId={propertyId} rooms={rooms} unit={unit} defaultMonth={lastMonth} today={today} statementEnabled={statementEnabled} key={propertyId} />
       )}
 
       {bills.length > 0 && (
