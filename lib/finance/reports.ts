@@ -237,7 +237,7 @@ async function utilities(p: ReportParams & { from: MonthKey; to: MonthKey }, mon
       where: {
         reversedAt: null,
         charge: { propertyId: p.propertyId, status: "POSTED", type: { in: ["WATER", "WATER_EXCESS"] } },
-        payment: { status: "APPROVED", paidOn: { gte: toDbDate(monthStart(p.from)), lte: toDbDate(monthEnd(p.to)) } },
+        payment: { status: "APPROVED", method: { notIn: ["deposit", "advance_rent"] }, paidOn: { gte: toDbDate(monthStart(p.from)), lte: toDbDate(monthEnd(p.to)) } },
       },
       select: { amountCentavos: true, payment: { select: { paidOn: true } } },
     }),
@@ -296,7 +296,7 @@ async function utilities(p: ReportParams & { from: MonthKey; to: MonthKey }, mon
     rows,
     totals: sumRows(rows, columns, "month"),
     notes: [
-      "Water billed includes issued water and excess charges net of waivers. Collections against those bills are grouped by the bill month. Water payments received are grouped by payment date, including payments allocated to earlier water bills.",
+      "Water billed includes issued water and excess charges net of waivers. Collections against those bills are grouped by the bill month. Water payments received are grouped by payment date, including payments allocated to earlier water bills. Applying deposits or advance rent does not count as new cash.",
       "Master bill and common-area electricity come from the bills recorded under Utilities (voided bills excluded). Main meter usage uses the bill's consumption if entered, otherwise the building meter readings.",
       "Room electricity (VECO) is paid by tenants directly and is never income; the count shows receipts submitted per month.",
     ],
