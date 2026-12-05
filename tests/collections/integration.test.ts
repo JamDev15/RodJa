@@ -481,4 +481,110 @@ function run() {
       await assert.rejects(m.rooms.recordOpeningBalance(admin, tenants.f, { amountCentavos: 1, asOfDate: "2027-01-31", description: "again" }), /already has/);
     });
   });
+  describe("Monthly water billing", () => {
+    async function room(key: string, occupied = true) {
+      units[key] = (await m.prisma.unit.create({ data: { propertyId, unitNumber: key, rentAmount: 0 } })).id;
+      await m.rooms.updateRoomSettings(admin, units[key], { meterId: `meter-${key}` });
+      if (occupied) await makeTenant(key, key, { occupants: null });
+      return units[key];
+    }
+
+    const input = { billingMonth: "2027-01", previous: "24", current: "27", rate: "36" };
+
+    test("first reading adds one ₱108 water bill to the right statement, including concurrent and later retries", async () => {
+      const { saveMonthlyWaterReading } = await import("@/lib/collections/monthly-water");
+      const unitId = await room("W1");
+      const payload = { ...input, unitId };
+      await m.profile.upsertProfile(admin, propertyId, { meterAllowance: "1" });
+      const staff = { ...admin, role: "STAFF" } as Actor;
+      const [first, second] = await Promise.all([
+        saveMonthlyWaterReading(staff, payload),
+        saveMonthlyWaterReading(staff, payload),
+      ]);
+      assert.deepEqual(second, first);
+      assert.ok(first.statementId);
+      const statement = await m.views.statementDetail(admin, first.statementId);
+      assert.equal(statement.tenant.id, tenants.W1);
+      assert.equal(statement.unit.id, unitId);
+      assert.equal(statement.statement.periodKey, "2027-01-A");
+      assert.equal(statement.lines.length, 1);
+      assert.match(statement.lines[0].description, /Water bill.*24 to 27.*3 m³.*₱36\.00/);
+      assert.equal(statement.lines[0].amountCentavos, 10800);
+      assert.equal(await m.prisma.rentPayment.count({ where: { tenantId: tenants.W1 } }), 0);
+      const reading = await m.prisma.meterReading.findUniqueOrThrow({
+        where: { id: first.readingId }, include: { excessProposal: true },
+      });
+      assert.equal(reading.previousValue?.toString(), "24");
+      assert.equal(reading.previousReadingId, null);
+      assert.equal(reading.excessProposal, null);
+      assert.equal(await m.prisma.meterReading.count({ where: { unitId } }), 1);
+
+      const { statement: issued } = await m.statements.publishStatement(admin, first.statementId);
+      assert.equal(issued.totalDueCentavos, 10800);
+      assert.deepEqual(await saveMonthlyWaterReading(staff, payload), first);
+      assert.equal(await m.prisma.charge.count({ where: { tenantId: tenants.W1, billingMonth: "2027-01" } }), 1);
+      await assert.rejects(m.meters.voidMeterReading(admin, first.readingId, "Correction"), /statement adjustment/);
+
+      const zero = await saveMonthlyWaterReading(staff, { ...payload, billingMonth: "2027-02", previous: "27", rate: "" });
+      assert.equal(zero.statementId, null);
+      assert.match(zero.billingNote ?? "", /No water used/);
+      const next = await m.prisma.meterReading.findUniqueOrThrow({ where: { id: zero.readingId } });
+      assert.equal(next.previousReadingId, first.readingId);
+      assert.equal(next.usage?.toString(), "0");
+      assert.equal(await m.prisma.charge.count({ where: { unitId, billingMonth: "2027-02" } }), 0);
+    });
+
+    test("rejects missing rates, decreasing readings, stale baselines, and unauthorized saves", async () => {
+      const { saveMonthlyWaterReading } = await import("@/lib/collections/monthly-water");
+      const unitId = await room("W2");
+      const payload = { ...input, unitId };
+      await m.rooms.updateRoomSettings(admin, unitId, { meterId: null });
+      await assert.rejects(saveMonthlyWaterReading(admin, payload), /Add a water meter ID/);
+      await m.rooms.updateRoomSettings(admin, unitId, { meterId: "meter-W2" });
+      await assert.rejects(saveMonthlyWaterReading(admin, { ...payload, rate: "" }), /valid water rate/);
+      await assert.rejects(saveMonthlyWaterReading(admin, { ...payload, current: "23" }), /cannot be below/);
+      await assert.rejects(saveMonthlyWaterReading(otherAdmin, payload), /Room not found/);
+      await assert.rejects(saveMonthlyWaterReading(caretaker, payload), /access/);
+      assert.equal(await m.prisma.meterReading.count({ where: { unitId } }), 0);
+
+      await m.meters.addMeterReading(caretaker, { unitId, readingDate: "2026-12-31", value: "25" });
+      await assert.rejects(saveMonthlyWaterReading(admin, payload), /latest saved reading/);
+      const saved = await saveMonthlyWaterReading(admin, { ...payload, previous: "25", current: "25.005", rate: "1" });
+      const view = await m.views.statementDetail(admin, saved.statementId!);
+      assert.equal(view.lines[0].amountCentavos, 1, "half-cent rounds up");
+    });
+
+    test("saves readings in vacant and ambiguous rooms without charges or excess proposals", async () => {
+      const { saveMonthlyWaterReading } = await import("@/lib/collections/monthly-water");
+      const vacant = await room("W3", false);
+      const ambiguous = await room("W4");
+      await makeTenant("W4b", "W4", { moveIn: "2027-01-20", occupants: null });
+      for (const [unitId, reason] of [[vacant, /vacant/], [ambiguous, /unclear/]] as const) {
+        const saved = await saveMonthlyWaterReading(admin, { ...input, unitId });
+        assert.equal(saved.statementId, null);
+        assert.match(saved.billingNote ?? "", reason);
+        const reading = await m.prisma.meterReading.findUniqueOrThrow({
+          where: { id: saved.readingId }, include: { excessProposal: true },
+        });
+        assert.equal(reading.billingNote, saved.billingNote);
+        assert.equal(reading.excessProposal, null);
+        assert.equal(await m.prisma.charge.count({ where: { unitId } }), 0);
+      }
+    });
+
+    test("leaves an already issued statement untouched and keeps the reading for correction", async () => {
+      const { saveMonthlyWaterReading } = await import("@/lib/collections/monthly-water");
+      const unitId = await room("W5");
+      const generation = await m.statements.generateStatements(admin, propertyId, "2027-01-A");
+      const statementId = generation.results.find((r) => r.tenantId === tenants.W5)?.statementId;
+      assert.ok(statementId);
+      const { statement } = await m.statements.publishStatement(admin, statementId);
+      const saved = await saveMonthlyWaterReading(admin, { ...input, unitId });
+      assert.equal(saved.statementId, null);
+      assert.match(saved.billingNote ?? "", /already been issued/);
+      assert.deepEqual(await m.prisma.statement.findUnique({ where: { id: statementId } }), statement);
+      assert.equal(await m.prisma.charge.count({ where: { unitId } }), 0);
+    });
+  });
+
 }

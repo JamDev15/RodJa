@@ -947,6 +947,11 @@ model MeterReading {
   // Meter replaced or reset: this reading starts a new baseline, no usage.
   isMeterReset      Boolean              @default(false)
   previousReadingId String?
+  // Populated by the monthly statement entry flow.
+  billingMonth      String?
+  previousValue     Decimal?             @db.Decimal(12, 3)
+  rateCentavos      Int?
+  billingNote       String?
   usage             Decimal?             @db.Decimal(12, 3)
   overAllowance     Boolean              @default(false)
   status            String               @default("ACTIVE") // ACTIVE | VOID

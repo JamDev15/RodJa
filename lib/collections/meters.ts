@@ -126,10 +126,23 @@ export async function voidMeterReading(actor: Actor, readingId: string, reason: 
   requireAdmin(actor);
   const why = reason?.trim();
   if (!why) throw invalid("A reason is required");
-  const reading = await prisma.meterReading.findFirst({ where: { id: readingId, accountId: actor.accountId }, include: { excessProposal: true } });
-  if (!reading) throw notFound("Reading not found");
+  const target = await prisma.meterReading.findFirst({ where: { id: readingId, accountId: actor.accountId }, select: { unitId: true } });
+  if (!target) throw notFound("Reading not found");
   return inTransaction(async (tx) => {
-    await lockKey(tx, `meter:${reading.unitId}`);
+    await lockKey(tx, `meter:${target.unitId}`);
+    const reading = await tx.meterReading.findUniqueOrThrow({ where: { id: readingId }, include: { excessProposal: true } });
+    if (reading.status === "VOID") return;
+    if (reading.billingMonth) {
+      const charge = await tx.charge.findFirst({
+        where: { accountId: actor.accountId, unitId: reading.unitId, type: "WATER", sourceId: reading.id },
+        select: { status: true },
+      });
+      if (charge) {
+        throw conflict(charge.status === "DRAFT"
+          ? "Remove the water bill from the draft statement before voiding this reading."
+          : "Use a statement adjustment to correct the issued water bill.");
+      }
+    }
     const later = await tx.meterReading.findFirst({ where: { unitId: reading.unitId, status: "ACTIVE", readingDate: { gt: reading.readingDate } } });
     if (later) throw conflict("Only the most recent reading can be voided");
     if (reading.excessProposal?.chargeId) throw conflict("An excess charge from this reading is already on a bill — waive that charge instead");
@@ -170,7 +183,7 @@ export async function meterEntryView(actor: Actor, propertyId: string) {
       id: true,
       unitNumber: true,
       roomBilling: { select: { meterId: true } },
-      meterReadings: { where: { status: "ACTIVE" }, orderBy: [{ readingDate: "desc" }, { createdAt: "desc" }], take: 3, select: { id: true, readingDate: true, value: true, usage: true, overAllowance: true, isMeterReset: true } },
+      meterReadings: { where: { status: "ACTIVE" }, orderBy: [{ readingDate: "desc" }, { createdAt: "desc" }], take: 3, select: { id: true, meterId: true, billingMonth: true, readingDate: true, value: true, usage: true, overAllowance: true, isMeterReset: true } },
     },
   });
   return {
@@ -181,7 +194,7 @@ export async function meterEntryView(actor: Actor, propertyId: string) {
       unitId: u.id,
       unitNumber: u.unitNumber,
       meterId: u.roomBilling?.meterId ?? null,
-      recent: u.meterReadings.map((r) => ({ id: r.id, readingDate: fromDbDate(r.readingDate), value: r.value.toString(), usage: r.usage?.toString() ?? null, overAllowance: r.overAllowance, isMeterReset: r.isMeterReset })),
+      recent: u.meterReadings.map((r) => ({ id: r.id, meterId: r.meterId, billingMonth: r.billingMonth, readingDate: fromDbDate(r.readingDate), value: r.value.toString(), usage: r.usage?.toString() ?? null, overAllowance: r.overAllowance, isMeterReset: r.isMeterReset })),
     })),
   };
 }
