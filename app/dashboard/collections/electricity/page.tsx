@@ -56,7 +56,7 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
 
       <Section title="This month's bill">
         <p className="text-sm text-th-muted">Type the main bill and each room&apos;s new reading. Rate = bill ÷ {unit}; each room pays its usage × rate, exact to the centavo.</p>
-        <ElectricBillSheet propertyId={propertyId} rooms={sheet} unit={unit} defaultMonth={lastMonth} today={today} />
+        <ElectricBillSheet propertyId={propertyId} rooms={sheet} unit={unit} defaultMonth={lastMonth} today={today} statementEnabled key={propertyId} />
         {bills.length > 0 && (
           <ul className="space-y-1 text-sm">
             {bills.map((b) => {
