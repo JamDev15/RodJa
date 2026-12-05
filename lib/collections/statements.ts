@@ -55,7 +55,8 @@ async function tenanciesForPeriod(propertyId: string, s: CycleSchedule, timezone
   });
 }
 
-async function generateForTenant(
+/** Generate one tenant’s draft inside the caller’s transaction. */
+export async function generateForTenant(
   tx: Tx,
   actor: Actor,
   profile: Profile,

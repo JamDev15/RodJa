@@ -134,7 +134,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       />
 
       {/* Monthly Bill Tracker */}
-      <div className="rounded-xl border border-th-line bg-th-surface p-5">
+      <div id="monthly-bill-tracker" className="rounded-xl border border-th-line bg-th-surface p-5">
         <div className="mb-4">
           <h2 className="text-lg font-semibold text-th-ink">Monthly Bill Tracker</h2>
           <p className="text-xs text-th-faint mt-0.5">Rent · Electric · Water · Other — per month since {formatDate(tenant.moveInDate)}</p>
