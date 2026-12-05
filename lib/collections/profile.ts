@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Prisma, type BillingProfile } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { adminProperty, type Actor } from "./actor";
-import { SUPPORTED_TIMEZONES, validateCycles, type CycleConfig, type ScheduleConfig } from "./calendar";
+import { SUPPORTED_TIMEZONES, isValidMonth, validateCycles, type CycleConfig, type ScheduleConfig } from "./calendar";
 import { audit, inTransaction } from "./db";
 import { invalid, notFound } from "./errors";
 import { penaltyConfigProblem } from "./penalties";
@@ -13,13 +13,14 @@ export const DEFAULT_CYCLES: CycleConfig[] = [
   { key: "B", day: 30 },
 ];
 
-export function scheduleOf(p: Pick<BillingProfile, "cycles" | "shortMonthPolicy" | "generateDaysBefore" | "distributeDaysBefore" | "dueDaysAfter">): ScheduleConfig {
+export function scheduleOf(p: Pick<BillingProfile, "cycles" | "shortMonthPolicy" | "generateDaysBefore" | "distributeDaysBefore" | "dueDaysAfter" | "assignedMonthlyStart">): ScheduleConfig {
   return {
     cycles: p.cycles as unknown as CycleConfig[],
     shortMonthPolicy: p.shortMonthPolicy as ScheduleConfig["shortMonthPolicy"],
     generateDaysBefore: p.generateDaysBefore,
     distributeDaysBefore: p.distributeDaysBefore,
     dueDaysAfter: p.dueDaysAfter,
+    assignedMonthlyStart: p.assignedMonthlyStart,
   };
 }
 
@@ -44,6 +45,7 @@ export const profileUpdateSchema = z.object({
   distributeDaysBefore: z.number().int().min(-28).max(28).optional(),
   dueDaysAfter: z.number().int().min(0).max(28).optional(),
   monthlyCycleKey: z.string().regex(/^[A-Z]$/).optional(),
+  assignedMonthlyStart: z.string().refine(isValidMonth, "First assigned billing month must be YYYY-MM").nullable().optional(),
   autoGenerate: z.boolean().optional(),
   requireReview: z.boolean().optional(),
   waterEnabled: z.boolean().optional(),
@@ -88,6 +90,9 @@ export async function upsertProfile(actor: Actor, propertyId: string, raw: Profi
   if (cycleProblem) throw invalid(cycleProblem);
   const monthlyKey = update.monthlyCycleKey ?? existing?.monthlyCycleKey ?? "A";
   if (!cycles.some((c) => c.key === monthlyKey)) throw invalid("The once-a-month cycle must be one of the billing cycles");
+  if (next.assignedMonthlyStart && ((next.distributeDaysBefore ?? 3) > (next.generateDaysBefore ?? 3) || (next.distributeDaysBefore ?? 3) < 0)) {
+    throw invalid("Prepare monthly drafts on or before their scheduled release date");
+  }
   if (existing && !SUPPORTED_TIMEZONES.includes(existing.timezone as (typeof SUPPORTED_TIMEZONES)[number])) throw invalid("Unsupported time zone");
   if (next.penaltyEnabled) {
     const problem = penaltyConfigProblem({

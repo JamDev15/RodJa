@@ -6,7 +6,7 @@ import { systemActor } from "./actor";
 import { cyclesDueForGeneration, toDbDate, todayIn } from "./calendar";
 import { sendStatementEmail, sendVecoReminder } from "./notify";
 import { scheduleOf } from "./profile";
-import { generateStatements, publishPeriod } from "./statements";
+import { generateStatements, publishPeriod, publishStatement } from "./statements";
 import { missingVecoReceipts } from "./veco";
 
 export async function runCollectionsSweep(now: Date = new Date()) {
@@ -22,7 +22,19 @@ export async function runCollectionsSweep(now: Date = new Date()) {
         for (const cycle of cyclesDueForGeneration(scheduleOf(profile), today)) {
           const { results } = await generateStatements(actor, profile.propertyId, cycle.periodKey, { now });
           summary.generated += results.filter((r) => r.outcome === "created").length;
-          if (!profile.requireReview) summary.published += (await publishPeriod(actor, profile.propertyId, cycle.periodKey)).filter((r) => !r.alreadyPublished).length;
+          if (!profile.assignedMonthlyStart && !profile.requireReview) summary.published += (await publishPeriod(actor, profile.propertyId, cycle.periodKey)).filter((r) => !r.alreadyPublished).length;
+        }
+      }
+
+      if (profile.enabled && profile.autoGenerate && profile.assignedMonthlyStart) {
+        const ready = await prisma.statement.findMany({
+          where: { propertyId: profile.propertyId, status: "DRAFT", scheduledMonthly: true,
+            distributeOn: { lte: toDbDate(today) }, ...(profile.requireReview ? { approvedAt: { not: null } } : {}) },
+          select: { id: true },
+        });
+        for (const st of ready) {
+          const result = await publishStatement(actor, st.id, now);
+          if (!result.alreadyPublished && !result.heldForReview) summary.published++;
         }
       }
 

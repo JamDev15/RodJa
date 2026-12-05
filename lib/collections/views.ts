@@ -212,6 +212,8 @@ export async function statementDetail(actor: Actor, statementId: string, now?: D
       periodStart: fromDbDate(st.periodStart),
       periodEnd: fromDbDate(st.periodEnd),
       distributeOn: fromDbDate(st.distributeOn),
+      scheduledMonthly: st.scheduledMonthly,
+      approvedAt: st.approvedAt?.toISOString() ?? null,
       dueDate: fromDbDate(st.dueDate),
       publishedAt: st.publishedAt?.toISOString() ?? null,
       sentAt: st.sentAt?.toISOString() ?? null,

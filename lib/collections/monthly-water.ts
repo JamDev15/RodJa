@@ -67,7 +67,7 @@ export async function saveMonthlyWaterReading(actor: Actor, input: MonthlyReadin
   const amountCentavos = waterCharge(usageThousandths, rateCentavos ?? 0);
   if (amountCentavos == null) throw invalid("The water charge exceeds the supported amount");
 
-  const schedule = statementProfile && cycleSchedule(scheduleOf(statementProfile), `${month}-${statementProfile.monthlyCycleKey}`);
+  let schedule = statementProfile && cycleSchedule(scheduleOf(statementProfile), `${month}-${statementProfile.monthlyCycleKey}`);
   if (statementProfile && !schedule) throw invalid("Set up the monthly billing cycle in Collections settings");
   const monthEnd = resolveCycleDate(month, 31, "LAST_DAY");
   const readingDate = monthEnd < today ? monthEnd : today;
@@ -149,20 +149,32 @@ export async function saveMonthlyWaterReading(actor: Actor, input: MonthlyReadin
           const ledger = await addTrackerWaterCharge(tx, tenant.id, month, amountCentavos);
           trackerLedgerId = ledger.id;
         } else if (statementProfile && schedule) {
-          const statement = await tx.statement.findUnique({
-            where: { tenantId_periodKey: { tenantId: tenant.id, periodKey: schedule.periodKey } },
-            select: { id: true, unitId: true, status: true, dueDate: true },
-          });
-          if (statement?.status === "PUBLISHED") {
-            billingNote = "The statement has already been issued. Use the next draft’s Add a charge action for a missing water bill.";
-          } else if (statement && statement.unitId !== unit.id) {
-            billingNote = "The statement is for a different room. Review the tenant assignment.";
-          } else if (statement) {
-            statementId = statement.id;
-            dueDate = statement.dueDate;
+          if (statementProfile.assignedMonthlyStart) {
+            const assignment = await tx.tenant.findUniqueOrThrow({ where: { id: tenant.id }, select: { statementCycleKey: true } });
+            schedule = assignment.statementCycleKey && month >= statementProfile.assignedMonthlyStart
+              ? cycleSchedule(scheduleOf(statementProfile), `${month}-${assignment.statementCycleKey}`)
+              : null;
+            if (schedule) dueDate = toDbDate(schedule.dueDate);
+          }
+          if (!schedule) {
+            billingNote = "Assign the tenant a monthly billing cycle and check the first billing month.";
           } else {
-            const result = await generateForTenant(tx, actor, statementProfile, schedule, tenant, today);
-            statementId = result.statementId;
+            const statement = await tx.statement.findUnique({
+              where: { tenantId_periodKey: { tenantId: tenant.id, periodKey: schedule.periodKey } },
+              select: { id: true, unitId: true, status: true, dueDate: true, scheduledMonthly: true },
+            });
+            if (statement?.status === "PUBLISHED") {
+              billingNote = "The statement has already been issued. Use the next draft’s Add a charge action for a missing water bill.";
+            } else if (statement && (statement.unitId !== unit.id || statement.scheduledMonthly !== !!statementProfile.assignedMonthlyStart)) {
+              billingNote = "Review the statement’s room and billing schedule before adding charges.";
+            } else if (statement) {
+              statementId = statement.id;
+              dueDate = statement.dueDate;
+            } else {
+              const result = await generateForTenant(tx, actor, statementProfile, schedule, tenant, today);
+              statementId = result.statementId;
+              if (!statementId) billingNote = result.notes[0] ?? "The statement could not be generated.";
+            }
           }
         }
       }
@@ -179,6 +191,7 @@ export async function saveMonthlyWaterReading(actor: Actor, input: MonthlyReadin
     });
     if (statementId && tenantId && rateCentavos != null && schedule && dueDate && statementProfile) {
       const unitLabel = statementProfile.meterUnitLabel;
+      await tx.statement.updateMany({ where: { id: statementId, approvedAt: { not: null } }, data: { approvedAt: null, approvedBy: null } });
       await tx.charge.create({
         data: {
           accountId: actor.accountId, propertyId: unit.propertyId, unitId: unit.id,

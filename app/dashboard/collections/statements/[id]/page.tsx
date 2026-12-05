@@ -34,7 +34,12 @@ export default async function AdminStatementPage({ params }: { params: Promise<{
         <div className="space-y-3 rounded-xl border border-th-due/40 bg-th-due-soft p-4 print:hidden">
           <p className="text-sm text-th-due"><strong>Draft.</strong> The tenant can&apos;t see this yet and nothing is owed until you issue it.</p>
           <div className="flex flex-wrap items-start gap-2">
-            <ActionForm url={`/api/collections/statements/${d.statement.id}`} body={{ action: "publish" }} submitLabel="Issue statement" variant="success" successMessage="Statement issued" />
+            {d.statement.scheduledMonthly && (d.statement.approvedAt
+              ? <span className="text-sm text-th-paid">Approved for release on {formatDateOnly(d.statement.distributeOn)}</span>
+              : <ActionForm url={`/api/collections/statements/${d.statement.id}`} body={{ action: "approve_scheduled" }} submitLabel="Approve for scheduled release" successMessage="Approved for scheduled release" />)}
+            {(!d.statement.scheduledMonthly || d.today >= d.statement.distributeOn) && (
+              <ActionForm url={`/api/collections/statements/${d.statement.id}`} body={{ action: "publish" }} submitLabel="Issue statement" variant="success" successMessage="Statement issued" />
+            )}
             <ActionForm
               url={`/api/collections/statements/${d.statement.id}`}
               body={{ action: "add_charge" }}

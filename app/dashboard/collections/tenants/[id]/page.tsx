@@ -5,6 +5,8 @@ import { FileLink, Money, Pill, Section, Stat } from "@/components/collections/b
 import { currentActor } from "@/lib/collections/actor";
 import { formatDateOnly, fromDbDate } from "@/lib/collections/calendar";
 import { BillingError } from "@/lib/collections/errors";
+import { getProfile, scheduleOf } from "@/lib/collections/profile";
+import { centavosToInput } from "@/lib/collections/money";
 import { settlementStatus } from "@/lib/collections/statement-math";
 import { tenantLedgerAdminView } from "@/lib/collections/views";
 import { BackLink } from "@/components/back-link";
@@ -19,6 +21,7 @@ const ACTION_LABEL: Record<string, string> = {
   reduced: "Charge reduced",
   adjustment_reversed: "Adjustment undone",
   published: "Statement issued",
+  approved_for_release: "Statement approved for release",
   draft_generated: "Draft prepared",
   draft_refreshed: "Draft refreshed",
   draft_discarded: "Draft discarded",
@@ -42,6 +45,8 @@ export default async function TenantCollectionsPage({ params }: { params: Promis
     throw e;
   });
   const { tenant, ledger, today } = v;
+  const billingProfile = await getProfile(tenant.unit.propertyId);
+  const assignedCycles = billingProfile?.assignedMonthlyStart ? scheduleOf(billingProfile).cycles : [];
 
   return (
     <div className="space-y-6">
@@ -82,11 +87,19 @@ export default async function TenantCollectionsPage({ params }: { params: Promis
         <ActionForm
           url={`/api/collections/tenants/${tenant.id}`}
           body={{ action: "billing" }}
-          toggleLabel="Occupants & penalty exemption"
+          toggleLabel="Tenant billing settings"
           submitLabel="Save"
           successMessage="Saved"
           fields={[
+            ...(assignedCycles.length ? [{
+              name: "statementCycleKey", label: "Monthly billing date", type: "select" as const,
+              defaultValue: tenant.statementCycleKey ?? "",
+              options: [{ value: "", label: "Unassigned" }, ...assignedCycles.map((cycle) => ({ value: cycle.key, label: `Day ${cycle.day}` }))],
+            }] : []),
             { name: "occupantCount", label: "Occupants in the room (1–4)", type: "number", defaultValue: tenant.occupantCount != null ? String(tenant.occupantCount) : "", hint: "Drives the monthly water charge. Blank = no automatic water charge." },
+            { name: "waterLeaseAmountCentavos", label: "Signed lease water amount (₱)", type: "pesos", defaultValue: centavosToInput(tenant.waterLeaseAmountCentavos), hint: "Blank uses the room override or the property’s occupant-based amount." },
+            { name: "waterLeaseAllowance", label: "Signed lease water allowance", type: "text", defaultValue: tenant.waterLeaseAllowance?.toString() ?? "", hint: "Blank uses the property allowance." },
+            { name: "waterLeaseExcessRateCentavos", label: "Signed lease water excess rate (₱ per unit)", type: "pesos", defaultValue: centavosToInput(tenant.waterLeaseExcessRateCentavos), hint: "Blank uses the property rate. Enter zero for a lease with no excess charge." },
             { name: "penaltyExempt", label: "Exempt from automatic late penalties", type: "checkbox", defaultValue: tenant.penaltyExempt },
             { name: "penaltyExemptReason", label: "Reason for exemption", type: "text", defaultValue: tenant.penaltyExemptReason ?? "" },
           ]}
