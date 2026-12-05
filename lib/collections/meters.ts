@@ -132,6 +132,7 @@ export async function voidMeterReading(actor: Actor, readingId: string, reason: 
     await lockKey(tx, `meter:${target.unitId}`);
     const reading = await tx.meterReading.findUniqueOrThrow({ where: { id: readingId }, include: { excessProposal: true } });
     if (reading.status === "VOID") return;
+    if (reading.trackerLedgerId) throw conflict("Correct this water bill in the tenant’s Monthly Bill Tracker.");
     if (reading.billingMonth) {
       const charge = await tx.charge.findFirst({
         where: { accountId: actor.accountId, unitId: reading.unitId, type: "WATER", sourceId: reading.id },

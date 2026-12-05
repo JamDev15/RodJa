@@ -952,6 +952,7 @@ model MeterReading {
   previousValue     Decimal?             @db.Decimal(12, 3)
   rateCentavos      Int?
   billingNote       String?
+  trackerLedgerId   String?
   usage             Decimal?             @db.Decimal(12, 3)
   overAllowance     Boolean              @default(false)
   status            String               @default("ACTIVE") // ACTIVE | VOID

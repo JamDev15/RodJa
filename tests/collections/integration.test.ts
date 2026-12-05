@@ -489,7 +489,7 @@ function run() {
       return units[key];
     }
 
-    const input = { billingMonth: "2027-01", previous: "24", current: "27", rate: "36" };
+    const input = { billingMonth: "2027-01", previous: "24", current: "27", rate: "36", destination: "STATEMENT" as const };
 
     test("first reading adds one ₱108 water bill to the right statement, including concurrent and later retries", async () => {
       const { saveMonthlyWaterReading } = await import("@/lib/collections/monthly-water");
@@ -532,6 +532,47 @@ function run() {
       assert.equal(next.previousReadingId, first.readingId);
       assert.equal(next.usage?.toString(), "0");
       assert.equal(await m.prisma.charge.count({ where: { unitId, billingMonth: "2027-02" } }), 0);
+    });
+
+    test("adds water to the tenant’s tracker once and preserves existing paid water", async () => {
+      const { saveMonthlyWaterReading } = await import("@/lib/collections/monthly-water");
+      const { entryBreakdown } = await import("@/lib/ledger-balance");
+      const unitId = await room("WT");
+      const tenantId = tenants.WT;
+      const payload = { ...input, unitId, destination: "TRACKER" as const };
+      const key = { tenantId, month: input.billingMonth };
+      await m.prisma.monthlyLedger.create({
+        data: { ...key, rentAmount: 3000, rentPaid: true, electricAmount: 2500, electricPaid: true, waterAmount: 400, waterPaid: true },
+      });
+      const [saved, retry] = await Promise.all([saveMonthlyWaterReading(admin, payload), saveMonthlyWaterReading(admin, payload)]);
+      assert.deepEqual(retry, saved);
+      assert.deepEqual(await saveMonthlyWaterReading(admin, { ...payload, destination: "STATEMENT" }), saved);
+      assert.equal(saved.trackerTenantId, tenantId);
+      assert.equal(saved.statementId, null);
+      const ledger = await m.prisma.monthlyLedger.findUniqueOrThrow({ where: { tenantId_month: key } });
+      assert.equal(ledger.waterAmount, 508);
+      assert.equal(ledger.waterPaidAmount, 400);
+      assert.equal(ledger.waterPaid, false);
+      assert.equal(entryBreakdown(ledger).water, 108);
+      assert.equal(ledger.rentAmount, 3000);
+      assert.equal(ledger.electricAmount, 2500);
+      assert.equal(await m.prisma.charge.count({ where: { tenantId } }), 0);
+      assert.equal(await m.prisma.rentPayment.count({ where: { tenantId } }), 0);
+      const reading = await m.prisma.meterReading.findUniqueOrThrow({ where: { id: saved.readingId }, include: { excessProposal: true } });
+      assert.equal(reading.trackerLedgerId, ledger.id);
+      assert.equal(reading.excessProposal, null);
+      await assert.rejects(m.meters.voidMeterReading(admin, reading.id, "Correction"), /Monthly Bill Tracker/);
+    });
+
+    test("creates a water-only tracker row if the tenant has no row for that month", async () => {
+      const { saveMonthlyWaterReading } = await import("@/lib/collections/monthly-water");
+      const unitId = await room("WT2");
+      const saved = await saveMonthlyWaterReading(admin, { ...input, destination: undefined, unitId });
+      assert.equal(saved.trackerTenantId, tenants.WT2);
+      const row = await m.prisma.monthlyLedger.findUniqueOrThrow({ where: { tenantId_month: { tenantId: tenants.WT2, month: input.billingMonth } } });
+      assert.equal(row.waterAmount, 108);
+      assert.equal(row.rentAmount, 0);
+      assert.equal(row.electricAmount, null);
     });
 
     test("rejects missing rates, decreasing readings, stale baselines, and unauthorized saves", async () => {

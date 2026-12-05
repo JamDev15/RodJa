@@ -12,8 +12,9 @@ import { ActionForm } from "./action-form";
 
 type MeterView = Awaited<ReturnType<typeof meterEntryView>>;
 type Room = MeterView["rooms"][number];
+type Destination = "TRACKER" | "STATEMENT";
 
-function RoomReading({ room, month, unitLabel }: { room: Room; month: string; unitLabel: string }) {
+function RoomReading({ room, month, unitLabel, destination }: { room: Room; month: string; unitLabel: string; destination: Destination }) {
   const router = useRouter();
   const latest = room.recent[0];
   const baseline = latest?.meterId === room.meterId ? latest : undefined;
@@ -43,7 +44,7 @@ function RoomReading({ room, month, unitLabel }: { room: Room; month: string; un
       const response = await fetch("/api/collections/readings/monthly", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unitId: room.unitId, billingMonth: month, previous, current, rate }),
+        body: JSON.stringify({ unitId: room.unitId, billingMonth: month, previous, current, rate, destination }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -51,7 +52,7 @@ function RoomReading({ room, month, unitLabel }: { room: Room; month: string; un
         return;
       }
       toast({
-        title: result.statementId ? "Water bill added to statement" : "Reading saved",
+        title: result.statementId || result.trackerTenantId ? "Water bill added" : "Reading saved",
         description: result.billingNote ?? undefined,
         variant: "success",
       });
@@ -115,7 +116,7 @@ function RoomReading({ room, month, unitLabel }: { room: Room; month: string; un
           {previewError && <p role="status" className="text-sm text-th-due">{previewError}</p>}
           {error && <p role="alert" className="text-sm text-th-due">{error}</p>}
           <Button type="submit" disabled={pending || refreshing || !month || amount == null}>
-            {pending || refreshing ? "Saving…" : "Save & add to statement"}
+            {pending || refreshing ? "Saving…" : destination === "TRACKER" ? "Save & add to Water bills" : "Save & add to statement"}
           </Button>
         </>
       )}
@@ -123,18 +124,32 @@ function RoomReading({ room, month, unitLabel }: { room: Room; month: string; un
   );
 }
 
-export function MonthlyWaterEntry({ view, today }: { view: MeterView; today: string }) {
+export function MonthlyWaterEntry({ view, today, statementEnabled }: { view: MeterView; today: string; statementEnabled: boolean }) {
   const currentMonth = today.slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
+  const [destination, setDestination] = useState<Destination>("TRACKER");
+  const billingDestination = statementEnabled ? destination : "TRACKER";
   return (
     <div className="space-y-4">
-      <label className="block w-fit space-y-1 text-sm text-th-ink">
-        <span>Billing month</span>
-        <Input type="month" min="1900-01" max={currentMonth} value={month} onChange={(e) => setMonth(e.target.value)} />
-      </label>
+      <div className="flex flex-wrap gap-3">
+        <label className="block w-fit space-y-1 text-sm text-th-ink">
+          <span>Billing month</span>
+          <Input type="month" min="1900-01" max={currentMonth} value={month} onChange={(e) => setMonth(e.target.value)} />
+        </label>
+        {statementEnabled && (
+          <label className="block w-fit space-y-1 text-sm text-th-ink">
+            <span>Add water bill to</span>
+            <select value={billingDestination} onChange={(e) => setDestination(e.target.value === "STATEMENT" ? "STATEMENT" : "TRACKER")}
+              className="block h-10 rounded-lg border border-th-line bg-th-surface px-3 text-sm text-th-ink">
+              <option value="TRACKER">Tenant’s Monthly Bill Tracker</option>
+              <option value="STATEMENT">Draft statement</option>
+            </select>
+          </label>
+        )}
+      </div>
       {view.rooms.length === 0 && <p className="text-sm text-th-muted">No rooms are available.</p>}
       {view.rooms.map((room) => (
-        <RoomReading key={`${room.unitId}:${room.meterId}:${month}`} room={room} month={month} unitLabel={view.unitLabel} />
+        <RoomReading key={`${room.unitId}:${room.meterId}:${month}`} room={room} month={month} unitLabel={view.unitLabel} destination={billingDestination} />
       ))}
     </div>
   );

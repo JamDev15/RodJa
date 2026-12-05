@@ -17,7 +17,6 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");
   const profile = await getProfile(propertyId);
-  if (!profile) redirect(`/dashboard/collections?propertyId=${propertyId}`);
   const view = await meterEntryView(actor, propertyId);
   const [proposals, readings] = await Promise.all([
     prisma.waterExcessProposal.findMany({ where: { propertyId }, include: { reading: { include: { unit: { select: { unitNumber: true } } } } }, orderBy: { createdAt: "desc" }, take: 50 }),
@@ -28,6 +27,11 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
     where: { accountId: actor.accountId, propertyId, sourceKey: { in: readings.filter((r) => r.billingMonth).map((r) => waterReadingSource(r.id)) } },
     select: { sourceId: true, statementId: true, status: true },
   });
+  const trackerRows = await prisma.monthlyLedger.findMany({
+    where: { id: { in: readings.flatMap((r) => r.trackerLedgerId ?? []) }, tenant: { unit: { property: { accountId: actor.accountId } } } },
+    select: { id: true, tenantId: true },
+  });
+  const trackerTenants = new Map(trackerRows.map((row) => [row.id, row.tenantId]));
   const chargesByReading = new Map(monthlyCharges.map((charge) => [charge.sourceId, charge]));
 
   return (
@@ -35,14 +39,14 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Water meters</h1>
-          <p className="text-sm text-th-muted">Monthly water bills are added to draft statements and become due when the statement is issued.</p>
+          <p className="text-sm text-th-muted">Save metered charges to the Water column of the tenant’s Monthly Bill Tracker.</p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />
       </div>
       <SubNav propertyId={propertyId} active="water" />
 
       <Section title="Monthly readings">
-        <MonthlyWaterEntry key={propertyId} view={view} today={todayIn(profile.timezone)} />
+        <MonthlyWaterEntry key={propertyId} view={view} today={todayIn(profile?.timezone ?? "Asia/Manila")} statementEnabled={!!profile?.enabled} />
       </Section>
 
       <Section title="Proposed excess charges">
@@ -77,12 +81,13 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
             <thead>
               <tr className="border-b border-th-line bg-th-surface text-left text-th-muted">
                 <th className="px-3 py-2 font-medium">Date</th><th className="px-3 py-2 font-medium">Room</th><th className="px-3 py-2 font-medium">Meter</th>
-                <th className="px-3 py-2 text-right font-medium">Reading</th><th className="px-3 py-2 text-right font-medium">Usage</th><th className="px-3 py-2 font-medium">Statement</th><th className="px-3 py-2 font-medium"></th>
+                <th className="px-3 py-2 text-right font-medium">Reading</th><th className="px-3 py-2 text-right font-medium">Usage</th><th className="px-3 py-2 font-medium">Billing</th><th className="px-3 py-2 font-medium"></th>
               </tr>
             </thead>
             <tbody>
               {readings.map((r) => {
                 const charge = chargesByReading.get(r.id);
+                const trackerTenantId = r.trackerLedgerId ? trackerTenants.get(r.trackerLedgerId) : undefined;
                 const amount = r.usage != null && r.rateCentavos != null ? waterCharge(r.usage.mul(1000).toNumber(), r.rateCentavos) : null;
                 return (
                   <tr key={r.id} className={`border-b border-th-line last:border-0 ${r.status === "VOID" ? "text-th-faint line-through" : "text-th-ink"}`}>
@@ -92,13 +97,15 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
                     <td className="px-3 py-2 text-right tabular-nums">{r.previousValue != null && `${r.previousValue} → `}{r.value.toString()}</td>
                     <td className={`px-3 py-2 text-right tabular-nums ${r.overAllowance ? "font-semibold text-th-due" : ""}`}>{r.usage?.toString() ?? "—"}</td>
                     <td className="px-3 py-2">
-                      {r.rateCentavos != null && <div><Money c={r.rateCentavos} />/{profile.meterUnitLabel}{amount != null && <> · <Money c={amount} /></>}</div>}
-                      {charge?.statementId
-                        ? <Link className="text-th-accent underline" href={`/dashboard/collections/statements/${charge.statementId}`}>{charge.status === "DRAFT" ? "On draft statement" : "On issued statement"}</Link>
-                        : r.billingNote ?? (r.billingMonth && r.status === "ACTIVE" ? "Charge removed from draft." : null)}
+                      {r.rateCentavos != null && <div><Money c={r.rateCentavos} />/{view.unitLabel}{amount != null && <> · <Money c={amount} /></>}</div>}
+                      {trackerTenantId
+                        ? <Link className="text-th-accent underline" href={`/dashboard/tenants/${trackerTenantId}#monthly-bill-tracker`}>On Monthly Bill Tracker</Link>
+                        : charge?.statementId
+                          ? <Link className="text-th-accent underline" href={`/dashboard/collections/statements/${charge.statementId}`}>{charge.status === "DRAFT" ? "On draft statement" : "On issued statement"}</Link>
+                          : r.billingNote ?? (r.trackerLedgerId ? "Tracker row removed." : r.billingMonth && r.status === "ACTIVE" ? "Charge removed from draft." : null)}
                     </td>
                     <td className="px-3 py-2">
-                      {r.status === "ACTIVE" && !charge && (
+                      {r.status === "ACTIVE" && !charge && !r.trackerLedgerId && (
                         <ActionForm url={`/api/collections/readings/${r.id}`} toggleLabel="Void" fields={[{ name: "reason", label: "Reason", type: "text", required: true }]} submitLabel="Void reading" variant="outline" successMessage="Reading voided" />
                       )}
                     </td>
