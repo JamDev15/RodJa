@@ -86,23 +86,33 @@ function RoomReading({ room, month, unitLabel }: { room: Room; month: string; un
         <p className="text-sm text-th-muted">This month’s reading is saved. See Reading history for the billing result.</p>
       ) : (
         <>
-          <fieldset disabled={pending || refreshing} className="grid gap-3 sm:grid-cols-3">
+          <fieldset disabled={pending || refreshing} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <label className="space-y-1 text-sm text-th-ink">
               <span>Previous reading</span>
               <Input inputMode="decimal" required readOnly={!!baseline} value={previous} onChange={(e) => setPrevious(e.target.value)} />
             </label>
             <label className="space-y-1 text-sm text-th-ink">
-              <span>Current reading</span>
+              <span>Present reading</span>
               <Input inputMode="decimal" required value={current} onChange={(e) => setCurrent(e.target.value)} />
             </label>
+            <div className="space-y-1 text-sm text-th-ink">
+              <span>Total consumption</span>
+              <output aria-label="Total consumption" className="flex h-10 items-center rounded-md bg-th-raised px-3 font-semibold tabular-nums">
+                {usage == null || usage < 0 ? "—" : `${usage / 1000} ${unitLabel}`}
+              </output>
+            </div>
             <label className="space-y-1 text-sm text-th-ink">
               <span>Rate (₱/{unitLabel})</span>
               <Input inputMode="decimal" required={usage !== 0} value={rate} onChange={(e) => setRate(e.target.value)} />
             </label>
+            <div className="space-y-1 text-sm text-th-ink">
+              <span>Amount</span>
+              <output aria-label="Amount" className="flex h-10 items-center rounded-md bg-th-raised px-3 font-semibold tabular-nums">
+                {amount == null ? "—" : formatCentavos(amount)}
+              </output>
+            </div>
           </fieldset>
-          <p aria-live="polite" className="text-sm text-th-muted">
-            {previewError || <>Water used <strong>{usage == null ? "—" : `${usage / 1000} ${unitLabel}`}</strong> · Water charge <strong>{amount == null ? "—" : formatCentavos(amount)}</strong></>}
-          </p>
+          {previewError && <p role="status" className="text-sm text-th-due">{previewError}</p>}
           {error && <p role="alert" className="text-sm text-th-due">{error}</p>}
           <Button type="submit" disabled={pending || refreshing || !month || amount == null}>
             {pending || refreshing ? "Saving…" : "Save & add to statement"}
