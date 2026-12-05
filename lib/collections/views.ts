@@ -100,7 +100,13 @@ export async function collectionsOverview(actor: Actor, propertyId: string, filt
   const missingVeco = (await missingVecoReceipts(propertyId, today)).filter((m) => tenantIds.includes(m.tenantId));
   const waterAlerts = await prisma.meterReading.findMany({
     where: { propertyId, status: "ACTIVE", overAllowance: true, ...(filters.unitId ? { unitId: filters.unitId } : {}) },
-    include: { unit: { select: { unitNumber: true } }, excessProposal: true },
+    select: {
+      id: true,
+      readingDate: true,
+      usage: true,
+      unit: { select: { unitNumber: true } },
+      excessProposal: { select: { id: true, status: true, proposedCentavos: true, excessUnits: true } },
+    },
     orderBy: { readingDate: "desc" },
     take: 20,
   });
