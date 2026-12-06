@@ -76,15 +76,15 @@ function RoomReading({ room, month, unitLabel, destination }: { room: Room; mont
     );
   }
 
-  const alreadySaved = room.recent.some((reading) => reading.billingMonth === month);
+  const savedReading = room.recent.find((reading) => reading.billingMonth === month);
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-th-line bg-th-surface p-4">
       <div>
         <h3 className="font-semibold text-th-ink">Room {room.unitNumber}</h3>
         <p className="text-sm text-th-muted">Meter {room.meterId}</p>
       </div>
-      {alreadySaved ? (
-        <p className="text-sm text-th-muted">This month’s reading is saved. See Reading history for the billing result.</p>
+      {savedReading ? (
+        <p className="text-sm text-th-muted">This month’s reading is saved. <a className="text-th-accent underline" href="#water-reading-history">View saved readings</a></p>
       ) : (
         <>
           <fieldset disabled={pending || refreshing} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
