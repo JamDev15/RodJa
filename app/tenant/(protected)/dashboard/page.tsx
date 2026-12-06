@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatCurrency, formatDate, getCurrentMonth, getMonthLabel } from "@/lib/utils";
-import { unpaidBills, latestTrackerMonth } from "@/lib/tenant-bills";
+import { formatCurrency, formatDate, getMonthLabel } from "@/lib/utils";
+import { tenantPortalBilling, latestTrackerMonth } from "@/lib/tenant-bills";
 import { PaymentHistoryList } from "@/components/tenant/payment-history";
 import { latestPaymentDecision } from "@/lib/tenant-payments";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
@@ -32,12 +32,6 @@ export default async function TenantDashboardPage() {
 
   const account = tenant.unit.property.account;
   const methods = await paymentMethodsFor(account.id);
-  const currentMonth = getCurrentMonth();
-  // This month's payment: an approved one wins over a waiting one, which wins
-  // over an unpaid/rejected placeholder, so a resent-and-approved payment
-  // doesn't still show "Pending".
-  const thisMonth = tenant.payments.filter((p) => p.month === currentMonth);
-  const currentPayment = ["approved", "waived", "submitted"].map((st) => thisMonth.find((p) => p.status === st)).find(Boolean) ?? thisMonth[0];
   const overduePayments = tenant.payments.filter((p) => p.status === "late");
 
   // Properties on statement billing show the live balance from the
@@ -45,12 +39,17 @@ export default async function TenantDashboardPage() {
   const profile = await getProfile(tenant.unit.propertyId);
   const billing = profile?.enabled ? await loadTenantLedger(prisma, tenant.id, todayIn(profile.timezone)) : null;
   // Otherwise, unpaid bills on the Monthly Bill Tracker (what the invoice showed).
-  const bills = billing ? [] : await unpaidBills(tenant.id);
+  const portal = billing ? null : await tenantPortalBilling(tenant.id);
+  const bills = portal?.bills ?? [];
+  const currentPayment = portal?.currentPayment;
+  const rentAmount = portal?.rentAmount ?? 0;
   const billsTotal = bills.reduce((s, b) => s + b.total, 0);
   const waiting = tenant.payments.find((p) => p.status === "submitted");
   const decision = await latestPaymentDecision(tenant.id);
   // Everything paid: still show the month's full bills (rent, electricity, water…).
-  const tracker = !billing && bills.length === 0 ? await latestTrackerMonth(tenant.id) : null;
+  const latest = !billing && bills.length === 0 && rentAmount === 0 ? await latestTrackerMonth(tenant.id) : null;
+  const tracker = latest && latest.balance <= 0.004 ? latest : null;
+  const showWelcome = billing ? billing.outstandingCentavos === 0 && billing.creditCentavos === 0 : bills.length === 0 && !tracker && rentAmount === 0 && !waiting && overduePayments.length === 0;
 
   return (
     <div className="space-y-5">
@@ -58,6 +57,14 @@ export default async function TenantDashboardPage() {
         <h1 className="text-xl font-bold text-th-ink">Hi, {tenant.name.split(" ")[0]}! 👋</h1>
         <p className="text-th-faint text-sm">{tenant.unit.property.name} · Unit {tenant.unit.unitNumber}</p>
       </div>
+
+      {showWelcome && (
+        <section className="rounded-xl border border-th-line bg-th-surface p-5">
+          <h2 className="font-semibold text-th-ink">Welcome to your tenant portal</h2>
+          {tenant.depositPaid && <p className="mt-1 text-sm text-th-muted">Your security deposit has been recorded as paid.</p>}
+          <p className="mt-1 text-sm text-th-muted">{billing ? "Your landlord’s statements will appear here when issued." : "Your rent bill will appear here three days before its due date."}</p>
+        </section>
+      )}
 
       {/* The landlord's answer on the last payment sent */}
       {decision?.outcome === "approved" && (
@@ -80,7 +87,7 @@ export default async function TenantDashboardPage() {
         </div>
       )}
 
-      {billing && (
+      {billing && !showWelcome && (
         <Link href="/tenant/billing" className="block rounded-xl border border-th-line bg-th-surface p-5">
           <p className="text-xs text-th-faint mb-1">{billing.creditCentavos > billing.outstandingCentavos ? "Credit on your account" : "Balance due"}</p>
           <p className="text-3xl font-bold text-th-ink">{formatCentavos(Math.abs(billing.netBalanceCentavos))}</p>
@@ -160,15 +167,13 @@ export default async function TenantDashboardPage() {
       )}
 
       {/* No bills on the tracker yet: the rent */}
-      {!billing && bills.length === 0 && !tracker && <div className="rounded-xl border border-th-line bg-th-surface p-5">
+      {!billing && bills.length === 0 && !tracker && rentAmount > 0 && <div className="rounded-xl border border-th-line bg-th-surface p-5">
         <p className="text-xs text-th-faint mb-1">This Month&apos;s Rent</p>
         <div className="flex items-end justify-between">
-          <p className="text-3xl font-bold text-th-ink">{formatCurrency(tenant.unit.rentAmount)}</p>
+          <p className="text-3xl font-bold text-th-ink">{formatCurrency(rentAmount)}</p>
           {currentPayment && <PaymentBadge status={currentPayment.status} />}
         </div>
-        {currentPayment?.dueDate && (
-          <p className="text-xs text-th-faint mt-1">Due: {formatDate(currentPayment.dueDate)}</p>
-        )}
+        {portal?.dueDate && <p className="text-xs text-th-faint mt-1">Due: {formatDate(portal.dueDate)}</p>}
         {(!currentPayment || ["pending", "late"].includes(currentPayment?.status ?? "")) && (
           <Link
             href="/tenant/pay"
@@ -180,11 +185,12 @@ export default async function TenantDashboardPage() {
         )}
       </div>}
 
-      {/* Landlord Payment Info */}
-      <div className="rounded-xl border border-th-line bg-th-surface p-5 space-y-3">
-        <h2 className="text-sm font-semibold text-th-ink">Payment Details</h2>
-        <PaymentMethodsList methods={methods} compact />
-      </div>
+      {!showWelcome && (
+        <div className="rounded-xl border border-th-line bg-th-surface p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-th-ink">Payment Details</h2>
+          <PaymentMethodsList methods={methods} compact />
+        </div>
+      )}
 
       {/* Payment history (latest few; the History tab has everything) */}
       {!billing && <div>

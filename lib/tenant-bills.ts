@@ -6,7 +6,7 @@
 import type { MonthlyLedger } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { invoiceItemsFromLedger, ledgerLines, type InvoiceItem } from "@/lib/invoices";
-import { dueDateForMonth, shiftMonthKey } from "@/lib/due-dates";
+import { daysBetween, dueDateForMonth, monthKeyOf, shiftMonthKey } from "@/lib/due-dates";
 import { getMonthLabel } from "@/lib/utils";
 import { APP_URL } from "@/lib/email";
 
@@ -27,11 +27,11 @@ const manilaMonth = () => new Date(Date.now() + 8 * 3600_000).toISOString().slic
 const sum = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) * 100) / 100;
 
 /** Unpaid tracker months up to next month, oldest first. */
-export async function unpaidBills(tenantId: string): Promise<UnpaidBill[]> {
+export async function unpaidBills(tenantId: string, now = new Date()): Promise<UnpaidBill[]> {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { dueDay: true } });
   if (!tenant) return [];
   const rows = await prisma.monthlyLedger.findMany({
-    where: { tenantId, month: { lte: shiftMonthKey(manilaMonth(), 1) } },
+    where: { tenantId, month: { lte: shiftMonthKey(monthKeyOf(now), 1) } },
     orderBy: { month: "asc" },
   });
   const open = rows.map((l) => ({ l, items: invoiceItemsFromLedger(l) })).filter((x) => x.items.length > 0);
@@ -57,6 +57,48 @@ export async function unpaidBills(tenantId: string): Promise<UnpaidBill[]> {
       water: of(/^Water/),
     };
   });
+}
+
+/** Portal rent and the tracker bill that contains it open three Manila calendar days before due. */
+export async function tenantPortalBilling(tenantId: string, now = new Date()) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { dueDay: true, moveInDate: true, unit: { select: { rentAmount: true } } },
+  });
+  if (!tenant) return null;
+
+  let month = [monthKeyOf(now), monthKeyOf(tenant.moveInDate)].sort().at(-1)!;
+  let dueDate = dueDateForMonth(month, tenant.dueDay);
+  const nextMonth = shiftMonthKey(month, 1);
+  const nextDueDate = dueDateForMonth(nextMonth, tenant.dueDay);
+  const includeNext = daysBetween(nextDueDate, now) <= 3;
+  const months = [month, nextMonth];
+  const [open, trackerRows, payments] = await Promise.all([
+    unpaidBills(tenantId, now),
+    prisma.monthlyLedger.findMany({ where: { tenantId, month: { in: months } } }),
+    prisma.payment.findMany({ where: { tenantId, month: { in: months } }, orderBy: { updatedAt: "desc" },
+      select: { id: true, status: true, month: true, dueDate: true } }),
+  ]);
+  const bills = open.filter((bill) => bill.rent <= 0 || daysBetween(bill.dueDate, now) <= 3);
+  const paymentFor = (billingMonth: string) => {
+    const rows = payments.filter((p) => p.month === billingMonth);
+    return ["approved", "waived", "submitted"].map((status) => rows.find((p) => p.status === status)).find(Boolean) ?? rows[0] ?? null;
+  };
+  const isSettled = (payment: ReturnType<typeof paymentFor>) => payment?.status === "approved" || payment?.status === "waived";
+  let currentPayment = paymentFor(month);
+  let tracker = trackerRows.find((row) => row.month === month);
+  const settled = isSettled(currentPayment) || (!!tracker && ledgerLines(tracker).length > 0 && invoiceItemsFromLedger(tracker).length === 0);
+
+  if ((!tracker && !currentPayment && daysBetween(dueDate, tenant.moveInDate) < 0) || (includeNext && settled)) {
+    month = nextMonth;
+    dueDate = nextDueDate;
+    currentPayment = paymentFor(month);
+    tracker = trackerRows.find((row) => row.month === month);
+  }
+  dueDate = currentPayment?.dueDate ?? dueDate;
+  const rentAmountToSubmit = !tracker && daysBetween(dueDate, now) <= 3 ? tenant.unit.rentAmount : 0;
+  const rentAmount = isSettled(currentPayment) ? 0 : rentAmountToSubmit;
+  return { bills, month, dueDate, rentAmount, rentAmountToSubmit, currentPayment, settled };
 }
 
 /**

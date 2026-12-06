@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { BillingError } from "@/lib/collections/errors";
+import { tenantPortalBilling } from "@/lib/tenant-bills";
 import { validateProofFile } from "@/lib/storage";
 
 const ALLOWED_METHODS = ["gcash", "maya", "bank", "cash"];
@@ -22,8 +23,11 @@ export async function POST(req: Request) {
     if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
   }
 
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } });
-  if (!tenant) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const billing = await tenantPortalBilling(tenantId);
+  if (!billing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!billing.bills.length && billing.rentAmountToSubmit <= 0) {
+    return NextResponse.json({ error: "There are no bills available to pay right now." }, { status: 400 });
+  }
 
   const { recordTenantPayment, notifyOwnerOfPayment, storeTenantProof } = await import("@/lib/tenant-payments");
   let proofUrl: string | null = null;
@@ -35,7 +39,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "We couldn't upload your proof of payment. Please try again." }, { status: 502 });
     }
   }
-  const payment = await recordTenantPayment(tenantId, { method, proofUrl });
-  await notifyOwnerOfPayment(payment?.id);
-  return NextResponse.json({ success: true, id: payment?.id });
+  try {
+    const payment = await recordTenantPayment(tenantId, { method, proofUrl });
+    await notifyOwnerOfPayment(payment?.id);
+    return NextResponse.json({ success: true, id: payment?.id });
+  } catch (err) {
+    if (err instanceof BillingError) return NextResponse.json({ error: err.message }, { status: err.status });
+    throw err;
+  }
 }

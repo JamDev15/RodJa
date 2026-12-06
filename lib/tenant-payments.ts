@@ -3,20 +3,17 @@
 // page: an earlier submitted or approved payment is never overwritten.
 
 import { prisma } from "@/lib/prisma";
-import { getCurrentMonth } from "@/lib/utils";
-import { dueDateForMonth } from "@/lib/due-dates";
-import { unpaidBills } from "@/lib/tenant-bills";
+import { tenantPortalBilling } from "@/lib/tenant-bills";
+import { invalid } from "@/lib/collections/errors";
 import { sendEmail, emailLayout, escapeHtml, button, APP_URL } from "@/lib/email";
 import { notifyOwner } from "@/lib/owner-notifications";
 import { formatCurrency, getMonthLabel } from "@/lib/utils";
 
-export async function recordTenantPayment(tenantId: string, input: { method: string; proofUrl: string | null; notes?: string | null }) {
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, include: { unit: true } });
-  if (!tenant) return null;
-  const month = getCurrentMonth();
-  // With bills on the Monthly Bill Tracker, the payment is for those (what the
-  // invoice showed); approving it marks them paid. Otherwise it's the rent.
-  const bills = await unpaidBills(tenantId);
+export async function recordTenantPayment(tenantId: string, input: { method: string; proofUrl: string | null; notes?: string | null }, now = new Date()) {
+  const billing = await tenantPortalBilling(tenantId, now);
+  if (!billing) return null;
+  const { bills, month, rentAmountToSubmit, dueDate } = billing;
+  if (bills.length === 0 && rentAmountToSubmit <= 0) throw invalid("There are no bills available to pay right now.");
   const fromBills = bills.length > 0
     ? {
         amount: Math.round(bills.reduce((s, b) => s + b.total, 0) * 100) / 100,
@@ -25,7 +22,7 @@ export async function recordTenantPayment(tenantId: string, input: { method: str
         waterAmount: bills.reduce((s, b) => s + b.water, 0) || null,
         ledgerIds: bills.map((b) => b.ledgerId),
       }
-    : {};
+    : { amount: rentAmountToSubmit };
   const data = { status: "submitted", proofUrl: input.proofUrl, method: input.method, notes: input.notes || null, ...fromBills };
 
   // Fill in this month's unpaid placeholder (created by reminders) if there is one…
@@ -37,7 +34,7 @@ export async function recordTenantPayment(tenantId: string, input: { method: str
 
   // …otherwise add a new payment, keeping earlier ones as they are.
   return prisma.payment.create({
-    data: { tenantId, amount: tenant.unit.rentAmount, month, dueDate: bills[0]?.dueDate ?? dueDateForMonth(month, tenant.dueDay), ...data },
+    data: { tenantId, month, dueDate: bills[0]?.dueDate ?? dueDate, ...data },
   });
 }
 
