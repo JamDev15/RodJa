@@ -1,7 +1,8 @@
 // One-step setup of bill reminders as automations: for each bill (rent,
 // electricity, water) a reminder N days before the due date, one on the due
-// date, and optionally one N days after (still unpaid). Re-running updates
-// the same automations instead of adding duplicates.
+// date, and optionally one every N days after it until paid. Every reminder
+// also lists bills still unpaid from earlier months. Re-running updates the
+// same automations instead of adding duplicates.
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +19,7 @@ export interface BillReminderSetup {
   /** 0 = no "before" reminder */
   daysBefore: number;
   onDue: boolean;
-  /** 0 = no overdue reminder */
+  /** 0 = no overdue reminder; otherwise repeat every N days until paid */
   daysAfter: number;
   channels: AutomationChannel[];
   /** Also email/push the owner. */
@@ -37,19 +38,19 @@ function rules(b: ReminderBill, s: BillReminderSetup) {
     name: `${n} — ${s.daysBefore} day${s.daysBefore === 1 ? "" : "s"} before due`,
     trigger: "before_due", offsetDays: s.daysBefore,
     subject: `${n} reminder: {{amount_due}} due on {{due_date}}`,
-    message: `Hi {{first_name}}! Friendly reminder that your ${l} of {{amount_due}} is due on {{due_date}}.${PAY}`,
+    message: `Hi {{first_name}}! Friendly reminder that your ${l} of {{amount_due}} is due on {{due_date}}.{{previous_unpaid_line}}${PAY}`,
   });
   if (s.onDue) out.push({
     name: `${n} — due today`,
     trigger: "on_due", offsetDays: 0,
     subject: `${n} due today: {{amount_due}}`,
-    message: `Hi {{first_name}}! Your ${l} of {{amount_due}} is due today ({{due_date}}).${PAY}`,
+    message: `Hi {{first_name}}! Your ${l} of {{amount_due}} is due today ({{due_date}}).{{previous_unpaid_line}}${PAY}`,
   });
   if (s.daysAfter > 0) out.push({
-    name: `${n} — ${s.daysAfter} day${s.daysAfter === 1 ? "" : "s"} overdue`,
-    trigger: "after_due", offsetDays: s.daysAfter,
-    subject: `${n} overdue: {{amount_due}}`,
-    message: `Hi {{first_name}}, your ${l} of {{amount_due}} was due on {{due_date}} and is still unpaid. Please settle it as soon as you can.${PAY}`,
+    name: `${n} — every ${s.daysAfter} day${s.daysAfter === 1 ? "" : "s"} overdue until paid`,
+    trigger: "every_after_due", offsetDays: s.daysAfter,
+    subject: `${n} overdue: {{total_due}} unpaid`,
+    message: `Hi {{first_name}}, your ${l} of {{amount_due}} was due on {{due_date}} and is still unpaid.{{previous_unpaid_line}} Please settle it as soon as you can.${PAY}`,
   });
   return out;
 }
@@ -63,6 +64,14 @@ export async function setupBillReminders(accountId: string, s: BillReminderSetup
 
   const saved: string[] = [];
   for (const bill of s.bills) {
+    // Overdue reminders now repeat until paid: retire this bill's older
+    // one-time and repeating overdue reminders so tenants don't get two.
+    if (s.daysAfter > 0) {
+      await prisma.automation.updateMany({
+        where: { accountId, billType: bill, trigger: { in: ["after_due", "every_after_due"] }, name: { startsWith: `${NAME[bill]} — ` }, isActive: true },
+        data: { isActive: false },
+      });
+    }
     for (const r of rules(bill, s)) {
       const data = {
         name: r.name, trigger: r.trigger, offsetDays: r.offsetDays, subject: r.subject, message: r.message,

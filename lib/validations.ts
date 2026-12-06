@@ -235,7 +235,7 @@ export const automationSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
     isActive: z.boolean().optional(),
-    trigger: z.enum(["before_due", "on_due", "after_due", "day_of_month", "lease_end"]),
+    trigger: z.enum(["before_due", "on_due", "after_due", "every_after_due", "day_of_month", "lease_end"]),
     offsetDays: z.coerce.number().int().min(0).max(365),
     audience: z.enum(["tenant", "owner", "both"]),
     channels: z.array(z.enum(["email", "sms", "in_app", "push"])).min(1, "Pick at least one channel"),
@@ -247,6 +247,7 @@ export const automationSchema = z
     billType: z.enum(["all", "rent", "electric", "water", "other"]).optional(),
   })
   .refine((d) => !d.tenantIds || d.tenantIds.length > 0, { message: "Pick at least one tenant, or choose All tenants", path: ["tenantIds"] })
+  .refine((d) => d.trigger !== "every_after_due" || (d.offsetDays >= 1 && d.offsetDays <= 60), { message: "Repeat every 1 to 60 days", path: ["offsetDays"] })
   .refine((d) => d.trigger !== "day_of_month" || (d.offsetDays >= 1 && d.offsetDays <= 31), {
     message: "Day of month must be between 1 and 31",
     path: ["offsetDays"],

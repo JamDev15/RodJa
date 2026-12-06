@@ -25,7 +25,7 @@ export function BillReminderSetup({ smsConfigured, builtInOn }: { smsConfigured:
   const [bills, setBills] = useState<string[]>(["rent"]);
   const [daysBefore, setDaysBefore] = useState("3");
   const [onDue, setOnDue] = useState(true);
-  const [overdue, setOverdue] = useState(false);
+  const [overdue, setOverdue] = useState(true);
   const [daysAfter, setDaysAfter] = useState("3");
   const [channels, setChannels] = useState<string[]>(["email", "in_app"]);
   const [alsoOwner, setAlsoOwner] = useState(false);
@@ -68,7 +68,7 @@ export function BillReminderSetup({ smsConfigured, builtInOn }: { smsConfigured:
           <div>
             <h2 className="font-semibold text-th-ink">Bill reminders</h2>
             <p className="text-sm text-th-muted">
-              Remind tenants about rent, electricity and water before the due date and on the day. Their due date comes from each tenant&apos;s
+              Remind tenants about rent, electricity and water before the due date, on the day, and every few days after until they pay. Their due date comes from each tenant&apos;s
               due day (moved in Nov 2, due every 2nd: reminders on Nov 29 and Dec 2).
             </p>
           </div>
@@ -100,12 +100,14 @@ export function BillReminderSetup({ smsConfigured, builtInOn }: { smsConfigured:
               </label>
               <label className="flex items-center gap-2 rounded-lg border border-th-line bg-th-surface px-3 py-2 text-sm text-th-ink">
                 <input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} />
-                <Input aria-label="Days after the due date" type="number" min={1} max={60} value={daysAfter} disabled={!overdue} onChange={(e) => setDaysAfter(e.target.value)} className="h-8 w-16" />
-                days overdue
+                Every
+                <Input aria-label="Repeat every this many days after the due date" type="number" min={1} max={60} value={daysAfter} disabled={!overdue} onChange={(e) => setDaysAfter(e.target.value)} className="h-8 w-16" />
+                days after, until paid
               </label>
             </div>
             <p className="text-xs text-th-faint">
-              Example, due Dec 2: {[n > 0 ? shift(-n) : null, onDue ? "Dec 2" : null, overdue && Number(daysAfter) > 0 ? `${shift(Number(daysAfter))} if still unpaid` : null].filter(Boolean).join(", ") || "nothing"}. Only sent while the bill is unpaid.
+              Example, due Dec 2: {[n > 0 ? shift(-n) : null, onDue ? "Dec 2" : null, overdue && Number(daysAfter) > 0 ? `then ${shift(Number(daysAfter))}, ${shift(2 * Number(daysAfter))}, ${shift(3 * Number(daysAfter))}… while still unpaid` : null].filter(Boolean).join(", ") || "nothing"}.
+              Reminders stop as soon as the bill is paid. If it&apos;s still unpaid when next month&apos;s bill comes, next month&apos;s reminders list it too (&quot;Still unpaid from before…&quot;) with the total.
             </p>
           </div>
 
