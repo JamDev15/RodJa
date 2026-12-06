@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Pencil, Trash2, X } from "lucide-react";
+import { Pencil, Search, Trash2, X } from "lucide-react";
+import { matchesTenant, searchWords } from "@/lib/tenant-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
@@ -10,6 +11,8 @@ export interface TenantRow {
   id: string;
   name: string;
   unit: string;
+  unitNumber: string;
+  propertyName: string;
   phone: string;
   moveIn: string;
   isActive: boolean;
@@ -17,7 +20,10 @@ export interface TenantRow {
 }
 
 /** Tenants list with an Edit mode: tick tenants, then delete them together (they go to Deleted tenants). */
-export function TenantsTable({ rows }: { rows: TenantRow[] }) {
+export function TenantsTable({ rows: allRows }: { rows: TenantRow[] }) {
+  const [q, setQ] = useState("");
+  const words = searchWords(q);
+  const rows = words.length ? allRows.filter((r) => matchesTenant(words, r)) : allRows;
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -29,11 +35,11 @@ export function TenantsTable({ rows }: { rows: TenantRow[] }) {
       else n.add(id);
       return n;
     });
-  const allPicked = rows.length > 0 && picked.size === rows.length;
+  const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.id));
   const stop = () => { setEditing(false); setPicked(new Set()); };
 
   async function remove() {
-    const names = rows.filter((r) => picked.has(r.id)).map((r) => r.name);
+    const names = allRows.filter((r) => picked.has(r.id)).map((r) => r.name);
     if (!window.confirm(`Delete ${names.length} tenant${names.length > 1 ? "s" : ""}?\n\n${names.join("\n")}\n\nThey move to Deleted tenants (bills, payments and contracts are kept) and can be restored.`)) return;
     setBusy(true);
     try {
@@ -50,6 +56,7 @@ export function TenantsTable({ rows }: { rows: TenantRow[] }) {
 
   return (
     <div className="space-y-2">
+      <SearchBox value={q} onChange={setQ} placeholder="Search room (e.g. room 1), tenant name or phone" />
       <div className="flex flex-wrap items-center justify-end gap-2">
         {editing ? (
           <>
@@ -81,6 +88,9 @@ export function TenantsTable({ rows }: { rows: TenantRow[] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-th-line">
+            {rows.length === 0 && (
+              <tr><td colSpan={editing ? 7 : 6} className="py-8 text-center text-th-faint">No tenant matches &quot;{q}&quot;</td></tr>
+            )}
             {rows.map((t) => (
               <tr
                 key={t.id}
@@ -115,6 +125,28 @@ export function TenantsTable({ rows }: { rows: TenantRow[] }) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Search input with a clear button, used above the tenant list. */
+export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <div className="relative">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-th-faint" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label="Search tenants"
+        className="w-full rounded-lg border border-th-line bg-th-surface py-2 pl-9 pr-9 text-base text-th-ink placeholder:text-th-faint focus:border-th-accent focus:outline-none sm:text-sm"
+      />
+      {value && (
+        <button type="button" onClick={() => onChange("")} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-th-faint hover:text-th-ink">
+          <X className="h-4 w-4" />
+        </button>
+      )}
     </div>
   );
 }

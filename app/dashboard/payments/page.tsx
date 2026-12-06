@@ -1,16 +1,20 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getMonthLabel } from "@/lib/utils";
+import { Search } from "lucide-react";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { ApprovePaymentButton } from "./approve-button";
 import Link from "next/link";
+import { matchesTenant, searchWords } from "@/lib/tenant-search";
 
 export default async function PaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; status?: string }>;
+  searchParams: Promise<{ month?: string; status?: string; q?: string }>;
 }) {
-  const { month: qMonth, status: qStatus } = await searchParams;
+  const { month: qMonth, status: qStatus, q: qRaw } = await searchParams;
+  const q = (qRaw ?? "").trim().slice(0, 80);
+  const words = searchWords(q);
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
   // Every month by default, so a tenant's payment shows up whatever month it's for.
@@ -28,23 +32,38 @@ export default async function PaymentsPage({
         tenant: { include: { unit: { include: { property: true } } } },
       },
       orderBy: { createdAt: "desc" },
-      take: 300,
+      // A search looks further back so older payments of that room/tenant show.
+      take: words.length ? 3000 : 300,
     }),
     prisma.payment.count({ where: { ...mine, status: "submitted" } }),
   ]);
   // Payments waiting for approval first, then newest first.
-  const payments = [...rows.filter((p) => p.status === "submitted"), ...rows.filter((p) => p.status !== "submitted")];
+  const found = words.length
+    ? rows.filter((p) => matchesTenant(words, { name: p.tenant.name, phone: p.tenant.phone, unitNumber: p.tenant.unit.unitNumber, propertyName: p.tenant.unit.property.name }))
+    : rows;
+  const payments = [...found.filter((p) => p.status === "submitted"), ...found.filter((p) => p.status !== "submitted")];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Payments</h1>
-          <p className="text-th-muted text-sm mt-1">{payments.length} records · {month ? getMonthLabel(month) : "all months"}</p>
+          <p className="text-th-muted text-sm mt-1">{payments.length} records · {month ? getMonthLabel(month) : "all months"}{q ? ` · matching "${q}"` : ""}</p>
         </div>
         {/* Filters */}
         <div className="flex gap-2">
           <form className="flex flex-wrap gap-2">
+            <div className="relative min-w-0 basis-full sm:basis-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-th-faint" />
+              <input
+                type="search"
+                name="q"
+                defaultValue={q}
+                placeholder="Room 1, tenant name or phone"
+                aria-label="Search payments by room or tenant"
+                className="w-full rounded-lg border border-th-line bg-th-surface py-2 pl-9 pr-3 text-base sm:text-sm text-th-ink placeholder:text-th-faint focus:border-th-accent focus:outline-none"
+              />
+            </div>
             <input
               type="month"
               name="month"
@@ -64,9 +83,9 @@ export default async function PaymentsPage({
               <option value="waived">Waived</option>
             </select>
             <button type="submit" className="rounded-lg bg-th-brand px-4 py-2 text-sm text-th-on-brand hover:bg-th-brand-hover">
-              Filter
+              Search
             </button>
-            {(month || qStatus) && (
+            {(month || qStatus || q) && (
               <Link href="/dashboard/payments" className="rounded-lg border border-th-line px-4 py-2 text-sm text-th-muted hover:text-th-ink">
                 Show all
               </Link>
@@ -102,7 +121,7 @@ export default async function PaymentsPage({
           </thead>
           <tbody className="divide-y divide-th-line">
             {payments.length === 0 && (
-              <tr><td colSpan={7} className="text-center text-th-faint py-8">No payments found</td></tr>
+              <tr><td colSpan={7} className="text-center text-th-faint py-8">{q ? `No payments match "${q}"` : "No payments found"}</td></tr>
             )}
             {payments.map((p) => (
               <tr key={p.id} className="hover:bg-th-raised transition-colors">
