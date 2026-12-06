@@ -11,8 +11,9 @@ import type { PaymentMethodView } from "@/lib/payment-methods";
 
 interface PaymentInfo {
   rentAmount: number;
-  state?: "owed" | "waiting" | "paid";
+  state?: "owed" | "waiting" | "upcoming" | "paid";
   bills?: { month: string; items: { label: string; amount: number }[]; total: number; dueDate: string; invoiceUrl: string | null }[];
+  canSubmit?: boolean;
   currentPayment: { id: string; status: string; month: string } | null;
   account: { gcashNumber: string | null; mayaNumber: string | null; bankDetails: string | null };
   methods?: PaymentMethodView[];
@@ -75,21 +76,24 @@ export function TenantPayForm() {
 
   // Nothing owed (all paid) or a payment already waiting: no upload form,
   // unless the tenant chooses to send another payment (e.g. paying ahead).
-  if (info && (info.state === "paid" || info.state === "waiting") && !payAnyway) {
-    const paid = info.state === "paid";
+  const hasBillToPay = !!info?.canSubmit;
+  if (info && (info.state === "upcoming" || (info.state !== "owed" && (!payAnyway || !hasBillToPay)))) {
+    const noBalance = info.state !== "waiting";
     return (
       <div className="space-y-5">
         <div className="flex flex-col items-center rounded-xl border border-th-line bg-th-surface px-5 py-10 text-center">
-          <CheckCircle className={`h-14 w-14 ${paid ? "text-th-paid" : "text-th-due"}`} />
-          <h1 className="mt-3 text-xl font-bold text-th-ink">{paid ? "You're all paid up" : "Payment waiting for approval"}</h1>
+          <CheckCircle className={`h-14 w-14 ${noBalance ? "text-th-paid" : "text-th-due"}`} />
+          <h1 className="mt-3 text-xl font-bold text-th-ink">{info.state === "paid" ? "You’re all paid up" : noBalance ? "Nothing to pay right now" : "Payment waiting for approval"}</h1>
           <p className="mt-1 max-w-sm text-sm text-th-muted">
-            {paid
-              ? "There's nothing to pay right now. Your next bills will show here when your landlord sends them."
+            {noBalance
+              ? "Your rent bill will appear here three days before its due date."
               : "Your landlord is checking your payment. You'll see it on your Home page once it's approved."}
           </p>
-          <button type="button" onClick={() => setPayAnyway(true)} className="mt-4 text-xs text-th-accent underline">
-            Paying ahead or something else? Send a payment
-          </button>
+          {hasBillToPay && (
+            <button type="button" onClick={() => setPayAnyway(true)} className="mt-4 text-xs text-th-accent underline">
+              Send another payment
+            </button>
+          )}
         </div>
         <PaymentHistory info={info} />
       </div>
@@ -104,7 +108,7 @@ export function TenantPayForm() {
       </div>
 
       {/* Amount */}
-      {info && (
+      {info && (info.rentAmount > 0 || !!info.bills?.length) && (
         <div className="rounded-xl border border-th-line bg-th-surface p-4 text-center">
           <p className="text-xs text-th-faint mb-1">Amount to Pay</p>
           <p className="text-3xl font-bold text-th-ink">{formatCurrency(info.bills?.length ? info.bills.reduce((s, b) => s + b.total, 0) : info.rentAmount)}</p>
@@ -161,7 +165,7 @@ export function TenantPayForm() {
           </label>
         </div>
 
-        <Button type="submit" className="w-full" disabled={loading || !file}>
+        <Button type="submit" className="w-full" disabled={loading || !file || !hasBillToPay}>
           {loading ? "Submitting..." : "Submit Payment Proof"}
         </Button>
       </form>

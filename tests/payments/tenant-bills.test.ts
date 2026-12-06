@@ -21,7 +21,8 @@ function run() {
   let tp: typeof import("@/lib/tenant-payments");
   const tag = `tb${Date.now().toString(36)}`;
   let tenantId: string, noBills: string;
-  const month = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 7);
+  const now = new Date("2027-03-05T01:00:00Z");
+  const month = "2027-03";
 
   before(async () => {
     prisma = (await import("@/lib/prisma")).prisma;
@@ -42,26 +43,45 @@ function run() {
 
   describe("tenant portal bills", () => {
     test("the portal shows the invoice's lines and total", async () => {
-      const bills = await tb.unpaidBills(tenantId);
+      const bills = await tb.unpaidBills(tenantId, now);
       assert.equal(bills.length, 1);
       assert.deepEqual(bills[0].items.map((i) => [i.label, i.amount]), [["Rent", 7000], ["Electricity", 100], ["Water", 100], ["Previous unpaid balance", 50]]);
       assert.equal(bills[0].total, 7250);
     });
 
     test("the tenant's payment is for the bills, and approving it marks them paid", async () => {
-      const p = await tp.recordTenantPayment(tenantId, { method: "gcash", proofUrl: "proof" });
+      const p = await tp.recordTenantPayment(tenantId, { method: "gcash", proofUrl: "proof" }, now);
       assert.equal(p?.amount, 7250);
       assert.deepEqual([p?.rentAmount, p?.electricAmount, p?.waterAmount], [7000, 100, 100]);
       assert.equal(Array.isArray(p?.ledgerIds) && p.ledgerIds.length, 1);
       assert.equal(await tb.settleLedgers(tenantId, p?.ledgerIds), 1);
-      assert.deepEqual(await tb.unpaidBills(tenantId), [], "nothing left to pay");
+      assert.deepEqual(await tb.unpaidBills(tenantId, now), [], "nothing left to pay");
       const l = await prisma.monthlyLedger.findFirstOrThrow({ where: { tenantId, month } });
       assert.deepEqual([l.rentPaid, l.electricPaid, l.waterPaid, l.balancePaid], [true, true, true, true]);
       assert.equal(await tb.settleLedgers(tenantId, p?.ledgerIds), 0, "approving twice changes nothing");
     });
 
+    test("paid-deposit tenants see rent only within three Manila calendar days of the due date", async () => {
+      await prisma.tenant.update({ where: { id: noBills }, data: { depositPaid: true, dueDay: 15 } });
+      const before = new Date("2027-07-11T15:59:59Z");
+      const opens = new Date("2027-07-11T16:00:00Z");
+      const early = await tb.tenantPortalBilling(noBills, before);
+      assert.equal(early?.rentAmount, 0);
+      assert.equal(early?.rentAmountToSubmit, 0);
+      await assert.rejects(tp.recordTenantPayment(noBills, { method: "gcash", proofUrl: "early" }, before), /no bills available/i);
+      assert.equal((await tb.tenantPortalBilling(noBills, opens))?.rentAmount, 5000);
+
+      const row = await prisma.monthlyLedger.create({ data: { tenantId: noBills, month: "2027-07", rentAmount: 5000, waterAmount: 100 } });
+      assert.equal((await tb.tenantPortalBilling(noBills, before))?.bills.length, 0);
+      const visible = await tb.tenantPortalBilling(noBills, opens);
+      assert.deepEqual(visible?.bills.map((bill) => [bill.ledgerId, bill.total]), [[row.id, 5100]]);
+      assert.equal((await prisma.tenant.findUniqueOrThrow({ where: { id: noBills } })).depositPaid, true);
+      await prisma.monthlyLedger.delete({ where: { id: row.id } });
+      await prisma.tenant.update({ where: { id: noBills }, data: { dueDay: 5 } });
+    });
+
     test("without tracker bills, a payment is still the rent", async () => {
-      const p = await tp.recordTenantPayment(noBills, { method: "gcash", proofUrl: "proof" });
+      const p = await tp.recordTenantPayment(noBills, { method: "gcash", proofUrl: "proof" }, now);
       assert.equal(p?.amount, 5000);
       assert.equal(p?.ledgerIds, null);
     });
