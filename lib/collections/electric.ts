@@ -347,7 +347,15 @@ export async function submitElectricBill(actor: Actor, propertyId: string, input
       const amount = electricBillRoomCentavos(usage.mul(1000).toNumber(), rateUnits);
       if (amount == null) throw invalid(`Room ${room.unitNumber}: the charge exceeds the supported amount`);
       if (!chargeProposalId) {
-        results.push({ unitNumber: room.unitNumber, tenantName: room.tenantName, usage: usage.toString(), amountCentavos: 0, charged: false, note: "No usage" });
+        const note = reading.isMeterReset ? "Meter baseline recorded" : "No usage";
+        await tx.electricCharge.create({
+          data: {
+            accountId: property.accountId, propertyId, unitId: r.unitId, readingId: reading.id,
+            billId: bill.id, usage, rate, amountCentavos: 0, status: "REJECTED",
+            decidedBy: actor.id, decidedAt: new Date(), decisionNote: note,
+          },
+        });
+        results.push({ unitNumber: room.unitNumber, tenantName: room.tenantName, usage: usage.toString(), amountCentavos: 0, charged: false, note });
         continue;
       }
       const proposal = await tx.electricCharge.findUniqueOrThrow({ where: { id: chargeProposalId } });

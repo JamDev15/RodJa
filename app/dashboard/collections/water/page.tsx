@@ -3,25 +3,29 @@ import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/collections/action-form";
 import { Money, Pill, Section, SubNav } from "@/components/collections/bits";
 import { PropertyPicker } from "@/components/collections/property-picker";
+import { UtilityHistoryDownloads, UtilityHistoryPagination, utilityHistoryPage } from "@/components/collections/utility-history-downloads";
 import { MonthlyWaterEntry } from "@/components/collections/monthly-water-entry";
 import { waterReadingSource } from "@/lib/collections/monthly-water";
 import { waterCharge } from "@/lib/collections/water-billing-math";
-import { formatDateOnly, fromDbDate, todayIn } from "@/lib/collections/calendar";
+import { formatDateOnly, formatMonth, fromDbDate, todayIn } from "@/lib/collections/calendar";
 import { meterEntryView } from "@/lib/collections/meters";
 import { adminPageContext } from "@/lib/collections/page-context";
 import { getProfile } from "@/lib/collections/profile";
 import { prisma } from "@/lib/prisma";
 
-export default async function WaterPage({ searchParams }: { searchParams: Promise<{ propertyId?: string }> }) {
+export default async function WaterPage({ searchParams }: { searchParams: Promise<{ propertyId?: string; historyPage?: string }> }) {
   const sp = await searchParams;
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");
   const profile = await getProfile(propertyId);
   const view = await meterEntryView(actor, propertyId);
-  const [proposals, readings] = await Promise.all([
+  const historyPage = utilityHistoryPage(sp.historyPage);
+  const pageSize = 60;
+  const [proposals, readingPage] = await Promise.all([
     prisma.waterExcessProposal.findMany({ where: { propertyId }, include: { reading: { include: { unit: { select: { unitNumber: true } } } } }, orderBy: { createdAt: "desc" }, take: 50 }),
-    prisma.meterReading.findMany({ where: { propertyId }, include: { unit: { select: { unitNumber: true } } }, orderBy: [{ readingDate: "desc" }, { createdAt: "desc" }], take: 60 }),
+    prisma.meterReading.findMany({ where: { propertyId }, include: { unit: { select: { unitNumber: true } } }, orderBy: [{ readingDate: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: (historyPage - 1) * pageSize, take: pageSize + 1 }),
   ]);
+  const readings = readingPage.slice(0, pageSize);
   const tenantNames = new Map((await prisma.tenant.findMany({ where: { id: { in: proposals.map((p) => p.tenantId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]));
   const monthlyCharges = await prisma.charge.findMany({
     where: { accountId: actor.accountId, propertyId, sourceKey: { in: readings.filter((r) => r.billingMonth).map((r) => waterReadingSource(r.id)) } },
@@ -41,12 +45,66 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
           <h1 className="text-2xl font-bold text-th-ink">Water meters</h1>
           <p className="text-sm text-th-muted">Save metered charges to the Water column of the tenant’s Monthly Bill Tracker.</p>
         </div>
-        <PropertyPicker properties={properties} value={propertyId} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="#water-reading-history" className="text-sm font-medium text-th-accent hover:underline">Saved readings</Link>
+          <PropertyPicker properties={properties} value={propertyId} />
+        </div>
       </div>
       <SubNav propertyId={propertyId} active="water" />
 
       <Section title="Monthly readings">
         <MonthlyWaterEntry key={propertyId} view={view} today={todayIn(profile?.timezone ?? "Asia/Manila")} statementEnabled={!!profile?.enabled} />
+      </Section>
+
+      <Section title="Saved water readings" id="water-reading-history" action={<UtilityHistoryDownloads propertyId={propertyId} utility="water" />}>
+        <p className="text-sm text-th-muted">Downloads include all months.</p>
+        {readings.length === 0 && <p className="text-sm text-th-muted">{historyPage === 1 ? "No water readings saved yet." : "No readings on this page."}</p>}
+        <div className="overflow-x-auto rounded-xl border border-th-line">
+          <table className="w-full min-w-[780px] text-sm">
+            <thead>
+              <tr className="border-b border-th-line bg-th-surface text-left text-th-muted">
+                <th className="px-3 py-2 font-medium">Date</th><th className="px-3 py-2 font-medium">Room</th><th className="px-3 py-2 font-medium">Meter</th>
+                <th className="px-3 py-2 text-right font-medium">Previous</th><th className="px-3 py-2 text-right font-medium">Present</th>
+                <th className="px-3 py-2 text-right font-medium">Usage</th><th className="px-3 py-2 text-right font-medium">Rate</th>
+                <th className="px-3 py-2 text-right font-medium">Amount</th><th className="px-3 py-2 font-medium">Billing</th>
+                <th className="px-3 py-2 font-medium"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {readings.map((r) => {
+                const charge = chargesByReading.get(r.id);
+                const trackerTenantId = r.trackerLedgerId ? trackerTenants.get(r.trackerLedgerId) : undefined;
+                const amount = r.usage != null && r.rateCentavos != null ? waterCharge(r.usage.mul(1000).toNumber(), r.rateCentavos) : null;
+                return (
+                  <tr key={r.id} id={`water-reading-${r.id}`} className={`border-b border-th-line last:border-0 ${r.status === "VOID" ? "text-th-faint line-through" : "text-th-ink"}`}>
+                    <td className="px-3 py-2">{formatDateOnly(fromDbDate(r.readingDate))}{r.billingMonth && <div className="text-xs text-th-muted">{formatMonth(r.billingMonth)} bill</div>}</td>
+                    <td className="px-3 py-2">{r.unit.unitNumber}</td>
+                    <td className="px-3 py-2">{r.meterId}{r.isMeterReset ? " (new baseline)" : ""}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.previousValue?.toString() ?? (r.usage != null ? r.value.minus(r.usage).toString() : "—")}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.value.toString()}</td>
+                    <td className={`px-3 py-2 text-right tabular-nums ${r.overAllowance ? "font-semibold text-th-due" : ""}`}>{r.usage == null ? "—" : `${r.usage} ${view.unitLabel}`}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.rateCentavos == null ? "—" : <><Money c={r.rateCentavos} />/{view.unitLabel}</>}</td>
+                    <td className="px-3 py-2 text-right font-medium tabular-nums">{amount == null ? "—" : <Money c={amount} />}</td>
+                    <td className="px-3 py-2">
+                      {trackerTenantId
+                        ? <Link className="text-th-accent underline" href={`/dashboard/tenants/${trackerTenantId}#monthly-bill-tracker`}>On Monthly Bill Tracker</Link>
+                        : charge?.statementId
+                          ? <Link className="text-th-accent underline" href={`/dashboard/collections/statements/${charge.statementId}`}>{charge.status === "DRAFT" ? "On draft statement" : "On issued statement"}</Link>
+                          : r.billingNote ?? (r.trackerLedgerId ? "Tracker row removed." : r.billingMonth && r.status === "ACTIVE" ? "Charge removed from draft." : null)}
+                    </td>
+                    <td className="px-3 py-2">
+                      {r.status === "ACTIVE" && !charge && !r.trackerLedgerId && (
+                        <ActionForm url={`/api/collections/readings/${r.id}`} toggleLabel="Void" fields={[{ name: "reason", label: "Reason", type: "text", required: true }]} submitLabel="Void reading" variant="outline" successMessage="Reading voided" />
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <UtilityHistoryPagination page={historyPage} hasOlder={readingPage.length > pageSize}
+          href={(page) => `/dashboard/collections/water?propertyId=${encodeURIComponent(propertyId)}&historyPage=${page}#water-reading-history`} />
       </Section>
 
       <Section title="Proposed excess charges">
@@ -75,47 +133,6 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
         </div>
       </Section>
 
-      <Section title="Reading history">
-        <div className="overflow-x-auto rounded-xl border border-th-line">
-          <table className="w-full min-w-[560px] text-sm">
-            <thead>
-              <tr className="border-b border-th-line bg-th-surface text-left text-th-muted">
-                <th className="px-3 py-2 font-medium">Date</th><th className="px-3 py-2 font-medium">Room</th><th className="px-3 py-2 font-medium">Meter</th>
-                <th className="px-3 py-2 text-right font-medium">Reading</th><th className="px-3 py-2 text-right font-medium">Usage</th><th className="px-3 py-2 font-medium">Billing</th><th className="px-3 py-2 font-medium"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {readings.map((r) => {
-                const charge = chargesByReading.get(r.id);
-                const trackerTenantId = r.trackerLedgerId ? trackerTenants.get(r.trackerLedgerId) : undefined;
-                const amount = r.usage != null && r.rateCentavos != null ? waterCharge(r.usage.mul(1000).toNumber(), r.rateCentavos) : null;
-                return (
-                  <tr key={r.id} className={`border-b border-th-line last:border-0 ${r.status === "VOID" ? "text-th-faint line-through" : "text-th-ink"}`}>
-                    <td className="px-3 py-2">{formatDateOnly(fromDbDate(r.readingDate))}{r.billingMonth && <div className="text-xs text-th-muted">Billing month {r.billingMonth}</div>}</td>
-                    <td className="px-3 py-2">{r.unit.unitNumber}</td>
-                    <td className="px-3 py-2">{r.meterId}{r.isMeterReset ? " (new baseline)" : ""}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.previousValue != null && `${r.previousValue} → `}{r.value.toString()}</td>
-                    <td className={`px-3 py-2 text-right tabular-nums ${r.overAllowance ? "font-semibold text-th-due" : ""}`}>{r.usage?.toString() ?? "—"}</td>
-                    <td className="px-3 py-2">
-                      {r.rateCentavos != null && <div><Money c={r.rateCentavos} />/{view.unitLabel}{amount != null && <> · <Money c={amount} /></>}</div>}
-                      {trackerTenantId
-                        ? <Link className="text-th-accent underline" href={`/dashboard/tenants/${trackerTenantId}#monthly-bill-tracker`}>On Monthly Bill Tracker</Link>
-                        : charge?.statementId
-                          ? <Link className="text-th-accent underline" href={`/dashboard/collections/statements/${charge.statementId}`}>{charge.status === "DRAFT" ? "On draft statement" : "On issued statement"}</Link>
-                          : r.billingNote ?? (r.trackerLedgerId ? "Tracker row removed." : r.billingMonth && r.status === "ACTIVE" ? "Charge removed from draft." : null)}
-                    </td>
-                    <td className="px-3 py-2">
-                      {r.status === "ACTIVE" && !charge && !r.trackerLedgerId && (
-                        <ActionForm url={`/api/collections/readings/${r.id}`} toggleLabel="Void" fields={[{ name: "reason", label: "Reason", type: "text", required: true }]} submitLabel="Void reading" variant="outline" successMessage="Reading voided" />
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Section>
     </div>
   );
 }

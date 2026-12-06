@@ -286,6 +286,51 @@ function run() {
       assert.equal(await prisma.charge.count({ where: { propertyId: property.id, type: "ELECTRICITY" } }), 0);
     });
 
+    test("history backups retain multiple months for both utilities and enforce property access", async () => {
+      const { utilityHistory } = await import("@/lib/collections/utility-history");
+      const { saveMonthlyWaterReading } = await import("@/lib/collections/monthly-water");
+      const { sheetToCsv, sheetsToXlsx } = await import("@/lib/export/write");
+      const property = await prisma.property.create({ data: { accountId: admin.accountId, name: "Utility history test", address: "Cebu", type: "apartment" } });
+      const room = await prisma.unit.create({ data: { propertyId: property.id, unitNumber: "H-1", rentAmount: 1000 } });
+      const tenant = await prisma.tenant.create({ data: { unitId: room.id, name: "History tenant", phone: `+63918${tag}H`, moveInDate: new Date("2026-10-01T00:00:00+08:00"), portalPin: "x" } });
+      await rooms.updateRoomSettings(admin, room.id, { meterId: "WM-H1" });
+      for (const [month, date, old, current] of [["2026-11", "2026-11-30", "100", "110"], ["2026-12", "2026-12-31", "110", "110"]] as const) {
+        await electric.submitElectricBill(admin, property.id, {
+          billAmount: "500", billKwh: "50", billingMonth: month, readingDate: date, sendEmail: false,
+          rooms: [{ unitId: room.id, oldValue: old, newValue: current }],
+        });
+      }
+      for (const [month, previous, current] of [["2026-11", "24", "27"], ["2026-12", "27", "30"]] as const) {
+        const result = await saveMonthlyWaterReading(admin, { unitId: room.id, billingMonth: month, previous, current, rate: "36" });
+        assert.equal(result.trackerTenantId, tenant.id);
+      }
+
+      const { sheet: electricSheet } = await utilityHistory(admin, property.id, "electric");
+      const electricRows = electricSheet.rows.filter((row) => row.type === "Room reading" && row.billMonth);
+      assert.deepEqual(electricRows.map((row) => [row.billMonth, row.previous, row.current, row.billed]), [
+        ["2026-11", 100, 110, 100], ["2026-12", 110, 110, null],
+      ]);
+      assert.match(electricRows[1].note as string, /No usage/);
+      assert.deepEqual(electricSheet.rows.filter((row) => row.type === "Building bill").map((row) => row.mainBill), [500, 500]);
+      const { sheet: waterSheet } = await utilityHistory(admin, property.id, "water");
+      assert.deepEqual(waterSheet.rows.map((row) => [row.billMonth, row.previous, row.current, row.billed]), [
+        ["2026-11", 24, 27, 108], ["2026-12", 27, 30, 108],
+      ]);
+      for (const sheet of [electricSheet, waterSheet]) {
+        assert.match(sheetToCsv(sheet), /2026-11/);
+        assert.match(sheetToCsv(sheet), /2026-12/);
+        const ExcelJS = (await import("exceljs")).default;
+        const workbook = new ExcelJS.Workbook();
+        const file = await sheetsToXlsx([sheet], { accountName: property.name, period: "All months" });
+        await workbook.xlsx.load(new Uint8Array(file).buffer);
+        const tab = workbook.getWorksheet(sheet.title)!;
+        assert.equal(tab.getRow(2).getCell(2).value, "2026-11");
+        assert.equal(tab.getRow(3).getCell(2).value, "2026-12");
+      }
+      await assert.rejects(utilityHistory(otherAdmin, property.id, "water"), /Property not found/);
+      await assert.rejects(utilityHistory(caretaker, property.id, "electric"), /access/);
+    });
+
     test("turning sub-meter billing off blocks new readings", async () => {
       await profile.upsertProfile(admin, propertyId, { electricSubmeterEnabled: false });
       await assert.rejects(electric.addElectricReading(caretaker, { unitId: units["1"], readingDate: "2027-01-10", value: "1300" }), /turned off/);
