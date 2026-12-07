@@ -6,7 +6,7 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard, Building2, Users, CreditCard,
   Settings, LogOut, ChevronRight, Globe, Home, HelpCircle, Menu, X, ArrowLeft,
-  Zap, FileSignature, ClipboardList, MessagesSquare } from "lucide-react";
+  Zap, FileSignature, ClipboardList, MessagesSquare, BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
 import { useSmartBack } from "@/components/smart-back";
@@ -20,6 +20,8 @@ const navItems: NavItem[] = [
   { href: "/dashboard/properties", label: "Properties", icon: Building2 },
   { href: "/dashboard/tenants", label: "Tenants", icon: Users },
   { href: "/dashboard/payments", label: "Payments", icon: CreditCard, also: ["/dashboard/collections"] },
+  // Money in by month, per-bill pages, exports and the monthly report.
+  { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/operations", label: "Operations", icon: ClipboardList },
   { href: "/dashboard/contracts", label: "Contracts", icon: FileSignature },
   { href: "/dashboard/channels", label: "Channels", icon: MessagesSquare },
