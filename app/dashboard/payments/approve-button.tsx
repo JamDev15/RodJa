@@ -32,7 +32,15 @@ export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount }
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, rejectedReason: rejectReason }),
       });
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          toast({ title: data.error ?? "This payment was already updated", variant: "destructive" });
+          window.location.reload();
+          return;
+        }
+        throw new Error("Failed");
+      }
       toast({
         title: action === "approve" ? "Payment approved!" : "Payment rejected",
         variant: action === "approve" ? "success" : "destructive",

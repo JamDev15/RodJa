@@ -58,6 +58,8 @@ export default async function TenantsPage() {
             id: t.id,
             name: t.name,
             unit: `${t.unit.property.name} – ${t.unit.unitNumber}`,
+            unitNumber: t.unit.unitNumber,
+            propertyName: t.unit.property.name,
             phone: t.phone,
             moveIn: formatDate(t.moveInDate),
             isActive: t.isActive,
