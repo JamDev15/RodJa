@@ -17,8 +17,9 @@ import Link from "next/link";
 const RENT_STATUS = {
   paid: { label: "Paid", cls: "bg-th-paid-soft text-th-paid" },
   waiting: { label: "Waiting approval", cls: "bg-th-due-soft text-th-due" },
-  due: { label: "Not yet paid", cls: "bg-th-raised text-th-muted" },
+  due: { label: "Not paid yet", cls: "bg-th-raised text-th-muted" },
   late: { label: "Late", cls: "bg-th-danger-soft text-th-danger" },
+  partly: { label: "Partly paid", cls: "bg-th-due-soft text-th-due" },
 } as const;
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
@@ -98,19 +99,42 @@ export default async function DashboardPage() {
               : allPayments.some((p) => p.tenantId === t.id && (p.status === "approved" || p.status === "waived"))
                 ? "paid"
                 : "due";
+      // This month's bills from the tracker: amount and whether it's paid.
+      const bill = (amount: number | null | undefined, paid: boolean | undefined, paidAmount: number | null | undefined) => {
+        const a = amount ?? 0;
+        return { amount: a, paid: a > 0 && (paidAmount != null ? paidAmount >= a - 0.004 : !!paid) };
+      };
+      const rentBill = l?.rentAmount != null
+        ? bill(l.rentAmount, l.rentPaid, l.rentPaidAmount)
+        : { amount: t.unit.rentAmount, paid: status === "paid" };
+      const other = bill((l?.otherAmount ?? 0) + (l?.balance ?? 0), l ? (l.otherAmount ? l.otherPaid : true) && (l.balance ? l.balancePaid : true) : false, null);
+      const lines = [rentBill, bill(l?.electricAmount, l?.electricPaid, l?.electricPaidAmount), bill(l?.waterAmount, l?.waterPaid, l?.waterPaidAmount), other];
+      const total = lines.reduce((s, x) => s + x.amount, 0);
+      const unpaid = lines.reduce((s, x) => s + (x.paid ? 0 : x.amount), 0);
       return {
         id: t.id,
         name: t.name,
         unit: `${t.unit.property.name} – ${t.unit.unitNumber}`,
         sortKey: [t.unit.property.name, t.unit.unitNumber.padStart(6, "0")].join("|"),
-        rent: t.unit.rentAmount,
-        thisMonth: l?.rentAmount ?? null,
         dueDay: t.dueDay,
-        status,
+        lines,
+        total,
+        unpaid,
+        // "Paid" only when every bill this month is paid; rent alone isn't enough.
+        status: (status === "waiting" ? "waiting"
+          : total > 0 && unpaid <= 0.004 ? "paid"
+          : status === "late" ? "late"
+          : unpaid < total - 0.004 ? "partly"
+          : "due") as keyof typeof RENT_STATUS,
       };
     })
     .sort((a, b) => a.sortKey.localeCompare(b.sortKey, undefined, { numeric: true }));
-  const rentTotal = rentList.reduce((s, r) => s + r.rent, 0);
+  const sumOf = (i: number) => rentList.reduce((s, r) => s + r.lines[i].amount, 0);
+  const billTotals = {
+    rent: sumOf(0), electric: sumOf(1), water: sumOf(2), other: sumOf(3),
+    total: rentList.reduce((s, r) => s + r.total, 0),
+    unpaid: rentList.reduce((s, r) => s + r.unpaid, 0),
+  };
 
   const pendingRows = openRows.filter((r) => r.status === "pending" || r.status === "submitted");
   const overdueRows = openRows.filter((r) => r.status === "late");
@@ -195,46 +219,72 @@ export default async function DashboardPage() {
         <StatCard title="Active Tenants" value={tenants.length} icon={Users} variant="default" href="/dashboard/tenants" />
       </div>
 
-      {/* Tenants and their rent, at a glance */}
+      {/* Every room's bills this month, at a glance */}
       {rentList.length > 0 && (
         <div>
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold text-th-ink">Tenants &amp; rent</h2>
+            <h2 className="text-lg font-semibold text-th-ink">{getMonthLabel(currentMonth)} bills by room</h2>
             <span className="text-sm text-th-faint">
-              {formatCurrency(rentTotal)} a month · {rentList.length} tenant{rentList.length === 1 ? "" : "s"}
+              {formatCurrency(billTotals.total)} billed · {rentList.length} tenant{rentList.length === 1 ? "" : "s"} · <span className="text-th-paid">✓ paid</span>
             </span>
           </div>
           <div className="rounded-xl border border-th-line overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-th-line bg-th-surface">
+                  <th className="text-left px-4 py-3 text-th-muted font-medium">Room</th>
                   <th className="text-left px-4 py-3 text-th-muted font-medium">Tenant</th>
-                  <th className="text-left px-4 py-3 text-th-muted font-medium">Unit</th>
-                  <th className="text-right px-4 py-3 text-th-muted font-medium">Monthly rent</th>
-                  <th className="text-left px-4 py-3 text-th-muted font-medium hidden md:table-cell">Due</th>
-                  <th className="text-left px-4 py-3 text-th-muted font-medium">{getMonthLabel(currentMonth).split(" ")[0]} rent</th>
+                  <th className="text-right px-4 py-3 text-th-muted font-medium">Rent</th>
+                  <th className="text-right px-4 py-3 text-th-muted font-medium">Electric</th>
+                  <th className="text-right px-4 py-3 text-th-muted font-medium">Water</th>
+                  <th className="text-right px-4 py-3 text-th-muted font-medium">Other</th>
+                  <th className="text-right px-4 py-3 text-th-muted font-medium">Total</th>
+                  <th className="text-left px-4 py-3 text-th-muted font-medium">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-th-line">
                 {rentList.map((r) => (
                   <tr key={r.id} className="hover:bg-th-raised transition-colors">
-                    <td className="px-4 py-3"><Link href={`/dashboard/tenants/${r.id}`} className="font-medium text-th-ink hover:text-th-accent">{r.name}</Link></td>
-                    <td className="px-4 py-3 text-th-muted">{r.unit}</td>
-                    <td className="px-4 py-3 text-right font-medium text-th-ink tabular-nums">
-                      {formatCurrency(r.rent)}
-                      {r.thisMonth != null && Math.abs(r.thisMonth - r.rent) > 0.004 && (
-                        <span className="block text-xs font-normal text-th-faint">this month {formatCurrency(r.thisMonth)}</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-th-muted hidden md:table-cell">every {ordinal(r.dueDay)}</td>
+                    <td className="px-4 py-3 text-th-muted whitespace-nowrap">{r.unit}</td>
                     <td className="px-4 py-3">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${RENT_STATUS[r.status].cls}`}>{RENT_STATUS[r.status].label}</span>
+                      <Link href={`/dashboard/tenants/${r.id}`} className="font-medium text-th-ink hover:text-th-accent">{r.name}</Link>
+                      <span className="block text-xs text-th-faint">due every {ordinal(r.dueDay)}</span>
+                    </td>
+                    {r.lines.map((l, i) => (
+                      <td key={i} className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
+                        {l.amount > 0 ? (
+                          <span className={l.paid ? "text-th-paid" : "text-th-ink"} title={l.paid ? "Paid" : "Not paid yet"}>
+                            {formatCurrency(l.amount)}{l.paid && " ✓"}
+                          </span>
+                        ) : (
+                          <span className="text-th-faint">—</span>
+                        )}
+                      </td>
+                    ))}
+                    <td className="px-4 py-3 text-right font-semibold text-th-ink tabular-nums whitespace-nowrap">
+                      {formatCurrency(r.total)}
+                      {r.unpaid > 0.004 && r.unpaid < r.total - 0.004 && <span className="block text-xs font-normal text-th-due">{formatCurrency(r.unpaid)} left</span>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${RENT_STATUS[r.status].cls}`}>{RENT_STATUS[r.status].label}</span>
                     </td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr className="border-t border-th-line bg-th-surface font-semibold text-th-ink">
+                  <td className="px-4 py-3" colSpan={2}>Total</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(billTotals.rent)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(billTotals.electric)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(billTotals.water)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(billTotals.other)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(billTotals.total)}</td>
+                  <td className="px-4 py-3 text-xs font-normal text-th-faint whitespace-nowrap">{formatCurrency(billTotals.unpaid)} not paid</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
+          <p className="mt-2 text-xs text-th-faint">From each tenant&apos;s Monthly Bill Tracker for {getMonthLabel(currentMonth)}; rent shows the unit&apos;s rent until a bill is added. Green ✓ = paid.</p>
         </div>
       )}
 
