@@ -166,7 +166,8 @@ export function varsFor(account: Account, tenant: TenantFull, automation: Pick<A
     previous_unpaid_line: before.total > 0 ? `\n\nStill unpaid from before: ${beforeList}. Total to pay now: ${peso(now + before.total)}.` : "",
     tenant_name: tenant.name,
     first_name: tenant.name.split(/\s+/)[0] ?? tenant.name,
-    amount_due: peso(amountDueFor(tenant, match.monthKey, bill)),
+    // Nothing billed yet this month but old bills unpaid: say the old amount, not ₱0.
+    amount_due: peso(now > 0.004 ? now : now + before.total),
     bill: BILL_NAMES[bill],
     rent_due: peso(amountDueFor(tenant, match.monthKey, "rent")),
     electric_due: peso(amountDueFor(tenant, match.monthKey, "electric")),
