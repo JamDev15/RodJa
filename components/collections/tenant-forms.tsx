@@ -34,7 +34,7 @@ export function PaymentProofForm({ suggestedCentavos, today }: { suggestedCentav
       const res = await fetch("/api/tenant/billing/payments", { method: "POST", body: form });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setError(data.error ?? "Could not submit");
-      toast({ title: "Payment submitted", description: "It will count toward your balance once it's verified.", variant: "success" });
+      toast({ title: "Thank you for your payment!", variant: "success" });
       (e.target as HTMLFormElement).reset();
       setPreview(null);
       setRequestId(newRequestId());

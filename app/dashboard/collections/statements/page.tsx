@@ -34,7 +34,7 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
     include: { tenant: { select: { name: true, unit: { select: { unitNumber: true } } } }, charges: { select: { amountCentavos: true, status: true } } },
     orderBy: { tenant: { unit: { unitNumber: "asc" } } },
   });
-  const drafts = statements.filter((st) => st.status === "DRAFT");
+  const drafts = statements.filter((st) => st.status === "DRAFT" && (!st.scheduledMonthly || fromDbDate(st.distributeOn) <= today));
   const rows = await Promise.all(
     statements.map(async (st) => {
       if (st.status !== "PUBLISHED") return { st, status: "DRAFT" as string, outstanding: null as number | null };
@@ -49,7 +49,9 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Statements</h1>
-          <p className="text-sm text-th-muted">One statement per occupied room per cycle. Drafts are private until you issue them.</p>
+          <p className="text-sm text-th-muted">{profile.assignedMonthlyStart
+            ? "One statement per tenant per month on their assigned cycle."
+            : "One statement per occupied room per cycle."}</p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />
       </div>

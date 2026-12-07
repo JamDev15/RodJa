@@ -60,6 +60,7 @@ export interface WaterConfig {
 export interface PlanInput {
   cycle: CycleOccurrence;
   monthlyCycleKey: string;
+  assignedMonthly?: boolean;
   recurring: RecurringChargeInput[];
   water: WaterConfig;
   occupantCount: number | null;
@@ -134,7 +135,7 @@ export function planCycleCharges(input: PlanInput): PlanResult {
 
   for (const rc of input.recurring) {
     if (!activeInMonth(rc, month)) continue;
-    const carrierKey = rc.cycleKey ?? input.monthlyCycleKey;
+    const carrierKey = input.assignedMonthly ? cycle.key : rc.cycleKey ?? input.monthlyCycleKey;
 
     if (rc.type === "RENT" && rc.amountBasis !== "PER_CYCLE" && rc.amountBasis !== "MONTHLY_SPLIT") {
       // Never guess whether a rent amount is monthly or per installment.
@@ -142,7 +143,7 @@ export function planCycleCharges(input: PlanInput): PlanResult {
       continue;
     }
 
-    if (rc.frequency === "EVERY_CYCLE") {
+    if (rc.frequency === "EVERY_CYCLE" || (input.assignedMonthly && rc.type === "RENT" && rc.frequency === "MONTHLY")) {
       let amount = rc.amountCentavos;
       let calc: Record<string, unknown> | null = null;
       if (rc.type === "RENT" && rc.amountBasis === "MONTHLY_SPLIT") {
@@ -162,7 +163,7 @@ export function planCycleCharges(input: PlanInput): PlanResult {
         }
       }
       if (amount > 0) {
-        charges.push({ type: rc.type, description: rc.description, amountCentavos: amount, sourceKey: `rc:${rc.id}:${cycle.periodKey}`, sourceId: rc.id, calc });
+        charges.push({ type: rc.type, description: rc.description, amountCentavos: amount, sourceKey: `rc:${rc.id}:${input.assignedMonthly ? month : cycle.periodKey}`, sourceId: rc.id, calc });
       }
       continue;
     }

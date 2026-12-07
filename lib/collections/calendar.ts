@@ -24,6 +24,7 @@ export interface ScheduleConfig {
   generateDaysBefore: number;
   distributeDaysBefore: number;
   dueDaysAfter: number;
+  assignedMonthlyStart?: string | null;
 }
 
 export function todayIn(timezone: string, now: Date = currentTime()): DateOnly {
@@ -149,7 +150,8 @@ export interface CycleSchedule extends CycleOccurrence {
 
 /**
  * Full schedule for one cycle. The service period runs from the cycle date
- * up to the day before the next cycle date. Statement generation,
+ * up to the day before the next cycle date. Assigned monthly cycles use
+ * the same cycle in the following month as the end boundary. Statement generation,
  * distribution and the due date are separate dates, each configurable.
  */
 export function cycleSchedule(cfg: ScheduleConfig, periodKey: string): CycleSchedule | null {
@@ -157,12 +159,15 @@ export function cycleSchedule(cfg: ScheduleConfig, periodKey: string): CycleSche
   if (!parsed) return null;
   const occ = cyclesForMonth(cfg, parsed.month).find((c) => c.key === parsed.key);
   if (!occ) return null;
-  const following = [...cyclesForMonth(cfg, parsed.month), ...cyclesForMonth(cfg, addMonths(parsed.month, 1))]
+  const nextMonth = cyclesForMonth(cfg, addMonths(parsed.month, 1));
+  const assignedMonthly = cfg.assignedMonthlyStart && occ.month >= cfg.assignedMonthlyStart;
+  const following = assignedMonthly ? nextMonth.find((c) => c.key === occ.key)!.cycleDate : [...cyclesForMonth(cfg, parsed.month), ...nextMonth]
     .map((c) => c.cycleDate)
     .filter((d) => d > occ.cycleDate)
     .sort()[0];
   return {
     ...occ,
+    ...(assignedMonthly ? { index: 0, countInMonth: 1 } : {}),
     periodStart: occ.cycleDate,
     periodEnd: addDays(following, -1),
     generateOn: addDays(occ.cycleDate, -cfg.generateDaysBefore),

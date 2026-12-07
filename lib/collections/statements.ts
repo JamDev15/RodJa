@@ -67,8 +67,55 @@ export async function generateForTenant(
   await lockTenant(tx, tenant.id);
   const base = { tenantId: tenant.id, tenantName: tenant.name, unitNumber: tenant.unit.unitNumber };
 
+  const assignedMonthly = !!profile.assignedMonthlyStart;
+  const skipped = (reason: string): TenantGenerationResult => ({
+    ...base, statementId: null, outcome: "unchanged", chargesAdded: 0, notes: [reason],
+  });
+  if (assignedMonthly) {
+    const assignment = await tx.tenant.findUniqueOrThrow({ where: { id: tenant.id }, select: { statementCycleKey: true } });
+    if (s.month < profile.assignedMonthlyStart!) return skipped("Before the first assigned billing month");
+    if (assignment.statementCycleKey !== s.key) return skipped("Tenant is not assigned to this cycle");
+  }
+  const otherCycle = await tx.statement.findFirst({
+    where: {
+      tenantId: tenant.id, billingMonth: s.month, periodKey: { not: s.periodKey },
+      ...(assignedMonthly ? {} : { scheduledMonthly: true }),
+    },
+    select: { id: true },
+  });
+  if (otherCycle) return skipped("This tenant already has a statement in another cycle for this month");
+
+  const room = tenant.unit.roomBilling;
+  const plan = planCycleCharges({
+    cycle: s,
+    monthlyCycleKey: assignedMonthly ? s.key : profile.monthlyCycleKey,
+    assignedMonthly,
+    recurring: tenant.unit.recurringCharges.map((r) => r as unknown as RecurringChargeInput),
+    water: profile,
+    occupantCount: tenant.occupantCount,
+    proration: {
+      policy: profile.prorationPolicy === "DAILY" ? "DAILY" : "NONE",
+      periodStart: s.periodStart,
+      periodEnd: s.periodEnd,
+      occupiedFrom: dateIn(profile.timezone, tenant.moveInDate),
+      occupiedTo: tenant.moveOutDate ? dateIn(profile.timezone, tenant.moveOutDate) : null,
+    },
+    waterOverride: tenant.waterLeaseAmountCentavos != null
+      ? { amountCentavos: tenant.waterLeaseAmountCentavos, reason: "Signed lease water amount" }
+      : room?.waterOverrideCentavos != null
+        ? { amountCentavos: room.waterOverrideCentavos, reason: room.waterOverrideReason ?? "" }
+        : null,
+  });
+
+  if (assignedMonthly && plan.charges.filter((charge) => charge.type === "RENT").length !== 1) {
+    return skipped("Set exactly one monthly rent charge before generating this statement");
+  }
+
   let statement = await tx.statement.findUnique({ where: { tenantId_periodKey: { tenantId: tenant.id, periodKey: s.periodKey } } });
   if (statement?.status === "PUBLISHED") return { ...base, statementId: statement.id, outcome: "already_published", chargesAdded: 0, notes: [] };
+  if (statement && statement.scheduledMonthly !== assignedMonthly) {
+    return skipped("Review the existing draft before switching this month’s billing schedule");
+  }
 
   const created = !statement;
   if (!statement) {
@@ -88,26 +135,10 @@ export async function generateForTenant(
         distributeOn: toDbDate(s.distributeOn),
         dueDate: toDbDate(s.dueDate),
         createdBy: actor.id,
+        scheduledMonthly: assignedMonthly,
       },
     });
   }
-
-  const room = tenant.unit.roomBilling;
-  const plan = planCycleCharges({
-    cycle: s,
-    monthlyCycleKey: profile.monthlyCycleKey,
-    recurring: tenant.unit.recurringCharges.map((r) => r as unknown as RecurringChargeInput),
-    water: profile,
-    occupantCount: tenant.occupantCount,
-    proration: {
-      policy: profile.prorationPolicy === "DAILY" ? "DAILY" : "NONE",
-      periodStart: s.periodStart,
-      periodEnd: s.periodEnd,
-      occupiedFrom: dateIn(profile.timezone, tenant.moveInDate),
-      occupiedTo: tenant.moveOutDate ? dateIn(profile.timezone, tenant.moveOutDate) : null,
-    },
-    waterOverride: room?.waterOverrideCentavos != null ? { amountCentavos: room.waterOverrideCentavos, reason: room.waterOverrideReason ?? "" } : null,
-  });
 
   const rows: Prisma.ChargeCreateManyInput[] = plan.charges.map((c) => ({
     accountId: profile.accountId,
@@ -230,6 +261,10 @@ export async function generateForTenant(
     if (charge) await tx.waterExcessProposal.updateMany({ where: { id: p.id, chargeId: null }, data: { chargeId: charge.id } });
   }
 
+  if (inserted.count > 0 && statement.approvedAt) {
+    await tx.statement.update({ where: { id: statement.id }, data: { approvedAt: null, approvedBy: null } });
+  }
+
   if (created || inserted.count > 0) {
     await audit(tx, actor, {
       entityType: "Statement",
@@ -254,6 +289,7 @@ export async function generateStatements(actor: Actor, propertyId: string, perio
   const tenancies = await tenanciesForPeriod(propertyId, s, profile.timezone);
   const results: TenantGenerationResult[] = [];
   for (const t of tenancies) {
+    if (profile.assignedMonthlyStart && t.statementCycleKey && t.statementCycleKey !== s.key) continue;
     results.push(await inTransaction((tx) => generateForTenant(tx, actor, profile, s, t, today)));
   }
   return { schedule: s, results };
@@ -294,6 +330,7 @@ export async function addDraftCharge(actor: Actor, statementId: string, input: {
         createdBy: actor.id,
       },
     });
+    if (fresh.approvedAt) await tx.statement.update({ where: { id: fresh.id }, data: { approvedAt: null, approvedBy: null } });
     await audit(tx, actor, { entityType: "Charge", entityId: charge.id, action: "draft_charge_added", propertyId: st.propertyId, tenantId: st.tenantId, details: input });
     return charge;
   });
@@ -311,6 +348,7 @@ export async function removeDraftCharge(actor: Actor, chargeId: string) {
     await tx.waterExcessProposal.updateMany({ where: { chargeId }, data: { chargeId: null } });
     await tx.electricCharge.updateMany({ where: { chargeId }, data: { chargeId: null } });
     await tx.charge.delete({ where: { id: chargeId } });
+    if (fresh.statementId) await tx.statement.updateMany({ where: { id: fresh.statementId, approvedAt: { not: null } }, data: { approvedAt: null, approvedBy: null } });
     await audit(tx, actor, {
       entityType: "Charge",
       entityId: chargeId,
@@ -339,16 +377,36 @@ export async function discardDraft(actor: Actor, statementId: string) {
   });
 }
 
+export async function approveScheduledStatement(actor: Actor, statementId: string) {
+  const st = await adminStatement(actor, statementId);
+  return inTransaction(async (tx) => {
+    await lockTenant(tx, st.tenantId);
+    const draft = await tx.statement.findUniqueOrThrow({ where: { id: st.id } });
+    if (!draft.scheduledMonthly || draft.status !== "DRAFT") throw conflict("Only scheduled monthly drafts can be approved in advance");
+    if (draft.approvedAt) return draft;
+    const approved = await tx.statement.update({ where: { id: draft.id }, data: { approvedAt: new Date(), approvedBy: actor.id } });
+    await audit(tx, actor, { entityType: "Statement", entityId: st.id, action: "approved_for_release", propertyId: st.propertyId, tenantId: st.tenantId });
+    return approved;
+  });
+}
+
 /**
  * Issue a draft: post its charges to the ledger, apply any unapplied credit
  * oldest-first, and freeze a snapshot of exactly what the statement said.
  * Publishing twice is a no-op.
  */
-export async function publishStatement(actor: Actor, statementId: string) {
+export async function publishStatement(actor: Actor, statementId: string, now?: Date) {
   const st = await adminStatement(actor, statementId);
   const profile = await requireEnabledProfile(st.propertyId);
   return inTransaction(async (tx) => {
     await lockTenant(tx, st.tenantId);
+    const fresh = await tx.statement.findUniqueOrThrow({ where: { id: st.id } });
+    if (fresh.status === "DRAFT" && fresh.scheduledMonthly && fromDbDate(fresh.distributeOn) > todayIn(profile.timezone, now)) {
+      throw conflict("This monthly statement can be issued on its scheduled release date. You can approve it in advance.");
+    }
+    if (fresh.status === "DRAFT" && fresh.scheduledMonthly && actor.kind === "SYSTEM" && profile.requireReview && !fresh.approvedAt) {
+      return { alreadyPublished: false, heldForReview: true, statement: fresh };
+    }
     const claimed = await tx.statement.updateMany({ where: { id: st.id, status: "DRAFT" }, data: { status: "PUBLISHED", publishedAt: new Date(), publishedBy: actor.id } });
     if (claimed.count === 0) return { alreadyPublished: true, statement: await tx.statement.findUniqueOrThrow({ where: { id: st.id } }) };
 
@@ -393,7 +451,7 @@ export async function publishStatement(actor: Actor, statementId: string) {
         snapshot: snapshot as unknown as Prisma.InputJsonValue,
       },
     });
-    await audit(tx, actor, { entityType: "Statement", entityId: st.id, action: "published", propertyId: st.propertyId, tenantId: st.tenantId, details: { number, totals } });
+    await audit(tx, actor, { entityType: "Statement", entityId: st.id, action: "published", propertyId: st.propertyId, tenantId: st.tenantId, details: { number, totals, release: fresh.approvedAt ? "APPROVED_IN_ADVANCE" : actor.kind === "SYSTEM" ? "AUTOMATIC" : "MANUAL" } });
     return { alreadyPublished: false, statement };
   });
 }
@@ -401,7 +459,14 @@ export async function publishStatement(actor: Actor, statementId: string) {
 /** Publish every draft of a period for a property. */
 export async function publishPeriod(actor: Actor, propertyId: string, periodKey: string) {
   await adminProperty(actor, propertyId);
-  const drafts = await prisma.statement.findMany({ where: { propertyId, periodKey, status: "DRAFT" }, select: { id: true } });
+  const profile = await requireEnabledProfile(propertyId);
+  const drafts = await prisma.statement.findMany({
+    where: { propertyId, periodKey, status: "DRAFT", OR: [
+      { scheduledMonthly: false },
+      { distributeOn: { lte: toDbDate(todayIn(profile.timezone)) } },
+    ] },
+    select: { id: true },
+  });
   const results = [];
   for (const d of drafts) results.push(await publishStatement(actor, d.id));
   return results;

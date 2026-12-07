@@ -61,7 +61,15 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
       );
     }
     const usage = prev && !isReset ? value.minus(prev.value) : null;
-    const allowance = profile.meterAllowance;
+    const tenants = usage == null ? [] : await tx.tenant.findMany({ where: { unitId: unit.id }, orderBy: { moveInDate: "desc" } });
+    const occupants = tenants.filter((t) => {
+      const moveIn = dateIn(profile.timezone, t.moveInDate);
+      const moveOut = t.moveOutDate ? dateIn(profile.timezone, t.moveOutDate) : null;
+      return moveIn <= input.readingDate && (moveOut ? moveOut >= input.readingDate : t.isActive);
+    });
+    const tenant = occupants.length === 1 ? occupants[0] : null;
+    const allowance = tenant?.waterLeaseAllowance ?? profile.meterAllowance;
+    const rate = tenant?.waterLeaseExcessRateCentavos ?? profile.meterExcessRateCentavos;
     const over = usage != null && allowance != null && usage.gt(allowance);
 
     const reading = await tx.meterReading.create({
@@ -84,15 +92,8 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
 
     let proposalId: string | null = null;
     if (usage != null) {
-      const proposal = excessProposal(usage, allowance, profile.meterExcessRateCentavos);
+      const proposal = excessProposal(usage, allowance, rate);
       if (proposal && proposal.proposedCentavos > 0) {
-        // The tenancy occupying the room on the reading date.
-        const tenants = await tx.tenant.findMany({ where: { unitId: unit.id }, orderBy: { moveInDate: "desc" } });
-        const tenant = tenants.find((t) => {
-          const moveIn = dateIn(profile.timezone, t.moveInDate);
-          const moveOut = t.moveOutDate ? dateIn(profile.timezone, t.moveOutDate) : null;
-          return moveIn <= input.readingDate && (moveOut ? moveOut >= input.readingDate : t.isActive);
-        });
         const p = await tx.waterExcessProposal.create({
           data: {
             accountId: unit.property.accountId,
@@ -103,7 +104,7 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
             usage,
             allowance: allowance!,
             excessUnits: proposal.excessUnits,
-            rateCentavos: profile.meterExcessRateCentavos!,
+            rateCentavos: rate!,
             proposedCentavos: proposal.proposedCentavos,
           },
         });
