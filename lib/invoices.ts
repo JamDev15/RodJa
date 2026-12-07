@@ -94,10 +94,22 @@ export function receiptItemsFromPayment(p: Payment, periodLabel?: string | null)
   return items;
 }
 
-async function nextNumber(accountId: string, type: "invoice" | "receipt"): Promise<string> {
+/**
+ * Next number after the highest one already used for this account and type.
+ * (Counting rows went wrong once a tenant's documents were deleted: the count
+ * fell back onto a number that still existed, every retry hit the same one
+ * and no invoice could be issued.) `bump` moves past numbers taken by other
+ * staff issuing at the same moment.
+ */
+export async function nextNumber(accountId: string, type: "invoice" | "receipt", bump = 0): Promise<string> {
   const prefix = type === "invoice" ? "INV" : "RCPT";
-  const count = await prisma.invoice.count({ where: { accountId, type } });
-  return `${prefix}-${String(count + 1).padStart(5, "0")}`;
+  const rows = await prisma.invoice.findMany({ where: { accountId, number: { startsWith: `${prefix}-` } }, select: { number: true } });
+  let max = 0;
+  for (const r of rows) {
+    const n = Number(r.number.slice(prefix.length + 1));
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return `${prefix}-${String(max + 1 + bump).padStart(5, "0")}`;
 }
 
 export function docUrl(token: string): string {
@@ -149,7 +161,7 @@ export async function issueDocument(opts: IssueOptions): Promise<{ invoice: Invo
   const dueDate = opts.type === "invoice" && opts.month ? dueDateForMonth(opts.month, opts.tenant.dueDay) : null;
 
   let invoice: Invoice | null = null;
-  for (let attempt = 0; attempt < 5 && !invoice; attempt++) {
+  for (let attempt = 0; attempt < 8 && !invoice; attempt++) {
     try {
       invoice = await prisma.invoice.create({
         data: {
@@ -158,7 +170,7 @@ export async function issueDocument(opts: IssueOptions): Promise<{ invoice: Invo
           ledgerId: opts.ledgerId ?? null,
           paymentId: opts.paymentId ?? null,
           type: opts.type,
-          number: await nextNumber(opts.account.id, opts.type),
+          number: await nextNumber(opts.account.id, opts.type, attempt),
           month: opts.month,
           items: opts.items,
           total,

@@ -86,4 +86,19 @@ function run() {
       assert.equal(p?.ledgerIds, null);
     });
   });
+
+  describe("invoice numbers", () => {
+    test("next number goes after the highest one, even when earlier documents were deleted", async () => {
+      const inv = await import("@/lib/invoices");
+      const t = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, include: { unit: { include: { property: true } } } });
+      const accountId = t.unit.property.accountId;
+      const mk = (number: string) => prisma.invoice.create({ data: { accountId, tenantId, type: "invoice", number, items: [], total: 1, token: `${tag}${number}` } });
+      // INV-00001 and INV-00003 exist, INV-00002 was deleted: a count would give INV-00003 again.
+      await mk("INV-00001");
+      await mk("INV-00003");
+      assert.equal(await inv.nextNumber(accountId, "invoice"), "INV-00004");
+      assert.equal(await inv.nextNumber(accountId, "invoice", 2), "INV-00006");
+      assert.equal(await inv.nextNumber(accountId, "receipt"), "RCPT-00001");
+    });
+  });
 }
