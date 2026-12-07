@@ -1,7 +1,7 @@
 // Client-safe constants for automations (no server imports) — shared by the
 // builder UI and the sweep engine in lib/automations.ts.
 
-export const AUTOMATION_TRIGGERS = ["before_due", "on_due", "after_due", "day_of_month", "lease_end"] as const;
+export const AUTOMATION_TRIGGERS = ["before_due", "on_due", "after_due", "every_after_due", "day_of_month", "lease_end"] as const;
 export type AutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
 export const AUTOMATION_CHANNELS = ["email", "sms", "in_app", "push"] as const;
 export type AutomationChannel = (typeof AUTOMATION_CHANNELS)[number];
@@ -26,6 +26,9 @@ export const MERGE_TAGS: { tag: string; desc: string }[] = [
   { tag: "{{rent_due}}", desc: "Unpaid rent for the month" },
   { tag: "{{electric_due}}", desc: "Unpaid electric bill for the month" },
   { tag: "{{water_due}}", desc: "Unpaid water bill for the month" },
+  { tag: "{{previous_unpaid}}", desc: "Still unpaid from earlier months (same bill)" },
+  { tag: "{{previous_unpaid_line}}", desc: "A sentence listing earlier unpaid bills and the total, or nothing if none" },
+  { tag: "{{total_due}}", desc: "This month's amount plus earlier unpaid" },
   { tag: "{{rent}}", desc: "Monthly rent" },
   { tag: "{{due_date}}", desc: "Due date, e.g. October 5, 2026" },
   { tag: "{{days}}", desc: "Days before/after (from the trigger)" },
@@ -46,6 +49,7 @@ export function describeTrigger(trigger: string, offsetDays: number): string {
     case "before_due": return `${d} before the due date`;
     case "on_due": return "On the due date";
     case "after_due": return `${d} after the due date (overdue)`;
+    case "every_after_due": return `Every ${d} after the due date, until paid`;
     case "day_of_month": return `Every month on day ${offsetDays}`;
     case "lease_end": return `${d} before the lease ends`;
     default: return trigger;

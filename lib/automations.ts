@@ -75,6 +75,23 @@ export function amountDueFor(tenant: TenantFull, monthKey: string, bill: BillTyp
   return payment?.amount ?? tenant.unit.rentAmount;
 }
 
+/**
+ * Bills still unpaid from tracker months before `monthKey` (up to a year
+ * back), so reminders for a new month also carry what wasn't paid before.
+ */
+export function previousUnpaid(tenant: TenantFull, monthKey: string, bill: BillType = "all"): { total: number; items: { month: string; label: string; amount: number }[] } {
+  const items: { month: string; label: string; amount: number }[] = [];
+  const kinds: Exclude<BillType, "all">[] = bill === "all" ? ["rent", "electric", "water", "other"] : [bill];
+  for (const l of [...tenant.ledger].filter((x) => x.month < monthKey).sort((a, b) => a.month.localeCompare(b.month))) {
+    for (const k of kinds) {
+      const amount = ledgerBillBalance(l, k);
+      if (amount > 0.004) items.push({ month: l.month, label: k === "other" ? l.otherLabel || "other charges" : BILL_NAMES[k], amount });
+    }
+    if (bill === "all" && !l.balancePaid && l.balance > 0.004) items.push({ month: l.month, label: "carried balance", amount: l.balance });
+  }
+  return { total: Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100, items };
+}
+
 export function leaseEndOf(tenant: TenantFull): Date | null {
   if (tenant.moveOutDate) return tenant.moveOutDate;
   const fromContract = tenant.contracts.map((c) => c.endDate).filter((d): d is Date => !!d);
@@ -107,6 +124,23 @@ export function matchAutomation(automation: Pick<Automation, "trigger" | "offset
     return { periodKey: `lease:${end.toISOString().slice(0, 10)}`, monthKey: thisMonth, dueDate: null, leaseEnd: end };
   }
 
+  // Repeating overdue reminder: every N days after the latest due date that
+  // has passed (this month's, or last month's before this month's comes),
+  // for as long as something is unpaid. Older unpaid months ride along as
+  // {{previous_unpaid}}, so the tenant gets one reminder, not one per month.
+  if (automation.trigger === "every_after_due") {
+    const every = Math.max(1, n);
+    let monthKey = thisMonth;
+    let due = dueDateForMonth(monthKey, tenant.dueDay);
+    if (daysBetween(now, due) < 0) {
+      monthKey = shiftMonthKey(thisMonth, -1);
+      due = dueDateForMonth(monthKey, tenant.dueDay);
+    }
+    const diff = daysBetween(now, due);
+    if (diff <= 0 || diff % every !== 0) return null;
+    return { periodKey: `due:${monthKey}:+${diff}`, monthKey, dueDate: due, leaseEnd: leaseEndOf(tenant) };
+  }
+
   // Due-date based triggers: look at last, this, and next month's due date so
   // "3 days before" can reach into next month and "7 days overdue" back into last.
   for (const monthKey of [shiftMonthKey(thisMonth, -1), thisMonth, shiftMonthKey(thisMonth, 1)]) {
@@ -123,7 +157,13 @@ export function matchAutomation(automation: Pick<Automation, "trigger" | "offset
 
 export function varsFor(account: Account, tenant: TenantFull, automation: Pick<Automation, "offsetDays"> & { billType?: string }, match: Match): Record<string, string> {
   const bill = asBillType(automation.billType);
+  const now = amountDueFor(tenant, match.monthKey, bill);
+  const before = previousUnpaid(tenant, match.monthKey, bill);
+  const beforeList = before.items.map((i) => `${getMonthLabel(i.month)} ${i.label} ${peso(i.amount)}`).join(", ");
   return {
+    previous_unpaid: peso(before.total),
+    total_due: peso(now + before.total),
+    previous_unpaid_line: before.total > 0 ? `\n\nStill unpaid from before: ${beforeList}. Total to pay now: ${peso(now + before.total)}.` : "",
     tenant_name: tenant.name,
     first_name: tenant.name.split(/\s+/)[0] ?? tenant.name,
     amount_due: peso(amountDueFor(tenant, match.monthKey, bill)),
@@ -205,7 +245,8 @@ export const tenantInclude = (now: Date) => {
   const months = [shiftMonthKey(thisMonth, -1), thisMonth, shiftMonthKey(thisMonth, 1)];
   return {
     unit: { include: { property: true } },
-    ledger: { where: { month: { in: months } } },
+    // A year back too, for bills still unpaid from earlier months.
+    ledger: { where: { month: { gte: shiftMonthKey(thisMonth, -12), lte: shiftMonthKey(thisMonth, 1) } } },
     payments: { where: { month: { in: months } } },
     contracts: { where: { status: "signed" }, select: { endDate: true } },
   } as const;
@@ -248,12 +289,15 @@ export async function runAutomationSweep(now: Date = new Date(), onlyAccountId?:
       const match = matchAutomation(automation, tenant, now);
       if (!match) continue;
 
-      const owes = amountDueFor(tenant, match.monthKey, asBillType(automation.billType));
-      // Overdue nudges only make sense while something is actually unpaid.
-      const requireUnpaid = automation.onlyUnpaid || automation.trigger === "after_due";
-      // An electricity / water / other reminder needs that bill on the tenant's tracker month.
       const bill = asBillType(automation.billType);
-      const billMissing = (bill === "electric" || bill === "water" || bill === "other") && !billIsSet(tenant, match.monthKey, bill);
+      // This month's amount plus anything still unpaid from earlier months.
+      const earlier = previousUnpaid(tenant, match.monthKey, bill).total;
+      const owes = amountDueFor(tenant, match.monthKey, bill) + earlier;
+      // Overdue nudges only make sense while something is actually unpaid;
+      // the repeating one stops by itself once everything is paid.
+      const requireUnpaid = automation.onlyUnpaid || automation.trigger === "after_due" || automation.trigger === "every_after_due";
+      // An electricity / water / other reminder needs that bill on the tenant's tracker month (or unpaid from before).
+      const billMissing = (bill === "electric" || bill === "water" || bill === "other") && !billIsSet(tenant, match.monthKey, bill) && earlier <= 0;
       if (billMissing || (requireUnpaid && match.dueDate && owes <= 0)) {
         result.skipped++;
         continue;
@@ -296,6 +340,9 @@ export async function sendAutomationTest(automation: Automation, account: Accoun
     tenant_name: "Juan dela Cruz",
     first_name: "Juan",
     amount_due: peso(5500),
+    previous_unpaid: peso(2500),
+    total_due: peso(8000),
+    previous_unpaid_line: `\n\nStill unpaid from before: ${getMonthLabel(shiftMonthKey(monthKeyOf(new Date()), -1))} electric bill ${peso(2500)}. Total to pay now: ${peso(8000)}.`,
     rent: peso(5000),
     due_date: longDate(sampleDue),
     days: String(automation.offsetDays),

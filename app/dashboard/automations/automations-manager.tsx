@@ -307,7 +307,8 @@ export function AutomationsManager({ automations, smsConfigured, tenants = [] }:
                   }}>
                   <option value="before_due">Days before rent is due</option>
                   <option value="on_due">On the due date</option>
-                  <option value="after_due">Days after due date (overdue)</option>
+                  <option value="after_due">Days after due date (overdue, once)</option>
+                  <option value="every_after_due">Every few days after due date, until paid</option>
                   <option value="day_of_month">On a day of every month</option>
                   <option value="lease_end">Days before the lease ends</option>
                 </select>
@@ -386,7 +387,7 @@ export function AutomationsManager({ automations, smsConfigured, tenants = [] }:
               <p className="text-xs text-th-faint">Tap a tag to insert it. SMS uses the message only (max ~450 characters).</p>
             </div>
 
-            {form.trigger !== "after_due" && form.trigger !== "lease_end" && (
+            {form.trigger !== "after_due" && form.trigger !== "every_after_due" && form.trigger !== "lease_end" && (
               <label className="flex items-center justify-between gap-3 rounded-lg border border-th-line bg-th-surface px-3 py-2">
                 <span className="text-sm text-th-ink/80">Only send if the tenant still has an unpaid balance</span>
                 <ToggleSwitch checked={form.onlyUnpaid} onChange={(v) => setForm({ ...form, onlyUnpaid: v })} />
