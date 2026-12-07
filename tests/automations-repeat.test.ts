@@ -48,3 +48,9 @@ test("nothing from before: empty line", () => {
   const vars = varsFor({ ownerName: "O", name: "B", gcashNumber: null, mayaNumber: null } as never, paid, { offsetDays: 3, billType: "rent" }, { periodKey: "x", monthKey: "2026-12", dueDate: null, leaseEnd: null });
   assert.equal(vars.previous_unpaid_line, "");
 });
+
+test("only old bills unpaid: amount_due is the old amount, not ₱0", () => {
+  const vars = varsFor({ ownerName: "O", name: "B", gcashNumber: null, mayaNumber: null } as never, tenant, { offsetDays: 3, billType: "electric" }, { periodKey: "x", monthKey: "2026-12", dueDate: null, leaseEnd: null });
+  assert.equal(vars.amount_due, "₱2,500");
+  assert.equal(vars.total_due, "₱2,500");
+});
