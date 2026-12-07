@@ -547,36 +547,55 @@ export async function sendTrialEnded(
 export async function sendMonthlyReport(
   to: string,
   ownerName: string,
-  monthLabel: string,
-  totals: { collected: number; rent: number; electric: number; water: number; other: number },
-  xlsxBuffer: Buffer,
+  t: import("@/lib/monthly-report").MonthlyReportTotals,
+  attachments: EmailAttachment[],
   log?: LogContext
 ): Promise<boolean> {
+  const row = (label: string, v: string, bold = false, color = "#111") =>
+    `<tr><td style="padding:5px 0;color:#555">${label}</td><td style="padding:5px 0;text-align:right;color:${color};${bold ? "font-weight:bold" : ""}">${v}</td></tr>`;
+  const billRow = (label: string, b: { billed: number; paid: number; unpaid: number }) =>
+    `<tr><td style="padding:5px 0;color:#555">${label}</td><td style="padding:5px 0;text-align:right">${peso(b.billed)}</td><td style="padding:5px 0;text-align:right;color:#15803d">${peso(b.paid)}</td><td style="padding:5px 0;text-align:right;color:${b.unpaid > 0 ? "#b91c1c" : "#111"}">${peso(b.unpaid)}</td></tr>`;
+  const owing = (title: string, list: { tenant: string; room: string; amount: number }[]) =>
+    list.length === 0
+      ? `<p style="margin:4px 0 12px;color:#15803d">${title}: everyone paid ✓</p>`
+      : `<p style="margin:12px 0 4px;font-weight:bold">${title} not paid (${list.length})</p><table style="width:100%;border-collapse:collapse;font-size:13px">${list
+          .slice(0, 15)
+          .map((x) => `<tr><td style="padding:3px 0">${escapeHtml(x.tenant)} <span style="color:#888">· ${escapeHtml(x.room)}</span></td><td style="padding:3px 0;text-align:right;color:#b91c1c">${peso(x.amount)}</td></tr>`)
+          .join("")}</table>${list.length > 15 ? `<p style="color:#888;font-size:12px">…and ${list.length - 15} more in the attached sheet.</p>` : ""}`;
+  const cats = t.expensesByCategory.length
+    ? t.expensesByCategory.map((c) => row(`&nbsp;&nbsp;${escapeHtml(c.category)}`, peso(c.amount))).join("")
+    : row("&nbsp;&nbsp;No expenses recorded", peso(0));
   return sendEmail({
     to,
-    subject: `Your ${monthLabel} report is ready`,
+    subject: `${t.monthLabel} report: ${peso(t.collected)} received, ${peso(t.unpaid)} not paid`,
     log,
-    attachments: [
-      {
-        filename: `TenantHub-Report-${monthLabel.replace(/\s+/g, "-")}.xlsx`,
-        content: xlsxBuffer,
-      },
-    ],
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto">
-        <h2 style="color:#1a1a2e">${escapeHtml(monthLabel)} Report</h2>
-        <p>Hi <strong>${escapeHtml(ownerName)}</strong>,</p>
-        <p>Here's your collected-payments summary for ${escapeHtml(monthLabel)}. The full breakdown, including every payment recorded this month, is attached as an Excel sheet.</p>
-        <table style="width:100%;border-collapse:collapse;margin:16px 0">
-          <tr><td style="padding:6px 0;color:#666">Total Collected</td><td style="padding:6px 0;text-align:right;font-weight:bold">${peso(totals.collected)}</td></tr>
-          <tr><td style="padding:6px 0;color:#666">Rent</td><td style="padding:6px 0;text-align:right">${peso(totals.rent)}</td></tr>
-          <tr><td style="padding:6px 0;color:#666">Electric (Kuryente)</td><td style="padding:6px 0;text-align:right">${peso(totals.electric)}</td></tr>
-          <tr><td style="padding:6px 0;color:#666">Water</td><td style="padding:6px 0;text-align:right">${peso(totals.water)}</td></tr>
-          <tr><td style="padding:6px 0;color:#666">Other</td><td style="padding:6px 0;text-align:right">${peso(totals.other)}</td></tr>
-        </table>
-        <p style="color:#666;font-size:12px">— TenantHub</p>
-      </div>
-    `,
+    attachments,
+    html: emailLayout(`
+      <h2 style="margin:0 0 4px">${escapeHtml(t.monthLabel)} report</h2>
+      <p>Hi <strong>${escapeHtml(ownerName)}</strong>, here's how ${escapeHtml(t.monthLabel)} went. The full details are attached: an Excel workbook (Summary, Bills, Not paid, Payments, Tenants, Expenses, Maintenance) plus CSV copies.</p>
+      <p style="margin:16px 0 4px;font-weight:bold">Bills for the month</p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px">
+        <tr style="color:#888;font-size:12px"><td></td><td style="text-align:right">Billed</td><td style="text-align:right">Paid</td><td style="text-align:right">Not paid</td></tr>
+        ${billRow("Rent", t.bills.rent)}${billRow("Electricity", t.bills.electric)}${billRow("Water", t.bills.water)}${billRow("Other", t.bills.other)}
+        ${billRow("<strong>Total</strong>", { billed: t.billed, paid: t.paid, unpaid: t.unpaid })}
+      </table>
+      ${owing("Electricity", t.unpaidElectric)}
+      ${owing("Water", t.unpaidWater)}
+      <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:12px">
+        ${row("Money received this month", peso(t.collected), true, "#15803d")}
+        <tr><td colspan="2" style="padding:10px 0 2px;font-weight:bold">Expenses</td></tr>
+        ${cats}
+        ${row("&nbsp;&nbsp;of which maintenance / repairs", peso(t.maintenanceExpenses))}
+        ${row("Total expenses", peso(t.expenses), true)}
+        ${row("Net (received − expenses)", peso(t.net), true, t.net < 0 ? "#b91c1c" : "#111")}
+        <tr><td colspan="2" style="padding:10px 0 2px;font-weight:bold">Tenants and repairs</td></tr>
+        ${row("Active tenants", String(t.tenants.active))}
+        ${row("Tenants with unpaid bills", String(t.tenants.withUnpaid))}
+        ${row("Repair requests opened / finished", `${t.maintenance.opened} / ${t.maintenance.completed}`)}
+        ${row("Repairs still open", String(t.maintenance.open))}
+      </table>
+      ${button(`${APP_URL}/dashboard/analytics`, "Open Analytics")}
+    `),
   });
 }
 

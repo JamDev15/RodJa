@@ -30,14 +30,22 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   });
   if (!payment) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const updated = await prisma.payment.update({
-    where: { id },
+  // Only change it if nobody else did in the meantime (two staff approving at
+  // once, or approve vs reject): the second click gets a clear message instead
+  // of a second receipt, a second email or bills settled twice.
+  if (action === "approve" && payment.status === "approved") return NextResponse.json({ error: "This payment is already approved." }, { status: 409 });
+  const changed = await prisma.payment.updateMany({
+    where: { id, status: payment.status, updatedAt: payment.updatedAt },
     data: {
       status: action === "approve" ? "approved" : "pending",
       paidDate: action === "approve" ? new Date() : null,
       rejectedReason: action === "reject" ? rejectedReason || "No reason given" : null,
     },
   });
+  if (changed.count === 0) {
+    return NextResponse.json({ error: "Someone else just updated this payment. Refresh the page to see it." }, { status: 409 });
+  }
+  const updated = await prisma.payment.findUniqueOrThrow({ where: { id } });
 
   // The tracker months this payment was for are now paid.
   if (action === "approve" && payment.status !== "approved") {

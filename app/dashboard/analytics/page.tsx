@@ -6,12 +6,15 @@ import { manilaMonth } from "@/lib/money-received";
 import { entriesBetween, firstMonth, isMonth, KINDS, KIND_LABEL, monthsBetween, sumOf, totalsByMonth } from "@/lib/analytics";
 import { AnalyticsChart } from "@/components/dashboard/analytics-chart";
 import { DownloadButtons, EntriesTable, RangeForm } from "@/components/analytics/parts";
+import { MonthlyReportCard } from "@/components/analytics/monthly-report-card";
+import { prisma } from "@/lib/prisma";
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; month?: string }> }) {
   const session = await auth();
   const accountId = (session?.user as { accountId?: string } | undefined)?.accountId as string;
   const q = await searchParams;
   const now = manilaMonth(new Date());
+  const ownerEmail = (await prisma.account.findUnique({ where: { id: accountId }, select: { email: true } }))?.email ?? "your email";
 
   // The months shown: chosen range, "All time", or the last 6 months.
   const start = await firstMonth(accountId);
@@ -40,6 +43,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </div>
         <DownloadButtons kind="all" from={from} to={to} />
       </div>
+
+      <MonthlyReportCard defaultMonth={shiftMonthKey(now, -1)} email={ownerEmail} />
 
       <RangeForm action="/dashboard/analytics" from={from} to={to} now={now} />
 
