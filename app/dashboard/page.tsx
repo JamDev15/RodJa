@@ -14,6 +14,15 @@ import { GettingStarted } from "@/components/dashboard/getting-started";
 import { DollarSign, Home, Users, AlertTriangle, CheckCircle, Clock } from "lucide-react";
 import Link from "next/link";
 
+const RENT_STATUS = {
+  paid: { label: "Paid", cls: "bg-th-paid-soft text-th-paid" },
+  waiting: { label: "Waiting approval", cls: "bg-th-due-soft text-th-due" },
+  due: { label: "Not yet paid", cls: "bg-th-raised text-th-muted" },
+  late: { label: "Late", cls: "bg-th-danger-soft text-th-danger" },
+} as const;
+
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
+
 export default async function DashboardPage() {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
@@ -70,6 +79,38 @@ export default async function DashboardPage() {
   // A tenant whose rent is marked paid in the tracker isn't pending or overdue.
   const settled = new Set(monthLedgers.filter((l) => ledgerRentSettled(l)).map((l) => l.tenantId));
   const openRows = unpaidRows.filter((r) => !settled.has(r.tenantId));
+
+  // Every active tenant's rent and whether this month's rent is in.
+  const unpaidBy = new Map(unpaidRows.map((r) => [r.tenantId, r.status]));
+  const ledgerNow = new Map(monthLedgers.map((l) => [l.tenantId, l]));
+  const rentList = tenants
+    .map((t) => {
+      const l = ledgerNow.get(t.id);
+      const st = unpaidBy.get(t.id);
+      const status: keyof typeof RENT_STATUS = settled.has(t.id)
+        ? "paid"
+        : st === "submitted"
+          ? "waiting"
+          : st === "late"
+            ? "late"
+            : st === "pending"
+              ? "due"
+              : allPayments.some((p) => p.tenantId === t.id && (p.status === "approved" || p.status === "waived"))
+                ? "paid"
+                : "due";
+      return {
+        id: t.id,
+        name: t.name,
+        unit: `${t.unit.property.name} – ${t.unit.unitNumber}`,
+        sortKey: [t.unit.property.name, t.unit.unitNumber.padStart(6, "0")].join("|"),
+        rent: t.unit.rentAmount,
+        thisMonth: l?.rentAmount ?? null,
+        dueDay: t.dueDay,
+        status,
+      };
+    })
+    .sort((a, b) => a.sortKey.localeCompare(b.sortKey, undefined, { numeric: true }));
+  const rentTotal = rentList.reduce((s, r) => s + r.rent, 0);
 
   const pendingRows = openRows.filter((r) => r.status === "pending" || r.status === "submitted");
   const overdueRows = openRows.filter((r) => r.status === "late");
@@ -153,6 +194,49 @@ export default async function DashboardPage() {
         <StatCard title="Occupied" value={occupiedUnits} icon={Users} variant="success" trend={`${vacantUnits} vacant`} href="/dashboard/units?status=occupied" />
         <StatCard title="Active Tenants" value={tenants.length} icon={Users} variant="default" href="/dashboard/tenants" />
       </div>
+
+      {/* Tenants and their rent, at a glance */}
+      {rentList.length > 0 && (
+        <div>
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold text-th-ink">Tenants &amp; rent</h2>
+            <span className="text-sm text-th-faint">
+              {formatCurrency(rentTotal)} a month · {rentList.length} tenant{rentList.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          <div className="rounded-xl border border-th-line overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-th-line bg-th-surface">
+                  <th className="text-left px-4 py-3 text-th-muted font-medium">Tenant</th>
+                  <th className="text-left px-4 py-3 text-th-muted font-medium">Unit</th>
+                  <th className="text-right px-4 py-3 text-th-muted font-medium">Monthly rent</th>
+                  <th className="text-left px-4 py-3 text-th-muted font-medium hidden md:table-cell">Due</th>
+                  <th className="text-left px-4 py-3 text-th-muted font-medium">{getMonthLabel(currentMonth).split(" ")[0]} rent</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-th-line">
+                {rentList.map((r) => (
+                  <tr key={r.id} className="hover:bg-th-raised transition-colors">
+                    <td className="px-4 py-3"><Link href={`/dashboard/tenants/${r.id}`} className="font-medium text-th-ink hover:text-th-accent">{r.name}</Link></td>
+                    <td className="px-4 py-3 text-th-muted">{r.unit}</td>
+                    <td className="px-4 py-3 text-right font-medium text-th-ink tabular-nums">
+                      {formatCurrency(r.rent)}
+                      {r.thisMonth != null && Math.abs(r.thisMonth - r.rent) > 0.004 && (
+                        <span className="block text-xs font-normal text-th-faint">this month {formatCurrency(r.thisMonth)}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-th-muted hidden md:table-cell">every {ordinal(r.dueDay)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${RENT_STATUS[r.status].cls}`}>{RENT_STATUS[r.status].label}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Recent Payments */}
       <div>
