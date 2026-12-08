@@ -8,6 +8,9 @@
 //    count in the month the bill is for.
 // If one tenant has both in the same month, the larger is used, so a payment
 // recorded in both places isn't counted twice.
+//  - Statements & billing: approved payments, dated by their paid-on date,
+//    split by the charges they were applied to (anything not yet applied
+//    counts as "other").
 
 import type { MonthlyLedger } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -22,7 +25,7 @@ export interface Received {
   water: number;
   other: number;
   total: number;
-  source: "payment" | "tracker";
+  source: "payment" | "tracker" | "statement";
   method: string | null;
 }
 
@@ -75,7 +78,7 @@ function trackerPaid(l: MonthlyLedger) {
 /** Everything received for an account between `from` (inclusive) and `to` (exclusive). */
 export async function moneyReceived(accountId: string, from: Date, to: Date): Promise<Received[]> {
   const mine = { unit: { property: { accountId } } };
-  const [payments, ledgers, logs] = await Promise.all([
+  const [payments, ledgers, logs, rentPayments] = await Promise.all([
     prisma.payment.findMany({
       where: { status: "approved", tenant: mine, OR: [{ paidDate: { gte: from, lt: to } }, { paidDate: null, updatedAt: { gte: from, lt: to } }] },
       select: { tenantId: true, amount: true, rentAmount: true, electricAmount: true, waterAmount: true, paidDate: true, updatedAt: true, method: true },
@@ -85,6 +88,10 @@ export async function moneyReceived(accountId: string, from: Date, to: Date): Pr
       where: { accountId, model: "MonthlyLedger", recordId: { not: null } },
       select: { recordId: true, changes: true, createdAt: true },
       orderBy: { createdAt: "asc" },
+    }),
+    prisma.rentPayment.findMany({
+      where: { accountId, status: "APPROVED", paidOn: { gte: new Date(from.getTime() + MANILA - 86400_000), lt: new Date(to.getTime() + MANILA) } },
+      select: { tenantId: true, amountCentavos: true, paidOn: true, method: true, allocations: { where: { reversedAt: null }, select: { amountCentavos: true, charge: { select: { type: true } } } } },
     }),
   ]);
 
@@ -118,16 +125,40 @@ export async function moneyReceived(accountId: string, from: Date, to: Date): Pr
     raw.push({ at, month: l.month, tenantId: l.tenantId, ...d, total, source: "tracker", method: "Marked paid" });
   }
 
+  // Statements & billing payments (a separate ledger: never merged with the others).
+  const statementRows: Received[] = [];
+  for (const p of rentPayments) {
+    const at = new Date(p.paidOn.getTime() - MANILA); // @db.Date = Manila calendar day
+    if (at < from || at >= to) continue;
+    const split = { rent: 0, electric: 0, water: 0, other: 0 };
+    let applied = 0;
+    for (const a of p.allocations) {
+      split[chargeKind(a.charge.type)] += a.amountCentavos / 100;
+      applied += a.amountCentavos;
+    }
+    split.other += Math.max(0, p.amountCentavos - applied) / 100;
+    statementRows.push({ at, month: manilaMonth(at), tenantId: p.tenantId, ...split, total: p.amountCentavos / 100, source: "statement", method: p.method });
+  }
+
   // One tenant, one month: keep the larger source so double-recorded money counts once.
   const groups = new Map<string, { payment: Received[]; tracker: Received[] }>();
   for (const r of raw) {
     const k = `${r.tenantId}|${r.month}`;
     const g = groups.get(k) ?? { payment: [], tracker: [] };
-    g[r.source].push(r);
+    g[r.source as "payment" | "tracker"].push(r);
     groups.set(k, g);
   }
   const out: Received[] = [];
   const sum = (xs: Received[]) => xs.reduce((s, x) => s + x.total, 0);
   for (const g of groups.values()) out.push(...(sum(g.tracker) > sum(g.payment) ? g.tracker : g.payment));
+  out.push(...statementRows);
   return out.sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+/** Which bill a Statements & billing charge type belongs to. */
+export function chargeKind(type: string): BillKind {
+  if (type === "RENT") return "rent";
+  if (type.startsWith("ELECTRIC")) return "electric";
+  if (type.startsWith("WATER")) return "water";
+  return "other";
 }

@@ -8,6 +8,7 @@ const statusConfig: Record<string, { label: string; variant: BadgeProps["variant
   late: { label: "Late", variant: "destructive" },
   waived: { label: "Waived", variant: "secondary" },
   rejected: { label: "Not accepted", variant: "destructive" },
+  reversed: { label: "Reversed", variant: "secondary" },
 };
 
 export function PaymentBadge({ status }: { status: string }) {

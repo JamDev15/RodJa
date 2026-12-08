@@ -1,5 +1,6 @@
 import { appliesTo } from "@/lib/automation-tenants";
 import { prisma } from "@/lib/prisma";
+import { statementMonths, statementTenantIds, type StatementMonth } from "@/lib/unified-bills";
 import { accountsWithFeatureOff } from "@/lib/features";
 import type { Account, Automation, MonthlyLedger, Payment, Property, Tenant, Unit } from "@prisma/client";
 import { sendAutomationEmail, APP_URL } from "@/lib/email";
@@ -26,7 +27,43 @@ export type TenantFull = Tenant & {
   ledger: MonthlyLedger[];
   payments: Payment[];
   contracts: { endDate: Date | null }[];
+  /** Set for tenants billed with Statements & billing: their bills by billing month. */
+  statements?: Map<string, StatementMonth>;
 };
+
+/**
+ * Loads tenants for reminders, with Statements & billing bills attached for
+ * tenants whose property uses it (last, this and next month), so reminders
+ * show the right amounts whichever way the property bills.
+ */
+export async function loadReminderTenants(accountId: string, now: Date): Promise<TenantFull[]> {
+  const tenants = (await prisma.tenant.findMany({
+    where: { isActive: true, unit: { property: { accountId } } },
+    include: tenantInclude(now),
+  })) as TenantFull[];
+  const onStatements = await statementTenantIds(accountId);
+  const ids = tenants.filter((t) => onStatements.has(t.id)).map((t) => t.id);
+  if (ids.length) {
+    const thisMonth = monthKeyOf(now);
+    for (const m of [shiftMonthKey(thisMonth, -1), thisMonth, shiftMonthKey(thisMonth, 1)]) {
+      const bills = await statementMonths(ids, m);
+      for (const t of tenants) {
+        const b = bills.get(t.id);
+        if (!b) continue;
+        t.statements ??= new Map();
+        t.statements.set(m, b);
+      }
+    }
+  }
+  return tenants;
+}
+
+/** A month's due date: the statement's, for Statements & billing tenants; else the tenant's due day. */
+function dueOf(tenant: TenantFull, monthKey: string): Date {
+  return tenant.statements?.get(monthKey)?.due ?? dueDateForMonth(monthKey, tenant.dueDay);
+}
+
+const stmtKinds = (bill: BillType): Exclude<BillType, "all">[] => (bill === "all" ? ["rent", "electric", "water", "other"] : [bill]);
 
 const unpaidOf = (billed: number | null, paid: number | null, isPaid: boolean) => {
   if (!billed) return 0;
@@ -59,6 +96,7 @@ function ledgerBalance(l: MonthlyLedger): number {
  * Payment record (approved/waived = settled) and finally to the unit's rent.
  */
 function billIsSet(tenant: TenantFull, monthKey: string, bill: "electric" | "water" | "other"): boolean {
+  if (tenant.statements) return (tenant.statements.get(monthKey)?.lines[bill].amount ?? 0) > 0;
   const l = tenant.ledger.find((x) => x.month === monthKey);
   if (!l) return false;
   const amount = bill === "electric" ? l.electricAmount : bill === "water" ? l.waterAmount : l.otherAmount;
@@ -66,6 +104,10 @@ function billIsSet(tenant: TenantFull, monthKey: string, bill: "electric" | "wat
 }
 
 export function amountDueFor(tenant: TenantFull, monthKey: string, bill: BillType = "all"): number {
+  if (tenant.statements) {
+    const sm = tenant.statements.get(monthKey);
+    return sm ? Math.round(stmtKinds(bill).reduce((s, k) => s + sm.lines[k].unpaid, 0) * 100) / 100 : 0;
+  }
   const ledger = tenant.ledger.find((l) => l.month === monthKey);
   if (ledger) return bill === "all" ? ledgerBalance(ledger) : ledgerBillBalance(ledger, bill);
   // No tracker month yet: only rent is known (from the unit).
@@ -82,6 +124,16 @@ export function amountDueFor(tenant: TenantFull, monthKey: string, bill: BillTyp
 export function previousUnpaid(tenant: TenantFull, monthKey: string, bill: BillType = "all"): { total: number; items: { month: string; label: string; amount: number }[] } {
   const items: { month: string; label: string; amount: number }[] = [];
   const kinds: Exclude<BillType, "all">[] = bill === "all" ? ["rent", "electric", "water", "other"] : [bill];
+  if (tenant.statements) {
+    // Statements & billing: what earlier statements still show as unpaid.
+    const sm = tenant.statements.get(monthKey);
+    const before = shiftMonthKey(monthKey, -1);
+    for (const k of kinds) {
+      const amount = sm?.earlier[k] ?? 0;
+      if (amount > 0.004) items.push({ month: before, label: k === "other" ? "other charges" : BILL_NAMES[k], amount });
+    }
+    return { total: Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100, items };
+  }
   for (const l of [...tenant.ledger].filter((x) => x.month < monthKey).sort((a, b) => a.month.localeCompare(b.month))) {
     for (const k of kinds) {
       const amount = ledgerBillBalance(l, k);
@@ -131,10 +183,10 @@ export function matchAutomation(automation: Pick<Automation, "trigger" | "offset
   if (automation.trigger === "every_after_due") {
     const every = Math.max(1, n);
     let monthKey = thisMonth;
-    let due = dueDateForMonth(monthKey, tenant.dueDay);
+    let due = dueOf(tenant, monthKey);
     if (daysBetween(now, due) < 0) {
       monthKey = shiftMonthKey(thisMonth, -1);
-      due = dueDateForMonth(monthKey, tenant.dueDay);
+      due = dueOf(tenant, monthKey);
     }
     const diff = daysBetween(now, due);
     if (diff <= 0 || diff % every !== 0) return null;
@@ -144,7 +196,7 @@ export function matchAutomation(automation: Pick<Automation, "trigger" | "offset
   // Due-date based triggers: look at last, this, and next month's due date so
   // "3 days before" can reach into next month and "7 days overdue" back into last.
   for (const monthKey of [shiftMonthKey(thisMonth, -1), thisMonth, shiftMonthKey(thisMonth, 1)]) {
-    const due = dueDateForMonth(monthKey, tenant.dueDay);
+    const due = dueOf(tenant, monthKey);
     const diff = daysBetween(now, due); // negative = before due
     const hit =
       (automation.trigger === "before_due" && diff === -n) ||
@@ -278,11 +330,7 @@ export async function runAutomationSweep(now: Date = new Date(), onlyAccountId?:
   for (const automation of automations) {
     const account = automation.account;
     if (!tenantsByAccount.has(account.id)) {
-      const tenants = await prisma.tenant.findMany({
-        where: { isActive: true, unit: { property: { accountId: account.id } } },
-        include: tenantInclude(now),
-      });
-      tenantsByAccount.set(account.id, tenants as TenantFull[]);
+      tenantsByAccount.set(account.id, await loadReminderTenants(account.id, now));
     }
 
     for (const tenant of tenantsByAccount.get(account.id)!) {

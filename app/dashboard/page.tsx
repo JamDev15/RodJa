@@ -7,6 +7,7 @@ import { ledgerRentSettled } from "@/lib/money-summary";
 import { manilaMonth, moneyReceived, monthStart } from "@/lib/money-received";
 import { shiftMonthKey } from "@/lib/due-dates";
 import { computeUnpaidRows } from "@/lib/unpaid";
+import { statementTenantIds, statementUnpaidRows } from "@/lib/unified-bills";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { GettingStarted } from "@/components/dashboard/getting-started";
@@ -49,7 +50,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const occupiedUnits = allUnits.filter((u) => u.status === "occupied").length;
   const vacantUnits = allUnits.filter((u) => u.status === "vacant").length;
 
-  const unpaidRows = computeUnpaidRows(tenants, allPayments, currentMonth, now);
+  // Tenants billed with Statements & billing are counted from their statements;
+  // everyone else from the Monthly Bill Tracker / monthly payments.
+  const onStatements = await statementTenantIds(accountId);
+  const unpaidRows = [
+    ...computeUnpaidRows(tenants.filter((t) => !onStatements.has(t.id)), allPayments, currentMonth, now),
+    ...(await statementUnpaidRows(tenants.filter((t) => onStatements.has(t.id)), currentMonth, now)),
+  ];
 
   // This month's tracker rows (rent marked paid there isn't pending/overdue).
   const ledgerRows = await prisma.monthlyLedger.findMany({ where: { tenantId: { in: tenants.map((t) => t.id) }, month: currentMonth } });
@@ -76,6 +83,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const recentPayments = [
     ...received.map((r, i) => ({ id: `r${i}`, at: r.at, tenantName: tenantById.get(r.tenantId)?.name ?? "Former tenant", unit: place(r.tenantId), amount: r.total, status: "approved", method: r.method ?? "—" })),
     ...allPayments.filter((p) => p.status === "submitted").map((p) => ({ id: p.id, at: p.createdAt, tenantName: p.tenant.name, unit: `${p.tenant.unit.property.name} – ${p.tenant.unit.unitNumber}`, amount: p.amount, status: p.status, method: p.method ?? "—" })),
+    ...(await prisma.rentPayment.findMany({ where: { accountId, status: "PENDING" }, orderBy: { createdAt: "desc" }, take: 8 })).map((p) => ({ id: p.id, at: p.createdAt, tenantName: tenantById.get(p.tenantId)?.name ?? "Tenant", unit: place(p.tenantId), amount: p.amountCentavos / 100, status: "submitted", method: p.method })),
   ]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, 8);
@@ -113,13 +121,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     },
   ];
 
-  const { payments: awaiting, repairs: newRepairs } = accountId ? await ownerAttention(accountId) : { payments: 0, repairs: 0 };
+  const { payments: awaiting, repairs: newRepairs, statementPayments } = accountId ? await ownerAttention(accountId) : { payments: 0, repairs: 0, statementPayments: 0 };
+  // Statements & billing proofs are reviewed on that page.
+  const reviewHref = statementPayments > 0 && statementPayments === awaiting ? "/dashboard/collections" : "/dashboard/payments?status=submitted";
 
   return (
     <div className="space-y-8">
       <FeatureHelp feature="overview" />
       {awaiting > 0 && (
-        <Link href="/dashboard/payments?status=submitted" className="flex items-center justify-between gap-3 rounded-xl border border-th-due/40 bg-th-due-soft px-4 py-3 text-sm">
+        <Link href={reviewHref} className="flex items-center justify-between gap-3 rounded-xl border border-th-due/40 bg-th-due-soft px-4 py-3 text-sm">
           <span className="font-medium text-th-ink">{awaiting} tenant payment{awaiting > 1 ? "s" : ""} waiting for your approval</span>
           <span className="shrink-0 font-medium text-th-accent">Review →</span>
         </Link>

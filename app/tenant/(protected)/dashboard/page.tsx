@@ -192,14 +192,14 @@ export default async function TenantDashboardPage() {
         </div>
       )}
 
-      {/* Payment history (latest few; the History tab has everything) */}
-      {!billing && <div>
+      {/* Payment history (latest few; the History tab has everything) — both billing ways */}
+      <div>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-th-ink">Payment History</h2>
           <Link href="/tenant/history" className="text-xs text-th-accent hover:underline">See all →</Link>
         </div>
         <PaymentHistoryList tenantId={tenant.id} take={3} />
-      </div>}
+      </div>
 
       {/* Unit Info */}
       <div className="rounded-xl border border-th-line bg-th-surface p-5 space-y-3">

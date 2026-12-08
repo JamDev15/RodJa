@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { sendMonthlyReport } from "@/lib/email";
 import { toPhDateOnly, monthKeyOf, shiftMonthKey } from "@/lib/due-dates";
 import { getMonthLabel } from "@/lib/utils";
-import { moneyReceived, monthStart } from "@/lib/money-received";
+import { chargeKind, moneyReceived, monthStart } from "@/lib/money-received";
+import { statementMonths, statementTenantIds } from "@/lib/unified-bills";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/common";
 
 // The landlord's monthly report: one Excel workbook (and CSV copies) with
@@ -131,11 +132,22 @@ export async function collectMonthlyReport(accountId: string, monthKey: string) 
   //    tenants billed the simple way (rent only).
   const ledgerOf = new Map(ledgers.map((l) => [l.tenantId, l]));
   const billRows: BillRow[] = [];
+  // Properties on Statements & billing: that month's issued statement charges.
+  const onStatements = await statementTenantIds(accountId);
+  const stmt = await statementMonths(tenants.filter((t) => onStatements.has(t.id)).map((t) => t.id), monthKey);
   for (const t of tenants) {
     const l = ledgerOf.get(t.id);
     const lines = emptyLines();
     let source = "";
-    if (l) {
+    const sm = stmt.get(t.id);
+    if (sm) {
+      for (const { key } of BILL_KEYS) {
+        const x = sm.lines[key];
+        lines[key] = { billed: x.amount, paid: r2(x.amount - x.unpaid), unpaid: x.unpaid };
+      }
+      if (BILL_KEYS.every(({ key }) => !lines[key].billed) && !t.isActive) continue;
+      source = "Statements";
+    } else if (l) {
       for (const { key } of BILL_KEYS) lines[key] = ledgerBill(l as unknown as Record<string, unknown>, key);
       if (l.balance > 0) {
         const carried = l.balancePaid ? 0 : l.balance;
@@ -233,7 +245,32 @@ export async function collectMonthlyReport(accountId: string, monthKey: string) 
     other: collectedBy.other,
   };
 
-  const paymentRows = payments.map((p) => {
+  // Statements & billing payments for the month (by paid-on date).
+  const rentPayments = await prisma.rentPayment.findMany({
+    where: { accountId, tenant: { deletedAt: null }, paidOn: { gte: new Date(`${monthKey}-01T00:00:00Z`), lt: new Date(`${shiftMonthKey(monthKey, 1)}-01T00:00:00Z`) } },
+    include: { tenant: { include: { unit: { include: { property: { select: { name: true } } } } } }, allocations: { where: { reversedAt: null }, select: { amountCentavos: true, charge: { select: { type: true } } } } },
+    orderBy: { paidOn: "asc" },
+  });
+  const statementPaymentRows = rentPayments.map((p) => {
+    const split = { rent: 0, electric: 0, water: 0, other: 0 };
+    let applied = 0;
+    for (const a of p.allocations) { split[chargeKind(a.charge.type)] += a.amountCentavos / 100; applied += a.amountCentavos; }
+    split.other += Math.max(0, p.amountCentavos - applied) / 100;
+    return {
+      tenant: p.tenant.name,
+      property: p.tenant.unit.property.name,
+      room: p.tenant.unit.unitNumber,
+      ...split,
+      total: p.amountCentavos / 100,
+      status: p.status.toLowerCase(),
+      method: p.method,
+      sent: fmtDate(p.createdAt),
+      paid: p.status === "APPROVED" ? fmtDate(p.reviewedAt ?? p.paidOn) : "",
+      note: p.rejectedReason ?? p.reversalReason ?? (p.receiptNumber ? `Receipt ${p.receiptNumber}` : ""),
+    };
+  });
+
+  const paymentRows = [...payments.map((p) => {
     const rent = p.rentAmount ?? 0;
     const electric = p.electricAmount ?? 0;
     const water = p.waterAmount ?? 0;
@@ -252,7 +289,7 @@ export async function collectMonthlyReport(accountId: string, monthKey: string) 
       paid: fmtDate(p.paidDate),
       note: p.rejectedReason ?? "",
     };
-  });
+  }), ...statementPaymentRows];
 
   const tenantRows = tenants.map((t) => ({
     property: t.unit.property.name,

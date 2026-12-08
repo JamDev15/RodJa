@@ -5,6 +5,8 @@ import { AlertTriangle } from "lucide-react";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { formatCurrency, formatDate, getCurrentMonth } from "@/lib/utils";
 import { computeUnpaidRows } from "@/lib/unpaid";
+import { statementTenantIds, statementUnpaidRows } from "@/lib/unified-bills";
+import { ledgerRentSettled } from "@/lib/money-summary";
 
 export default async function UnpaidPage({
   searchParams,
@@ -27,7 +29,15 @@ export default async function UnpaidPage({
     }),
   ]);
 
-  const allRows = computeUnpaidRows(tenants, currentMonthPayments, currentMonth, now);
+  // Same rules as the Dashboard cards: rent marked paid in the Monthly Bill
+  // Tracker isn't unpaid, and Statements & billing tenants come from their statements.
+  const onStatements = await statementTenantIds(accountId);
+  const ledgers = await prisma.monthlyLedger.findMany({ where: { tenantId: { in: tenants.map((t) => t.id) }, month: currentMonth } });
+  const settled = new Set(ledgers.filter((l) => ledgerRentSettled(l)).map((l) => l.tenantId));
+  const allRows = [
+    ...computeUnpaidRows(tenants.filter((t) => !onStatements.has(t.id)), currentMonthPayments, currentMonth, now).filter((r) => !settled.has(r.tenantId)),
+    ...(await statementUnpaidRows(tenants.filter((t) => onStatements.has(t.id)), currentMonth, now)),
+  ].sort((a, b) => b.daysOverdue - a.daysOverdue);
   const rows = status ? allRows.filter((r) => r.status === status) : allRows;
   const title = status === "late" ? "Overdue" : status === "pending" ? "Pending" : "Who Hasn't Paid";
 
