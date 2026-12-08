@@ -31,7 +31,7 @@ export default async function ChecklistTemplatesPage({ searchParams }: { searchP
         const items = (tpl?.items as unknown as { label: string; required: boolean }[] | undefined) ?? DEFAULT_ITEMS[kind];
         return (
           <Section key={kind} title={kind === "MOVE_IN" ? "Move-in" : "Move-out"}>
-            {!tpl && <p className="text-xs text-th-due">Using the built-in starting list{kind === "MOVE_OUT" ? " — replace it with Dawson's move-out procedure once it's provided" : ""}.</p>}
+            {!tpl && <p className="text-xs text-th-due">Using the built-in starting list{kind === "MOVE_OUT" ? " — edit it to match your own move-out procedure" : ""}.</p>}
             {tpl?.propertyId === null && <p className="text-xs text-th-muted">Shared with every property in the account. Saving here creates a version just for {name}.</p>}
             <ActionForm
               url="/api/operations/templates"
