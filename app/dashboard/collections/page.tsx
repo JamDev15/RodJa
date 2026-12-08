@@ -27,7 +27,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
         <div className="rounded-xl border border-th-line bg-th-surface p-6 space-y-3">
           <h2 className="font-semibold text-th-ink">Statement billing isn&apos;t set up for {data.property.name}</h2>
           <p className="text-sm text-th-muted">
-            Twice-monthly statements, verified payments, and water and electricity billing: use the Dawson setup or set up your own. Other properties keep using the monthly ledger as they do now.
+            Twice-monthly statements, verified payments, and water and electricity billing: use the standard setup or set up your own. Other properties keep using the monthly ledger as they do now.
           </p>
           <ActionForm url="/api/collections/profile" body={{ propertyId }} submitLabel="Set up billing for this property" successMessage="Billing set up — review the settings next" redirectTo={`/dashboard/collections/settings?propertyId=${propertyId}`} />
         </div>

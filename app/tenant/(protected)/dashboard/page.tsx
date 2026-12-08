@@ -217,7 +217,7 @@ export default async function TenantDashboardPage() {
   );
 }
 
-/** Phase 2 (properties with the Dawson feature set on): household names and messages. */
+/** Phase 2 (properties with statement billing on): household names and messages. */
 async function HouseholdAndMessages({ tenantId }: { tenantId: string }) {
   const [occupants, threads] = await Promise.all([
     prisma.occupant.findMany({ where: { tenantId, movedOutOn: null }, select: { id: true, name: true, relationship: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] }),

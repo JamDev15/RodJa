@@ -40,7 +40,7 @@ export default async function MoveOutPage({ params }: { params: Promise<{ id: st
           {mo.reason ? ` · ${mo.reason}` : ""} · {mo.status === "COMPLETED" ? `completed ${dates.actual ? formatDateOnly(dates.actual) : ""}` : mo.status === "CANCELLED" ? "cancelled" : "in progress"}
         </p>
         <p className="mt-2 rounded-lg border border-th-line bg-th-raised p-3 text-xs text-th-muted">
-          Steps follow a general move-out flow until Dawson&apos;s own move-out procedure is provided; edit the move-out checklist template to match it.
+          Steps follow a general move-out flow; edit the move-out checklist template to match your own procedure.
         </p>
       </div>
 
