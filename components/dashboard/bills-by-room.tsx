@@ -4,6 +4,7 @@ import { formatCurrency, getMonthLabel } from "@/lib/utils";
 import { dueDateForMonth, daysBetween, shiftMonthKey } from "@/lib/due-dates";
 import { billBalance, tenantOutstanding } from "@/lib/ledger-balance";
 import { ledgerRentSettled } from "@/lib/money-summary";
+import { BILL_KINDS, statementMonths, statementTenantIds } from "@/lib/unified-bills";
 
 // One table for the Dashboard: every room's bills for a chosen month (rent,
 // electricity, water, other), what's paid, what's still unpaid from earlier
@@ -37,11 +38,42 @@ export async function BillsByRoom({ accountId, month, now }: { accountId: string
     // Rent billed the simple way (no tracker month) and never paid, from earlier months.
     prisma.payment.findMany({ where: { tenantId: { in: ids }, month: { lt: month }, status: { in: ["pending", "late"] } }, select: { tenantId: true, month: true, amount: true } }),
   ]);
+  // Properties on Statements & billing: bills come from their statements.
+  const onStatements = await statementTenantIds(accountId);
+  const stmt = await statementMonths(ids.filter((id) => onStatements.has(id)), month);
   const byTenant = new Map<string, typeof ledgers>();
   for (const l of ledgers) byTenant.set(l.tenantId, [...(byTenant.get(l.tenantId) ?? []), l]);
 
   const rows = shown
     .map((t) => {
+      const sm = stmt.get(t.id);
+      if (sm) {
+        const lines = BILL_KINDS.map((k) => sm.lines[k]);
+        const total = lines.reduce((s, x) => s + x.amount, 0);
+        const unpaid = lines.reduce((s, x) => s + x.unpaid, 0);
+        const earlier = Math.max(0, sm.earlier.all - sm.credit);
+        const earlierParts = [
+          sm.earlier.rent && `Rent ${formatCurrency(sm.earlier.rent)}`,
+          sm.earlier.electric && `Electric ${formatCurrency(sm.earlier.electric)}`,
+          sm.earlier.water && `Water ${formatCurrency(sm.earlier.water)}`,
+          sm.earlier.other && `Other ${formatCurrency(sm.earlier.other)}`,
+          sm.credit > 0.004 && `Credit −${formatCurrency(sm.credit)}`,
+        ].filter(Boolean) as string[];
+        const due = sm.due ?? dueDateForMonth(month, t.dueDay);
+        const overdueDays = daysBetween(now, due);
+        const owe = Math.max(0, unpaid + earlier);
+        const status: Status = total + earlier <= 0.004 ? "none"
+          : owe <= 0.004 ? "paid"
+          : sm.waiting ? "waiting"
+          : (unpaid > 0.004 && overdueDays > 0) || (earlier > 0.004 && unpaid <= 0.004) ? "late"
+          : unpaid < total - 0.004 ? "partly"
+          : "due";
+        return {
+          id: t.id, name: t.name, room: `${t.unit.property.name} – ${t.unit.unitNumber}`,
+          sortKey: `${t.unit.property.name}|${t.unit.unitNumber.padStart(6, "0")}`,
+          due, overdueDays, lines, total, unpaid, earlier, earlierParts, owe, status,
+        };
+      }
       const all = byTenant.get(t.id) ?? [];
       const l = all.find((x) => x.month === month);
       const pays = payments.filter((p) => p.tenantId === t.id);
@@ -220,7 +252,7 @@ export async function BillsByRoom({ accountId, month, now }: { accountId: string
         </table>
       </div>
       <p className="mt-2 text-xs text-th-faint">
-        Amounts come from each tenant&apos;s Monthly Bill Tracker; rent shows the room&apos;s rent until that month&apos;s bill is added. Green ✓ = paid. When a tenant pays, open their page and tap &quot;mark paid&quot;, or approve their payment.
+        Amounts come from each tenant&apos;s Monthly Bill Tracker, or from their issued statements for properties on Statements &amp; billing; with the tracker, rent shows the room&apos;s rent until that month&apos;s bill is added. Green ✓ = paid. When a tenant pays, open their page and tap &quot;mark paid&quot;, or approve their payment.
       </p>
     </div>
   );

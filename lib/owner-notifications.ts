@@ -68,13 +68,42 @@ export async function notifyOwnerOfRepair(requestId: string): Promise<void> {
   }
 }
 
+/** A tenant sent a payment proof on Statements & billing. Never throws. */
+export async function notifyOwnerOfStatementPayment(paymentId: string): Promise<void> {
+  try {
+    const p = await prisma.rentPayment.findUnique({ where: { id: paymentId }, include: { tenant: { include: { unit: { include: { property: true } } } } } });
+    if (!p) return;
+    const t = p.tenant;
+    const amount = `₱${(p.amountCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    const where = `${t.unit.property.name} · Unit ${t.unit.unitNumber}`;
+    await notifyOwner({
+      accountId: p.accountId,
+      tenantId: t.id,
+      subject: `${t.name} sent a payment of ${amount} – please review`,
+      heading: "Payment waiting for approval",
+      paragraphs: [
+        `<strong>${escapeHtml(t.name)}</strong> (${escapeHtml(where)}) sent a payment of <strong>${amount}</strong>${p.method ? ` via ${escapeHtml(p.method)}` : ""}.`,
+        p.proofFileId ? "Their proof of payment is attached to it; open it to check before approving." : "No proof of payment was attached.",
+      ],
+      path: "/dashboard/collections",
+      buttonLabel: "Review payment",
+      pushTitle: "Payment waiting for approval",
+      pushBody: `${t.name} sent ${amount}`,
+    });
+  } catch (err) {
+    console.error("Statement payment notification failed:", err);
+  }
+}
+
 /** Counts shown as menu badges and on the Overview page. */
-export async function ownerAttention(accountId: string): Promise<{ payments: number; repairs: number }> {
-  const [payments, repairs] = await Promise.all([
+export async function ownerAttention(accountId: string): Promise<{ payments: number; repairs: number; statementPayments: number }> {
+  const [payments, statementPayments, repairs] = await Promise.all([
     prisma.payment.count({ where: { status: "submitted", tenant: { deletedAt: null, unit: { property: { accountId } } } } }),
+    // Statements & billing payment proofs waiting for review count too.
+    prisma.rentPayment.count({ where: { accountId, status: "PENDING", tenant: { deletedAt: null } } }),
     prisma.maintenanceRequest.count({
       where: { status: { in: ["SUBMITTED", "open"] }, OR: [{ accountId }, { accountId: null, tenant: { unit: { property: { accountId } } } }] },
     }),
   ]);
-  return { payments, repairs };
+  return { payments: payments + statementPayments, repairs, statementPayments };
 }

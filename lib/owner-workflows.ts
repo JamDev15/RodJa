@@ -11,7 +11,7 @@ import {
   fillTemplate,
   leaseEndOf,
   matchAutomation,
-  tenantInclude,
+  loadReminderTenants,
   varsFor,
   type TenantFull,
 } from "@/lib/automations";
@@ -200,11 +200,7 @@ export async function runOwnerWorkflowSweep(now: Date = new Date(), onlyAccountI
   const tenantsByAccount = new Map<string, TenantFull[]>();
   for (const w of workflows) {
     if (!tenantsByAccount.has(w.accountId)) {
-      const tenants = await prisma.tenant.findMany({
-        where: { isActive: true, unit: { property: { accountId: w.accountId } } },
-        include: tenantInclude(now),
-      });
-      tenantsByAccount.set(w.accountId, tenants as TenantFull[]);
+      tenantsByAccount.set(w.accountId, await loadReminderTenants(w.accountId, now));
     }
     for (const tenant of tenantsByAccount.get(w.accountId)!) {
       const match = matchAutomation({ trigger: w.trigger, offsetDays: w.offsetDays }, tenant, now);
