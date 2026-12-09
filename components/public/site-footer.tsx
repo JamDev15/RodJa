@@ -23,6 +23,8 @@ const COLUMNS = [
     links: [
       { href: "/login", label: "Owner sign in" },
       { href: "/renew", label: "Reactivate an account" },
+      { href: "/privacy", label: "Privacy Policy" },
+      { href: "/delete-account", label: "Delete your account" },
     ],
   },
 ];

@@ -7,8 +7,11 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Track rent, send reminders, e-sign leases, and issue receipts. Built for Philippine landlords.",
     lang: "en-PH",
     categories: ["business", "finance", "productivity"],
+    id: "/",
     start_url: "/",
+    scope: "/",
     display: "standalone",
+    prefer_related_applications: false,
     background_color: "#080c14",
     theme_color: "#2563eb",
     icons: [
