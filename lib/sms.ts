@@ -1,4 +1,29 @@
+import { prisma } from "@/lib/prisma";
 import { logMessage, type LogContext } from "@/lib/message-log";
+
+/** Semaphore sender names: 3–11 letters or digits (spaces allowed inside). */
+export const SENDER_NAME_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9 ]{1,9})[A-Za-z0-9]$/;
+
+export function defaultSenderName(): string {
+  return process.env.SEMAPHORE_SENDER_NAME || "TENANTHUB";
+}
+
+/**
+ * The name a text goes out as. Texts to a landlord's tenants use that
+ * landlord's approved sender name when the platform admin has set one;
+ * everything else (texts to owners, leads, platform mail) uses the default.
+ * Never throws — if the lookup fails for any reason the default is used.
+ */
+export async function resolveSenderName(log?: LogContext): Promise<string> {
+  const fallback = defaultSenderName();
+  if (!log?.accountId || log.recipientType !== "tenant") return fallback;
+  try {
+    const row = await prisma.smsSenderName.findUnique({ where: { accountId: log.accountId }, select: { name: true } });
+    return row?.name && SENDER_NAME_PATTERN.test(row.name) ? row.name : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export function isSmsConfigured(): boolean {
   return !!process.env.SEMAPHORE_API_KEY;
@@ -13,6 +38,7 @@ export async function sendSMS(to: string, message: string, log?: LogContext): Pr
   const apiKey = process.env.SEMAPHORE_API_KEY;
   let ok = false;
   let error: string | null = null;
+  const sender = await resolveSenderName(log);
 
   if (!apiKey) {
     error = "SMS is not configured on this server";
@@ -25,18 +51,21 @@ export async function sendSMS(to: string, message: string, log?: LogContext): Pr
           apikey: apiKey,
           number: to,
           message,
-          sendername: process.env.SEMAPHORE_SENDER_NAME ?? "TENANTHUB",
+          sendername: sender,
         }),
       });
       ok = res.ok;
-      if (!ok) error = `Semaphore responded ${res.status}`;
+      if (!ok) {
+        const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+        error = `Semaphore responded ${res.status} (sender ${sender})${detail ? `: ${detail}` : ""}`;
+      }
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     }
   }
 
   if (log) {
-    await logMessage({ ...log, channel: "sms", to, body: message, status: ok ? "sent" : "failed", error });
+    await logMessage({ ...log, channel: "sms", to, subject: sender, body: message, status: ok ? "sent" : "failed", error });
   }
   return ok;
 }

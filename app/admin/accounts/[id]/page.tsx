@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { addMonths } from "@/lib/billing";
 import { AccountActions } from "../account-actions";
+import { SmsSenderForm } from "../sms-sender-form";
+import { defaultSenderName } from "@/lib/sms";
 
 /** Platform admin: one owner account — who they are, their plan and billing, properties and tenants. */
 export default async function AdminAccountPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +25,11 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
     prisma.tenant.count({ where: { deletedAt: { not: null }, unit: { property: { accountId: id } } } }),
     prisma.billingRecord.findMany({ where: { accountId: id }, orderBy: { dueDate: "desc" }, take: 12 }),
   ]);
+  // Guarded: the page still loads if the sender-name table isn't there yet.
+  const smsSender = await prisma.smsSenderName
+    .findUnique({ where: { accountId: id }, select: { name: true } })
+    .then((r) => r?.name ?? null)
+    .catch(() => null);
   const lastPaid = bills.find((b) => b.status === "paid");
   const paidUntil = lastPaid ? addMonths(lastPaid.dueDate, 1) : null;
 
@@ -58,6 +65,8 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
           {row("Staff logins", account.users.length)}
         </section>
       </div>
+
+      <SmsSenderForm accountId={account.id} current={smsSender} fallback={defaultSenderName()} />
 
       <section className="space-y-2">
         <h2 className="font-semibold text-th-ink">Properties</h2>

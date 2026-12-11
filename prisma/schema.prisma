@@ -31,6 +31,18 @@ model SuperAdmin {
 
 // ─── Sub-Accounts (Landlords/Property Owners) ────────────────────────────────
 
+// The SMS sender name a landlord's texts go out as (e.g. "SANTOSAPT"). Set
+// by the platform admin only after Semaphore approves that name; without a
+// row, texts use the platform default (SEMAPHORE_SENDER_NAME / "TENANTHUB").
+// A separate table, not an Account column, so Account queries never depend on it.
+model SmsSenderName {
+  accountId String   @id
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Account {
   id                    String               @id @default(cuid())
   name                  String
@@ -87,6 +99,7 @@ model Account {
   workflowEnrollments   WorkflowEnrollment[]
   ownerWorkflows        OwnerWorkflow[]
   billingProfiles       BillingProfile[]
+  smsSender             SmsSenderName?
 }
 
 model User {

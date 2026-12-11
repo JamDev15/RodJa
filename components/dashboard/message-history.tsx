@@ -79,7 +79,7 @@ export function MessageHistoryList({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="truncate text-sm font-medium text-th-ink">
-                      {m.subject || m.body.split("\n")[0].slice(0, 90)}
+                      {(m.channel !== "sms" && m.subject) || m.body.split("\n")[0].slice(0, 90)}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-th-faint">
@@ -104,6 +104,7 @@ export function MessageHistoryList({
                 <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-th-faint">
                   <span>Channel: <span className="text-th-ink/80">{channel.label}</span></span>
                   {m.to && <span>To: <span className="text-th-ink/80">{m.to}</span></span>}
+                  {m.channel === "sms" && m.subject && <span>From: <span className="text-th-ink/80">{m.subject}</span></span>}
                   {showTenantLink && m.tenant && (
                     <Link href={`/dashboard/tenants/${m.tenant.id}`} className="text-th-accent hover:text-th-accent">
                       View tenant →
