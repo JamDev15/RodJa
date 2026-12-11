@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { HeroBoard } from "@/components/public/hero-board";
 import { BASIC, PRO, TRIAL_DAYS, peso } from "@/lib/pricing";
+import { HIDE_IN_APP } from "@/lib/android-app";
 import {
   DEFAULT_DESCRIPTION, DEFAULT_TITLE, FAQ, PRICE_PHP,
   faqJsonLd, jsonLdString, organizationJsonLd, softwareJsonLd, websiteJsonLd,
@@ -106,7 +107,7 @@ export default function LandingPage() {
               </div>
               <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-th-muted">
                 {["3 days free", "No card or GCash needed", `From ₱${PRICE_PHP.toLocaleString("en-PH")}/month after`].map((t) => (
-                  <li key={t} className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-th-paid" strokeWidth={2.5} />{t}</li>
+                  <li key={t} className={`inline-flex items-center gap-1.5 ${t.includes("₱") ? HIDE_IN_APP : ""}`}><Check className="h-3.5 w-3.5 text-th-paid" strokeWidth={2.5} />{t}</li>
                 ))}
               </ul>
             </div>
@@ -118,7 +119,7 @@ export default function LandingPage() {
         <section className="border-y border-th-line px-4 sm:px-6">
           <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-y-4 py-6 lg:grid-cols-4">
             {STRIP.map((s) => (
-              <li key={s} className="flex items-center gap-2.5 text-[13px] font-medium text-th-ink">
+              <li key={s} className={`flex items-center gap-2.5 text-[13px] font-medium text-th-ink ${s.includes("₱") ? HIDE_IN_APP : ""}`}>
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-th-line"><Check className="h-3 w-3 text-th-accent" strokeWidth={3} /></span>
                 {s}
               </li>
@@ -220,7 +221,7 @@ export default function LandingPage() {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28">
+        <section id="pricing" className={`scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28 ${HIDE_IN_APP}`}>
           <div className="mx-auto max-w-6xl">
             <div className="max-w-2xl">
               <p className="th-eyebrow">Simple pricing</p>
@@ -322,7 +323,7 @@ export default function LandingPage() {
             </div>
             <div className="divide-y divide-th-line border-y border-th-line">
               {FAQ.map((f) => (
-                <details key={f.q} className="group py-5">
+                <details key={f.q} className={`group py-5 ${/₱|subscribe/i.test(f.a) ? HIDE_IN_APP : ""}`}>
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-6 [&::-webkit-details-marker]:hidden">
                     <h3 className="text-[15px] font-semibold text-th-ink">{f.q}</h3>
                     <span aria-hidden className="relative h-3.5 w-3.5 shrink-0 text-th-muted">

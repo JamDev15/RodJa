@@ -5,6 +5,7 @@ import { signIn, getSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell, Notice, thLabel, thLink, thPrimary } from "@/components/public/ui";
+import { HIDE_IN_APP } from "@/lib/android-app";
 
 function RegisteredBanner() {
   const params = useSearchParams();
@@ -113,7 +114,7 @@ export default function LoginPage() {
           {error && (
             <Notice tone="error">
               {error}
-              <span className="mt-1 block text-[13px] text-th-muted">
+              <span className={`mt-1 block text-[13px] text-th-muted ${HIDE_IN_APP}`}>
                 Trial ended or account paused? <Link href="/renew" className={thLink}>Reactivate your account</Link>
               </span>
             </Notice>

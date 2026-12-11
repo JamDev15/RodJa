@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { BrandMark } from "./brand";
+import { HIDE_IN_APP } from "@/lib/android-app";
 
-const COLUMNS = [
+const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?: boolean }[] }[] = [
   {
     title: "Product",
     links: [
       { href: "/#features", label: "Features" },
-      { href: "/#pricing", label: "Pricing" },
+      { href: "/#pricing", label: "Pricing", hideInApp: true },
       { href: "/#faq", label: "Questions" },
       { href: "/signup", label: "Start a free trial" },
     ],
@@ -22,7 +23,7 @@ const COLUMNS = [
     title: "Account",
     links: [
       { href: "/login", label: "Owner sign in" },
-      { href: "/renew", label: "Reactivate an account" },
+      { href: "/renew", label: "Reactivate an account", hideInApp: true },
       { href: "/privacy", label: "Privacy Policy" },
       { href: "/delete-account", label: "Delete your account" },
     ],
@@ -47,7 +48,7 @@ export function SiteFooter() {
             <h2 className="text-[13px] font-semibold text-th-ink">{c.title}</h2>
             <ul className="mt-3 space-y-2.5">
               {c.links.map((l) => (
-                <li key={l.href}>
+                <li key={l.href} className={l.hideInApp ? HIDE_IN_APP : undefined}>
                   <Link href={l.href} className="text-[14px] text-th-muted transition-colors hover:text-th-ink">{l.label}</Link>
                 </li>
               ))}
@@ -58,7 +59,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl border-t border-th-line">
         <div className="flex flex-col justify-between gap-2 py-6 text-[12px] text-th-faint sm:flex-row">
           <p>© {new Date().getFullYear()} TenantHub. Made in the Philippines.</p>
-          <p>Basic ₱1,500/month (up to 50 tenants) · Pro ₱3,500/month (51 and up), after a 3-day free trial. Prices in Philippine pesos.</p>
+          <p className={HIDE_IN_APP}>Basic ₱1,500/month (up to 50 tenants) · Pro ₱3,500/month (51 and up), after a 3-day free trial. Prices in Philippine pesos.</p>
         </div>
       </div>
     </footer>

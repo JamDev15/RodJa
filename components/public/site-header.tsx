@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { BrandLink } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
+import { HIDE_IN_APP } from "@/lib/android-app";
 
-const LINKS = [
+const LINKS: { href: string; label: string; hideInApp?: boolean }[] = [
   { href: "/#features", label: "Features" },
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/#pricing", label: "Pricing" },
+  { href: "/#pricing", label: "Pricing", hideInApp: true },
   { href: "/#faq", label: "Questions" },
   { href: "/listings", label: "Rentals" },
 ];
@@ -19,7 +20,7 @@ export function SiteHeader({ minimal = false }: { minimal?: boolean }) {
         {!minimal && (
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
             {LINKS.map((l) => (
-              <Link key={l.href} href={l.href} className="rounded-full px-3 py-2 text-[13px] font-medium text-th-muted transition-colors hover:text-th-ink">
+              <Link key={l.href} href={l.href} className={`rounded-full px-3 py-2 text-[13px] font-medium text-th-muted transition-colors hover:text-th-ink ${l.hideInApp ? HIDE_IN_APP : ""}`}>
                 {l.label}
               </Link>
             ))}

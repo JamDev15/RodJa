@@ -5,6 +5,18 @@ import { verifySignedToken } from "@/lib/tokens";
 import { planForAccount } from "@/lib/plans";
 import { formatCurrency } from "@/lib/utils";
 import { RenewForm, RenewLogin } from "./renew-forms";
+import { HIDE_IN_APP, ONLY_IN_APP } from "@/lib/android-app";
+
+// Inside the Google Play app the plan can't be bought (see lib/android-app.ts),
+// so the payment forms are hidden there and this note shows instead.
+const appNote = (
+  <div className={ONLY_IN_APP}>
+    <Notice tone="info">
+      Your TenantHub plan isn&apos;t active right now. Your properties, tenants and records are all saved.
+      For help, email support@tenant-hub.app.
+    </Notice>
+  </div>
+);
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -22,11 +34,14 @@ export default async function RenewPage({ searchParams }: { searchParams: Promis
     return (
       <AuthShell
         title={<>Reactivate your <em>account.</em></>}
-        subtitle="Sign in to continue your TenantHub subscription. All your data is still here."
+        subtitle={<span className={HIDE_IN_APP}>Sign in to continue your TenantHub subscription. All your data is still here.</span>}
         footer={footer}
       >
-        {token && <div className="mb-5"><Notice tone="info">That link has expired. Sign in to get a fresh one.</Notice></div>}
-        <RenewLogin />
+        {appNote}
+        <div className={HIDE_IN_APP}>
+          {token && <div className="mb-5"><Notice tone="info">That link has expired. Sign in to get a fresh one.</Notice></div>}
+          <RenewLogin />
+        </div>
       </AuthShell>
     );
   }
@@ -60,21 +75,26 @@ export default async function RenewPage({ searchParams }: { searchParams: Promis
       subtitle={
         awaiting
           ? "We received your reference number. You'll get an email with a login link as soon as it's approved."
-          : `Hi ${account.ownerName}. Subscribe for ${formatCurrency(amount)}/month to pick up where you left off — your properties, tenants, and records are all saved.`
+          : <span className={HIDE_IN_APP}>{`Hi ${account.ownerName}. Subscribe for ${formatCurrency(amount)}/month to pick up where you left off — your properties, tenants, and records are all saved.`}</span>
       }
       footer={footer}
     >
       {awaiting ? (
         <Notice tone="success">Payment received for review. Approval usually takes less than a day.</Notice>
       ) : (
-        <RenewForm
-          token={token!}
-          amount={amount}
-          gcashNumber={settings?.gcashNumber ?? null}
-          gcashQrUrl={settings?.gcashQrUrl ?? null}
-          mayaNumber={settings?.mayaNumber ?? null}
-          mayaQrUrl={settings?.mayaQrUrl ?? null}
-        />
+        <>
+          {appNote}
+          <div className={HIDE_IN_APP}>
+            <RenewForm
+              token={token!}
+              amount={amount}
+              gcashNumber={settings?.gcashNumber ?? null}
+              gcashQrUrl={settings?.gcashQrUrl ?? null}
+              mayaNumber={settings?.mayaNumber ?? null}
+              mayaQrUrl={settings?.mayaQrUrl ?? null}
+            />
+          </div>
+        </>
       )}
     </AuthShell>
   );

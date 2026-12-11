@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { RegisterServiceWorker } from "@/components/register-sw";
+import { androidAppScript } from "@/lib/android-app";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, KEYWORDS, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -116,6 +117,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-PH" className={`h-full ${jakarta.variable} ${jakartaExt.variable} ${newsreader.variable} ${newsreaderExt.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: androidAppScript() }} />
       </head>
       <body className="min-h-full bg-th-canvas text-th-ink antialiased" suppressHydrationWarning>
         {children}
