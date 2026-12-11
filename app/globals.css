@@ -234,3 +234,9 @@ body { overflow-wrap: break-word; }
   .th-anim-due { animation: none; opacity: 0; }
   .th-anim-paid, .th-anim-stamp, .th-anim-chip { animation: none; opacity: 1; }
 }
+
+/* Inside the Google Play app (see lib/android-app.ts): hide anything that
+   prices or sells the TenantHub plan, and show the app-only notes instead. */
+.th-only-in-app { display: none !important; }
+html[data-th-app="android"] .th-hide-in-app { display: none !important; }
+html[data-th-app="android"] .th-only-in-app { display: block !important; }

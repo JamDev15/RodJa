@@ -6,6 +6,7 @@ import { disabledFeatures, type FeatureKey } from "@/lib/features";
 import { SettingsForm } from "./settings-form";
 import { AutoReceiptToggle } from "@/components/dashboard/auto-receipt-toggle";
 import { ChangePasswordForm } from "@/components/dashboard/change-password-form";
+import { HIDE_IN_APP } from "@/lib/android-app";
 
 interface Tile {
   href: string;
@@ -13,10 +14,12 @@ interface Tile {
   text: string;
   icon: LucideIcon;
   feature?: FeatureKey;
+  /** Hidden inside the Google Play app (see lib/android-app.ts). */
+  hideInApp?: boolean;
 }
 
 const TILES: Tile[] = [
-  { href: "/dashboard/billing", title: "Billing & plan", text: "Your TenantHub plan, renewals and receipts", icon: CreditCard },
+  { href: "/dashboard/billing", title: "Billing & plan", text: "Your TenantHub plan, renewals and receipts", icon: CreditCard, hideInApp: true },
   { href: "/dashboard/settings/payment-methods", title: "Payment methods", text: "GCash, Maya and bank QR codes tenants pay to", icon: QrCode },
   { href: "/dashboard/messages", title: "Message history", text: "Every email, SMS and notice sent to tenants and you", icon: MessageSquareText, feature: "messages" },
   { href: "/dashboard/settings/activity", title: "Activity history", text: "Who added, changed or removed what; download it", icon: History },
@@ -39,8 +42,8 @@ export default async function SettingsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {tiles.map(({ href, title, text, icon: Icon }) => (
-          <Link key={href} href={href} className="flex items-start gap-3 rounded-xl border border-th-line bg-th-surface p-4 hover:bg-th-raised">
+        {tiles.map(({ href, title, text, icon: Icon, hideInApp }) => (
+          <Link key={href} href={href} className={`flex items-start gap-3 rounded-xl border border-th-line bg-th-surface p-4 hover:bg-th-raised ${hideInApp ? HIDE_IN_APP : ""}`}>
             <Icon className="mt-0.5 h-5 w-5 shrink-0 text-th-brand" />
             <span className="min-w-0">
               <span className="block font-medium text-th-ink">{title}</span>

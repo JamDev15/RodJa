@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, PhoneCall, PhoneOff } from "lucide-react";
 import { AuthShell, Notice, thHint, thLabel, thLink, thPrimary } from "@/components/public/ui";
+import { HIDE_IN_APP } from "@/lib/android-app";
 
 const PERKS = ["3 days free, every feature", "No card or GCash needed", "Then ₱1,500/month (up to 50 tenants)"];
 
@@ -58,7 +59,7 @@ export function SignupForm() {
       subtitle={
         <ul className="flex flex-wrap justify-center gap-x-5 gap-y-1.5">
           {PERKS.map((p) => (
-            <li key={p} className="inline-flex items-center gap-1.5">
+            <li key={p} className={`inline-flex items-center gap-1.5 ${p.includes("₱") ? HIDE_IN_APP : ""}`}>
               <CheckCircle2 className="h-4 w-4 text-th-paid" />{p}
             </li>
           ))}
