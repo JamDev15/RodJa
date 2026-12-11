@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CheckCircle2, PhoneCall, PhoneOff } from "lucide-react";
 import { AuthShell, Notice, thHint, thLabel, thLink, thPrimary } from "@/components/public/ui";
 import { HIDE_IN_APP } from "@/lib/android-app";
+import { REFERRAL_SOURCES, type ReferralSource } from "@/lib/referral";
 
 const PERKS = ["3 days free, every feature", "No card or GCash needed", "Then ₱1,500/month (up to 50 tenants)"];
 
@@ -20,6 +21,8 @@ export function SignupForm() {
     socialMedia: "",
     name: "",
     password: "",
+    referralSource: "" as "" | ReferralSource,
+    referralName: "",
     wantsOnboardingCall: "" as "" | "yes" | "no",
   });
 
@@ -27,6 +30,14 @@ export function SignupForm() {
 
   async function handleSubmit(e: { preventDefault(): void }) {
     e.preventDefault();
+    if (!form.referralSource) {
+      setError("Please tell us where you found TenantHub.");
+      return;
+    }
+    if (form.referralSource === "referral" && form.referralName.trim().length < 2) {
+      setError("Please type the name of the person who referred you.");
+      return;
+    }
     if (!form.wantsOnboardingCall) {
       setError("Please choose whether we can call you for a free onboarding session.");
       return;
@@ -99,6 +110,34 @@ export function SignupForm() {
             <PasswordInput id="s-pass" className="th-input" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={set("password")} required minLength={8} />
           </div>
         </div>
+
+        <fieldset className="rounded-xl border border-th-line bg-th-page p-4">
+          <legend className="sr-only">Where did you find us?</legend>
+          <p className={thLabel}>Where did you find us?</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {REFERRAL_SOURCES.map(({ value, label }) => (
+              <label
+                key={value}
+                className={`flex cursor-pointer items-center justify-center rounded-full border px-3.5 py-2 text-[14px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-th-brand ${
+                  form.referralSource === value
+                    ? "border-th-brand bg-th-brand-soft text-th-ink"
+                    : "border-th-line bg-th-surface text-th-muted hover:text-th-ink"
+                }`}
+              >
+                <input type="radio" name="referralSource" value={value} className="sr-only" checked={form.referralSource === value}
+                  onChange={() => setForm({ ...form, referralSource: value })} />
+                {label}
+              </label>
+            ))}
+          </div>
+          {form.referralSource === "referral" && (
+            <div className="mt-3 space-y-2">
+              <label htmlFor="s-referrer" className={thLabel}>Who referred you?</label>
+              <input id="s-referrer" className="th-input" placeholder="Their name" autoFocus
+                value={form.referralName} onChange={set("referralName")} required maxLength={200} />
+            </div>
+          )}
+        </fieldset>
 
         <fieldset className="rounded-xl border border-th-line bg-th-page p-4">
           <legend className="sr-only">Onboarding call</legend>

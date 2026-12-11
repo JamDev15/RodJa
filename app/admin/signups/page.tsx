@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { referralLabel } from "@/lib/referral";
 import type { Prisma } from "@prisma/client";
 import { Download, Workflow } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -75,6 +76,7 @@ export default async function AdminSignupsPage({
       phone: a.phone,
       socialMedia: a.socialMedia,
       wantsOnboardingCall: a.wantsOnboardingCall,
+      foundUsVia: referralLabel(a.referralSource, a.referralName),
       leadStatus: a.leadStatus,
       leadNotes: a.leadNotes,
       createdAt: a.createdAt.toISOString(),

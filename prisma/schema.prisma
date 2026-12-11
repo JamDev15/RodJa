@@ -53,6 +53,10 @@ model Account {
   // ─── Signup / CRM fields (admin Signups list + Workflows) ───
   socialMedia           String?
   wantsOnboardingCall   Boolean?
+  // "Where did you find us?" — chatgpt | claude | google | facebook | referral
+  referralSource        String?
+  // Who referred them, when referralSource = "referral"
+  referralName          String?
   // new | contacted | onboarding | interested | not_interested | converted | lost
   leadStatus            String               @default("new")
   leadNotes             String?

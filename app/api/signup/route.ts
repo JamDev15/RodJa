@@ -33,7 +33,7 @@ export async function POST(req: Request) {
       await recordFailedAttempt(identifier);
       return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "Please check the form" }, { status: 400 });
     }
-    const { ownerName, name, email, password, phone, socialMedia, wantsOnboardingCall } = parsed.data;
+    const { ownerName, name, email, password, phone, socialMedia, referralSource, referralName, wantsOnboardingCall } = parsed.data;
 
     const existing = await prisma.account.findUnique({ where: { email } });
     if (existing) {
@@ -53,6 +53,8 @@ export async function POST(req: Request) {
         password: hashed,
         phone,
         socialMedia,
+        referralSource,
+        referralName: referralSource === "referral" ? referralName?.trim() || null : null,
         wantsOnboardingCall: wantsOnboardingCall === "yes",
         planId: plan.id,
         trialEndsAt,

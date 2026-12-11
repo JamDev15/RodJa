@@ -16,6 +16,7 @@ export interface SignupRow {
   phone: string | null;
   socialMedia: string | null;
   wantsOnboardingCall: boolean | null;
+  foundUsVia: string;
   leadStatus: string;
   leadNotes: string | null;
   createdAt: string;
@@ -144,6 +145,7 @@ export function SignupsTable({ rows, workflows }: { rows: SignupRow[]; workflows
                       </span>
                     )}
                     {r.wantsOnboardingCall === false && <span className="rounded-full bg-th-surface px-2 py-0.5 text-[11px] text-th-faint">No call</span>}
+                    {r.foundUsVia && <span className="rounded-full bg-th-brand-soft px-2 py-0.5 text-[11px] font-medium text-th-accent">Found us: {r.foundUsVia}</span>}
                     {r.marketingOptOut && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-th-surface px-2 py-0.5 text-[11px] text-th-faint"><BellOff className="h-3 w-3" />Unsubscribed</span>
                     )}
