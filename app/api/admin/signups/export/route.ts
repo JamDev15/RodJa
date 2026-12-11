@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/admin-auth";
 import { leadStatusLabel } from "@/lib/workflow-meta";
+import { referralLabel } from "@/lib/referral";
 
 function csvCell(v: unknown): string {
   const s = v == null ? "" : String(v);
@@ -18,7 +19,7 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
   });
 
-  const header = ["Signed up", "Name", "Business", "Email", "Phone", "Social media", "Wants onboarding call", "Lead status", "Plan", "Trial ends", "Paying", "Active", "Unsubscribed", "Notes"];
+  const header = ["Signed up", "Name", "Business", "Email", "Phone", "Social media", "Found us via", "Wants onboarding call", "Lead status", "Plan", "Trial ends", "Paying", "Active", "Unsubscribed", "Notes"];
   const rows = accounts.map((a) => [
     a.createdAt.toISOString(),
     a.ownerName,
@@ -26,6 +27,7 @@ export async function GET() {
     a.email,
     a.phone,
     a.socialMedia,
+    referralLabel(a.referralSource, a.referralName),
     a.wantsOnboardingCall == null ? "" : a.wantsOnboardingCall ? "Yes" : "No",
     leadStatusLabel(a.leadStatus),
     a.plan.name,

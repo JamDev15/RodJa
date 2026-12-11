@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REFERRAL_VALUES } from "@/lib/referral";
 
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(255),
@@ -18,7 +19,12 @@ export const signupSchema = z.object({
     .max(30)
     .regex(/^[+\d][\d\s\-().]{6,}$/, "Please enter a valid phone number"),
   socialMedia: z.string().trim().min(2, "Please add your Facebook, Instagram, or other social media link").max(300),
+  referralSource: z.enum(REFERRAL_VALUES, { message: "Please tell us where you found TenantHub" }),
+  referralName: z.string().trim().max(200).optional().nullable(),
   wantsOnboardingCall: z.enum(["yes", "no"], { message: "Let us know if we can call you for onboarding" }),
+}).refine((d) => d.referralSource !== "referral" || (d.referralName ?? "").trim().length >= 2, {
+  message: "Please type the name of the person who referred you",
+  path: ["referralName"],
 });
 
 export const tenantCreateSchema = z.object({

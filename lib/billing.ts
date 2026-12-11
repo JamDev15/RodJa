@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { referralLabel } from "@/lib/referral";
 import type { Account } from "@prisma/client";
 import { sendBillingReminder, sendAccountPaused, sendTrialEndingSoon, sendTrialEnded, sendAdminTrialAlert, type SignupDetails } from "@/lib/email";
 import { daysBetween } from "@/lib/due-dates";
@@ -23,6 +24,7 @@ export function signupDetailsOf(account: Account): SignupDetails {
     phone: account.phone,
     socialMedia: account.socialMedia,
     wantsOnboardingCall: account.wantsOnboardingCall,
+    foundUsVia: referralLabel(account.referralSource, account.referralName),
     trialEndsAt: account.trialEndsAt,
   };
 }

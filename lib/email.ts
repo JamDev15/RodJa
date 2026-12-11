@@ -657,6 +657,7 @@ export interface SignupDetails {
   phone: string | null;
   socialMedia: string | null;
   wantsOnboardingCall: boolean | null;
+  foundUsVia?: string;
   trialEndsAt: Date | null;
 }
 
@@ -671,6 +672,7 @@ function signupTable(d: SignupDetails): string {
     ${row("Email", `<a href="mailto:${escapeHtml(d.email)}">${escapeHtml(d.email)}</a>`)}
     ${row("Phone", d.phone ? `<a href="tel:${escapeHtml(d.phone)}">${escapeHtml(d.phone)}</a>` : "—")}
     ${row("Social media", d.socialMedia ? escapeHtml(d.socialMedia) : "—")}
+    ${row("Found us via", d.foundUsVia ? escapeHtml(d.foundUsVia) : "—")}
     ${row("Onboarding call", call)}
     ${d.trialEndsAt ? row("Trial ends", longDate(d.trialEndsAt)) : ""}
   </table>`;
