@@ -172,8 +172,9 @@ export interface ReminderConfig {
 
 /**
  * Which reminder (if any) belongs to `today` for a statement due on
- * `dueDate`. A missed daily run still sends the reminder the next day, but a
- * reminder is never sent once the next one's day has come.
+ * `dueDate`. A missed daily run still sends a friendly or overdue reminder a
+ * day or two late (never "due today" late), and never once the next one's
+ * day has come. Sending at most once per statement is enforced by the log.
  */
 export function reminderDue(cfg: ReminderConfig, dueDate: DateOnly, today: DateOnly): ReminderKind | null {
   const steps: { kind: ReminderKind; on: DateOnly }[] = [];
@@ -183,7 +184,11 @@ export function reminderDue(cfg: ReminderConfig, dueDate: DateOnly, today: DateO
   steps.sort((a, b) => (a.on < b.on ? -1 : 1));
   for (let i = steps.length - 1; i >= 0; i--) {
     if (today < steps[i].on) continue;
-    const limit = i + 1 < steps.length ? steps[i + 1].on : addDays(steps[i].on, 3);
+    // "Due today" only on the day itself; the others may catch up a missed
+    // run for a couple of days, but never once the next reminder's day comes.
+    const own = addDays(steps[i].on, steps[i].kind === "DUE" ? 1 : 3);
+    const next = i + 1 < steps.length ? steps[i + 1].on : own;
+    const limit = next < own ? next : own;
     return today < limit ? steps[i].kind : null;
   }
   return null;

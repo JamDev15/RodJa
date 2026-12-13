@@ -24,24 +24,6 @@ interface Props {
 }
 
 export function AccountActions({ accountId, accountName, accountEmail, isActive, lifetimeAccess, advancedBilling = false }: Props) {
-  const [cloneOpen, setCloneOpen] = useState(false);
-  const [clone, setClone] = useState({ name: "", ownerName: "", email: "", password: "", copyProperties: true, lifetimeAccess: true });
-
-  async function handleClone() {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/accounts/${accountId}/clone`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(clone) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Couldn't create the account");
-      toast({ title: `Created ${data.account.name}`, description: `Sign in with ${data.account.email}. ${data.copied.properties} propert${data.copied.properties === 1 ? "y" : "ies"} and ${data.copied.units} rooms copied.`, variant: "success" });
-      setCloneOpen(false);
-      window.location.href = `/admin/accounts/${data.account.id}`;
-    } catch (err) {
-      toast({ title: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  }
   const [emailOpen, setEmailOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");
 
@@ -68,6 +50,25 @@ export function AccountActions({ accountId, accountName, accountEmail, isActive,
   const [months, setMonths] = useState("1");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const [clone, setClone] = useState({ name: "", ownerName: "", email: "", password: "", copyProperties: true, lifetimeAccess: true });
+
+  async function handleClone() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/accounts/${accountId}/clone`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(clone) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Couldn't create the account");
+      toast({ title: `Created ${data.account.name}`, description: `Sign in with ${data.account.email}. ${data.copied.properties} propert${data.copied.properties === 1 ? "y" : "ies"} and ${data.copied.units} rooms copied.`, variant: "success" });
+      setCloneOpen(false);
+      window.location.href = `/admin/accounts/${data.account.id}`;
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleGrant() {
     setLoading(true);

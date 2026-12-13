@@ -7,7 +7,7 @@
 // office is told) without stopping the rest of the rooms. Rooms without an
 // approved starting reading ask for one, with a photo of the meter.
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
@@ -48,12 +48,9 @@ export function CaretakerWalkthrough({ rooms, month, today, propertyId }: { room
   const room = withMeter[index];
   const [monthName, year] = [MONTHS[Number(month.slice(5, 7)) - 1], month.slice(0, 4)];
 
-  const usage = useMemo(() => {
-    if (!room?.latest) return null;
-    const a = thousandths(room.latest.value);
-    const b = thousandths(value);
-    return a == null || b == null ? null : (b - a) / 1000;
-  }, [room, value]);
+  const prevT = room?.latest ? thousandths(room.latest.value) : null;
+  const newT = thousandths(value);
+  const usage = prevT == null || newT == null ? null : (newT - prevT) / 1000;
 
   if (withMeter.length === 0) return <p className="text-lg text-th-muted">Walay kwarto nga naay metro. Pangutan-a ang opisina.</p>;
 
