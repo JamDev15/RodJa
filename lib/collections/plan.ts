@@ -5,6 +5,7 @@
 
 import type { Centavos } from "./money";
 import { monthsBetween, type CycleOccurrence, type DateOnly, type MonthKey } from "./calendar";
+import { prorateCalendarMonth, tierFor, type WaterTier } from "./advanced-rules";
 
 export type ChargeType =
   | "RENT"
@@ -55,6 +56,8 @@ export interface WaterConfig {
   /** TIERED (default): base + perExtra × (n − 1). PER_HEAD: perHead × n. */
   waterMode?: string;
   waterPerHeadCentavos?: Centavos | null;
+  /** Advanced billing: monthly charge by number of occupants (with an included allowance). */
+  waterTiers?: WaterTier[] | null;
 }
 
 export interface PlanInput {
@@ -68,7 +71,7 @@ export interface PlanInput {
    * Partial cycles. DAILY prorates every-cycle rent by the days the tenancy
    * covers within [periodStart, periodEnd]; NONE (default) bills it in full.
    */
-  proration?: { policy: "NONE" | "DAILY"; periodStart: DateOnly; periodEnd: DateOnly; occupiedFrom: DateOnly; occupiedTo: DateOnly | null };
+  proration?: { policy: "NONE" | "DAILY" | "CALENDAR_MONTH_WHOLE_PESO"; periodStart: DateOnly; periodEnd: DateOnly; occupiedFrom: DateOnly; occupiedTo: DateOnly | null };
 }
 
 function dayNumber(d: DateOnly): number {
@@ -151,6 +154,14 @@ export function planCycleCharges(input: PlanInput): PlanResult {
       } else if (rc.type === "RENT") {
         calc = { basis: "PER_CYCLE" };
       }
+      if (rc.type === "RENT" && input.proration?.policy === "CALENDAR_MONTH_WHOLE_PESO") {
+        const p = prorateCalendarMonth(amount, { start: input.proration.periodStart, end: input.proration.periodEnd }, { from: input.proration.occupiedFrom, to: input.proration.occupiedTo });
+        if (p.prorated) {
+          calc = { ...(calc ?? {}), prorated: true, method: "CALENDAR_MONTH_WHOLE_PESO", fullCentavos: p.fullCentavos, occupiedFrom: p.occupiedFrom, occupiedTo: p.occupiedTo, segments: p.segments };
+          notes.push(`Rent prorated: ${p.segments.map((g) => `${g.days}/${g.daysInMonth} days of ${g.month}`).join(" + ")}, rounded down to the peso`);
+          amount = p.amountCentavos;
+        }
+      }
       if (rc.type === "RENT" && input.proration?.policy === "DAILY") {
         const { occupied, total } = occupiedDays(input.proration);
         if (occupied < total) {
@@ -197,6 +208,32 @@ export function planCycleCharges(input: PlanInput): PlanResult {
         sourceId: null,
         calc: { override: true, reason: input.waterOverride.reason, occupants: input.occupantCount },
       });
+    } else if (input.water.waterTiers && input.water.waterTiers.length > 0) {
+      const tier = tierFor(input.water.waterTiers, input.occupantCount);
+      if (!tier) {
+        notes.push(input.occupantCount == null ? "Water not charged: No occupant count recorded" : `Water not charged: no water rate for ${input.occupantCount} occupants`);
+      } else {
+        let amount = tier.baseCentavos;
+        let calc: Record<string, unknown> = { occupants: input.occupantCount, tierBaseCentavos: tier.baseCentavos, allowance: tier.allowance };
+        if (input.proration?.policy === "CALENDAR_MONTH_WHOLE_PESO") {
+          const p = prorateCalendarMonth(amount, { start: input.proration.periodStart, end: input.proration.periodEnd }, { from: input.proration.occupiedFrom, to: input.proration.occupiedTo });
+          if (p.prorated) {
+            amount = p.amountCentavos;
+            calc = { ...calc, prorated: true, segments: p.segments };
+            notes.push("Water base charge prorated for a partial period");
+          }
+        }
+        if (amount > 0) {
+          charges.push({
+            type: "WATER",
+            description: `Water (${input.occupantCount} occupant${input.occupantCount === 1 ? "" : "s"}, includes ${tier.allowance} m³)`,
+            amountCentavos: amount,
+            sourceKey: `water:${month}`,
+            sourceId: null,
+            calc,
+          });
+        }
+      }
     } else {
       const w = occupantWaterCharge(input.occupantCount, input.water);
       if ("error" in w) {

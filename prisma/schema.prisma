@@ -84,6 +84,11 @@ model Account {
   // Tenants pay rent after using the period (moved in Nov 2 → pays Dec 2 for
   // Nov 2 – Dec 1). Off = rent is paid at the start of the period.
   rentPaidAfterUse      Boolean              @default(false)
+  // Advanced billing rules (assigned 15th/30th cycle per tenant, auto-release,
+  // D-3/D0/D+6 reminders, whole-peso proration, water allowances, automatic
+  // payment acceptance with separate bank verification, commission report).
+  // Off for every account unless the platform admin turns it on.
+  advancedBilling       Boolean              @default(false)
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
   properties            Property[]
@@ -177,6 +182,9 @@ model Tenant {
   // (1-4) — drives the occupant-based water charge. Null = not recorded,
   // so no water charge is generated automatically.
   occupantCount            Int?
+  // Advanced billing: the cycle ("A" = first cycle day, "B" = second) this
+  // tenancy is billed on. Belongs to the tenancy, never to the room.
+  billingCycleKey          String?
   // Per-tenant exception to automatic late penalties (with the reason).
   penaltyExempt            Boolean                   @default(false)
   penaltyExemptReason      String?
@@ -755,6 +763,28 @@ model BillingProfile {
   nextStatementNumber     Int      @default(1)
   receiptPrefix           String   @default("PR")
   nextReceiptNumber       Int      @default(1)
+  // ─── Advanced billing rules (only when Account.advancedBilling) ───
+  // Each tenant is billed once a month on their own assigned cycle.
+  assignedCycleBilling    Boolean  @default(false)
+  // Release drafts on the distribution date even if nobody approved them.
+  autoReleaseDrafts       Boolean  @default(false)
+  // Email the office at the morning run when drafts are waiting for approval.
+  notifyDraftsAwaiting    Boolean  @default(false)
+  // Tenant reminders relative to the due date (null = off).
+  friendlyReminderDaysBefore Int?
+  dueDateReminder         Boolean  @default(false)
+  overdueReminderDaysAfter Int?
+  // [{ "occupants": 1, "baseCentavos": 35000, "allowance": "10" }, …]
+  waterTiers              Json?
+  // A room's water usage only becomes billable after an approved baseline.
+  requireMeterBaseline    Boolean  @default(false)
+  // Accept tenant payment screenshots immediately (bank check stays separate).
+  autoAcceptPayments      Boolean  @default(false)
+  commissionRateBps       Int?
+  commissionLabel         String?
+  pettyCashFundCentavos   Int?
+  pettyCashLowCentavos    Int?
+  pettyCashLowNotifiedAt  DateTime?
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 
@@ -833,6 +863,11 @@ model Statement {
   publishedBy             String?
   sentAt                  DateTime?
   sendError               String?
+  // Who approved the draft (null = released automatically on schedule).
+  approvedAt              DateTime?
+  approvedBy              String?
+  // MANUAL = issued after approval or by hand; AUTO = released on schedule.
+  releaseMode             String?
   createdBy               String?
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
@@ -926,6 +961,21 @@ model RentPayment {
   receiptNumber   String?
   // Set when the receipt email went out (claimed before sending, cleared on failure).
   receiptEmailedAt DateTime?
+  // AUTO = accepted automatically on submission; MANUAL = by an administrator.
+  acceptedMode     String?
+  // Why an automatic acceptance was held for manual review.
+  reviewFlag       String?
+  // Bank verification is separate from acceptance:
+  // NOT_CHECKED | VERIFIED | DISCREPANCY
+  bankVerification String              @default("NOT_CHECKED")
+  bankPostedOn     DateTime?           @db.Date
+  bankVerifiedBy   String?
+  bankVerifiedAt   DateTime?
+  bankNote         String?
+  // Cash: who received it, when it was deposited, and the deposit slip.
+  receivedBy       String?
+  depositedOn      DateTime?           @db.Date
+  depositProofFileId String?
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   allocations     PaymentAllocation[]
@@ -977,6 +1027,13 @@ model MeterReading {
   notes             String?
   enteredBy         String
   enteredByRole     String
+  // One-time official starting reading (photo required, approved by an admin).
+  isBaseline        Boolean              @default(false)
+  // PENDING | APPROVED | REJECTED | SUPERSEDED (baselines only)
+  baselineStatus    String?
+  photoFileId       String?
+  baselineDecidedBy String?
+  baselineDecidedAt DateTime?
   createdAt         DateTime             @default(now())
   excessProposal    WaterExcessProposal?
 
@@ -1002,6 +1059,9 @@ model WaterExcessProposal {
   decidedAt        DateTime?
   decisionNote     String?
   chargeId         String?      @unique
+  // The previous reading is from an earlier month (a reading was missed), so
+  // usage can't be split by month; an administrator must document an amount.
+  missedInterval   Boolean      @default(false)
   createdAt        DateTime     @default(now())
 
   @@index([propertyId, status])
@@ -1408,6 +1468,9 @@ model MasterMeterReading {
   enteredBy         String
   enteredByRole     String
   createdAt         DateTime @default(now())
+  // Official starting reading (advanced billing): photo required.
+  isBaseline        Boolean  @default(false)
+  photoFileId       String?
 
   @@index([propertyId, utility, meterLabel, readingDate], map: "MasterMeterReading_meter_date_idx")
 }
@@ -1434,6 +1497,32 @@ model PettyCashTransaction {
   createdAt      DateTime @default(now())
 
   @@index([propertyId, occurredOn])
+}
+
+model StatementReminderLog {
+  id          String   @id @default(cuid())
+  statementId String
+  kind        String // FRIENDLY | DUE | OVERDUE
+  sentAt      DateTime @default(now())
+
+  @@unique([statementId, kind])
+}
+
+// A room the caretaker couldn't read this month (flagged for the office).
+model MeterSkip {
+  id           String    @id @default(cuid())
+  accountId    String
+  propertyId   String
+  unitId       String
+  billingMonth String
+  reason       String
+  enteredBy    String
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedBy   String?
+
+  @@unique([unitId, billingMonth])
+  @@index([propertyId, billingMonth])
 }
 
 // Per-account on/off switches for optional dashboard features
