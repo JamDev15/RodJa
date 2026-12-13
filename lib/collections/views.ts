@@ -17,6 +17,7 @@ import { loadTenantLedger } from "./ledger";
 import { getProfile } from "./profile";
 import { settlementStatus } from "./statement-math";
 import { missingVecoReceipts } from "./veco";
+import { rulesFor } from "./advanced";
 
 export interface OverviewFilters {
   month?: string; // "YYYY-MM"
@@ -221,6 +222,8 @@ export async function statementDetail(actor: Actor, statementId: string, now?: D
       dueDate: fromDbDate(st.dueDate),
       publishedAt: st.publishedAt?.toISOString() ?? null,
       sentAt: st.sentAt?.toISOString() ?? null,
+      approvedAt: st.approvedAt?.toISOString() ?? null,
+      releaseMode: st.releaseMode,
       snapshot: st.snapshot as Record<string, unknown> | null,
       settlement: st.status === "PUBLISHED" ? settlementStatus(posted, fromDbDate(st.dueDate), today) : null,
       outstandingNowCentavos: posted.reduce((s, c) => s + c.outstandingCentavos, 0),
@@ -257,10 +260,17 @@ export async function tenantBillingView(actor: Actor, now?: Date) {
     profile.vecoEnabled ? missingVecoReceipts(tenant.unit.propertyId, today).then((m) => m.find((x) => x.tenantId === tenant.id)?.months ?? []) : Promise.resolve([]),
     prisma.account.findUnique({ where: { id: actor.accountId }, select: { gcashNumber: true, mayaNumber: true, bankDetails: true } }),
   ]);
+  const rules = await rulesFor(profile);
+  const pendingReviewCentavos = payments.filter((p) => p.status === "PENDING").reduce((s, p) => s + p.amountCentavos, 0);
   return {
     enabled: true as const,
     today,
     tenant: { name: tenant.name, unitNumber: tenant.unit.unitNumber, propertyName: tenant.unit.property.name },
+    advanced: rules.on,
+    // Payments under review aren't credited yet, but they aren't asked for
+    // again either: the amount requested leaves them out.
+    pendingReviewCentavos,
+    amountRequestedCentavos: Math.max(0, ledger.netBalanceCentavos - pendingReviewCentavos),
     vecoEnabled: profile.vecoEnabled,
     electricProvider: profile.electricProvider,
     vecoAccountNumber: tenant.unit.roomBilling?.vecoAccountNumber ?? null,
@@ -290,6 +300,7 @@ export async function tenantBillingView(actor: Actor, now?: Date) {
       reversalReason: p.reversalReason,
       receiptNumber: p.receiptNumber,
       proofFileId: p.proofFileId,
+      acceptedMode: p.acceptedMode,
       createdAt: p.createdAt.toISOString(),
       allocatedCentavos: p.allocations.reduce((s, a) => s + a.amountCentavos, 0),
       allocations: p.allocations.map((a) => ({ description: a.charge.description, periodKey: a.charge.periodKey, amountCentavos: a.amountCentavos })),

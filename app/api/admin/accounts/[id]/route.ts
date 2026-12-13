@@ -30,6 +30,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     data: {
       isActive: parsed.data.isActive,
       lifetimeAccess: parsed.data.lifetimeAccess,
+      // Advanced billing rules: off for every account unless switched on here.
+      advancedBilling: parsed.data.advancedBilling,
       // Granting lifetime access also clears the trial clock — it no
       // longer means anything once the account is exempt from it.
       trialEndsAt: parsed.data.lifetimeAccess ? null : undefined,

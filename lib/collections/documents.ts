@@ -181,7 +181,14 @@ async function receiptInput(paymentId: string, accountId: string, tenantId?: str
       periodLabel: null,
       items,
       total: p.amountCentavos / 100,
-      notes: [`Method: ${p.method.toUpperCase()}`, p.referenceNumber ? `Reference: ${p.referenceNumber}` : null].filter(Boolean).join(" · "),
+      notes: [
+        `Method: ${p.method.toUpperCase()}`,
+        p.referenceNumber ? `Reference: ${p.referenceNumber}` : null,
+        // Advanced billing keeps acceptance and bank verification apart.
+        account.advancedBilling && p.method === "cash" && p.bankVerification !== "VERIFIED" ? "Cash acknowledgment — final once the bank deposit is confirmed" : null,
+        account.advancedBilling && p.method !== "cash" && p.bankVerification !== "VERIFIED" ? "Accepted and credited · bank verification pending" : null,
+        account.advancedBilling && p.bankVerification === "VERIFIED" ? `Bank-verified${p.bankPostedOn ? ` (posted ${fromDbDate(p.bankPostedOn)})` : ""}` : null,
+      ].filter(Boolean).join(" · "),
       businessName: property.name,
       ownerName: account.ownerName,
       ownerEmail: account.email,

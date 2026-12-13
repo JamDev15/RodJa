@@ -6,7 +6,7 @@ import { UploadForm } from "@/components/operations/upload-form";
 import { formatDateOnly, fromDbDate } from "@/lib/collections/calendar";
 import { adminPageContext } from "@/lib/collections/page-context";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/common";
-import { pettyCashView } from "@/lib/finance/pettycash";
+import { pettyCashFund, pettyCashView } from "@/lib/finance/pettycash";
 import { today } from "@/lib/operations/common";
 
 const KIND: Record<string, string> = { TOP_UP: "Top-up", DISBURSEMENT: "Spent", COUNT_ADJUSTMENT: "Count difference", REVERSAL: "Undo" };
@@ -16,6 +16,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Pr
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) return <Empty>Add a property first.</Empty>;
   const v = await pettyCashView(actor, propertyId);
+  const fund = await pettyCashFund(propertyId);
   const day = today();
   const catOptions = Object.entries(EXPENSE_CATEGORIES).map(([value, label]) => ({ value, label }));
 
@@ -32,6 +33,14 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Pr
 
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Cash that should be in the box" value={<Money c={v.balanceCentavos} />} hint="Top-ups minus spending and count differences" />
+        {fund && fund.pettyCashFundCentavos != null && (
+          <Stat
+            label={`Replenishment needed (fund ${(fund.pettyCashFundCentavos / 100).toLocaleString("en-PH")})`}
+            value={<Money c={Math.max(0, fund.pettyCashFundCentavos - v.balanceCentavos)} />}
+            tone={fund.pettyCashLowCentavos != null && v.balanceCentavos <= fund.pettyCashLowCentavos ? "danger" : undefined}
+            hint={fund.pettyCashLowCentavos != null ? `The owner is emailed when the balance is at or below ₱${(fund.pettyCashLowCentavos / 100).toLocaleString("en-PH")}` : undefined}
+          />
+        )}
       </div>
 
       <div className="flex flex-wrap items-start gap-2">

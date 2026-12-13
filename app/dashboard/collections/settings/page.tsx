@@ -10,6 +10,8 @@ import { adminPageContext } from "@/lib/collections/page-context";
 import { getProfile, scheduleOf } from "@/lib/collections/profile";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import { rulesFor } from "@/lib/collections/advanced";
+import { waterTiersToText } from "@/lib/collections/advanced-rules";
 
 const FREQ: Record<string, string> = { EVERY_CYCLE: "every cycle", MONTHLY: "monthly", EVERY_N_MONTHS: "every few months" };
 
@@ -29,6 +31,8 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
   const caretakers = (await listCaretakers(actor)).filter((c) => c.caretakerProperties.some((p) => p.propertyId === propertyId));
   const example = cyclesForMonth(scheduleOf(profile), "2027-02");
   const custom = profile.setupStyle === "CUSTOM";
+  const rules = await rulesFor(profile);
+  const isOwner = actor.kind === "ADMIN" && actor.role === "LANDLORD";
   const provider = profile.electricProvider;
   const waterFields: Field[] = custom
     ? [
@@ -98,7 +102,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
             { name: "penaltyGraceDays", label: "Grace period (days after due date)", type: "number", defaultValue: profile.penaltyGraceDays != null ? String(profile.penaltyGraceDays) : "", placeholder: "Awaiting owner decision" },
             { name: "penaltyRepeat", label: "How often an unpaid statement is penalised", type: "select", defaultValue: profile.penaltyRepeat, options: [{ value: "ONCE", label: "Once per statement (default)" }, { value: "EACH_CYCLE", label: "Again each later cycle while still unpaid" }], hint: "Repeats are always on the original statement's unpaid charges, never on earlier penalties." },
             { name: "penaltyMaxRepeats", label: "Maximum penalties per statement (when repeating)", type: "number", defaultValue: profile.penaltyMaxRepeats != null ? String(profile.penaltyMaxRepeats) : "", placeholder: "Awaiting owner decision" },
-            { name: "prorationPolicy", label: "Partial cycles at move-in / move-out", type: "select", defaultValue: profile.prorationPolicy, options: [{ value: "NONE", label: "Bill the full cycle (default)" }, { value: "DAILY", label: "Prorate rent by days occupied" }], hint: "Applies to rent charged every cycle. Monthly items (water, internet, parking) are never prorated." },
+            { name: "prorationPolicy", label: "Partial cycles at move-in / move-out", type: "select", defaultValue: profile.prorationPolicy, options: [{ value: "NONE", label: "Bill the full cycle (default)" }, { value: "DAILY", label: "Prorate rent by days occupied" }, ...(rules.on ? [{ value: "CALENDAR_MONTH_WHOLE_PESO", label: "Monthly rent ÷ days in each calendar month × days, rounded down to the peso" }] : [])], hint: rules.on ? "The calendar-month rule also prorates the water base charge and allowance." : "Applies to rent charged every cycle. Monthly items (water, internet, parking) are never prorated." },
             { name: "meterUnitLabel", label: "Water meter unit", type: "text", defaultValue: profile.meterUnitLabel },
             { name: "meterReadingFrequency", label: "How often readings are taken", type: "text", defaultValue: profile.meterReadingFrequency ?? "", placeholder: "e.g. Every 15th" },
             { name: "meterAllowance", label: "Usage allowance between readings", type: "text", defaultValue: profile.meterAllowance?.toString() ?? "", placeholder: "Awaiting owner decision", hint: "Readings above this are flagged. Leave blank to only record usage." },
@@ -108,6 +112,42 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
           ]}
         />
       </Section>
+
+      {rules.on && (
+        <Section title="Advanced billing rules">
+          <p className="text-sm text-th-muted">
+            Each tenant is billed once a month on their own day (15th or 30th). Drafts are prepared {profile.generateDaysBefore} days ahead and released {profile.distributeDaysBefore} days ahead whether or not they were approved. Reminders go out before, on, and after the due date. Payments are credited when the tenant submits a screenshot, and the bank check is recorded separately.
+          </p>
+          <ActionForm url="/api/collections/profile/recommended" body={{ propertyId }} toggleLabel="Use the recommended rules" submitLabel="Apply: 15th/30th, D-10 draft, D-7 release, D-3/D0/D+6 reminders, water ₱350/550/750 + ₱35/m³" variant="success" successMessage="Recommended rules applied" />
+          <ActionForm
+            url="/api/collections/profile"
+            body={{ propertyId }}
+            submitLabel="Save advanced rules"
+            size="default"
+            successMessage="Saved"
+            fields={[
+              { name: "assignedCycleBilling", label: "Bill each tenant once a month on their own billing day", type: "checkbox", defaultValue: profile.assignedCycleBilling, hint: "Set each tenant's day on their Collections page. Tenants without a day are listed, never guessed." },
+              { name: "distributeDaysBefore", label: "Release statements this many days before the billing day", type: "number", defaultValue: String(profile.distributeDaysBefore) },
+              { name: "autoReleaseDrafts", label: "Release on that day even if nobody approved it", type: "checkbox", defaultValue: profile.autoReleaseDrafts },
+              { name: "notifyDraftsAwaiting", label: "Email the office at 8:00 AM when drafts are waiting for approval", type: "checkbox", defaultValue: profile.notifyDraftsAwaiting, hint: "Goes to the owner and every staff login." },
+              { name: "friendlyReminderDaysBefore", label: "Friendly reminder: days before the due date (blank = off)", type: "number", defaultValue: profile.friendlyReminderDaysBefore != null ? String(profile.friendlyReminderDaysBefore) : "" },
+              { name: "dueDateReminder", label: "Reminder on the due date", type: "checkbox", defaultValue: profile.dueDateReminder },
+              { name: "overdueReminderDaysAfter", label: "Overdue reminder: days after the due date (blank = off)", type: "number", defaultValue: profile.overdueReminderDaysAfter != null ? String(profile.overdueReminderDaysAfter) : "", hint: "Sent once, only if an amount is still unpaid. Late penalties are separate (above)." },
+              { name: "waterTiersText", label: "Water by occupants — one per line: occupants, monthly ₱, included m³", type: "textarea", rows: 4, defaultValue: waterTiersToText(rules.waterTiers), placeholder: "1, 350, 10\n2, 550, 17\n3, 750, 24", hint: "Used instead of the first-person/extra-person amounts. Excess uses the excess rate above; allowances don't roll over." },
+              { name: "requireMeterBaseline", label: "Bill water usage only after a room's starting reading (with photo) is approved", type: "checkbox", defaultValue: profile.requireMeterBaseline },
+              { name: "autoAcceptPayments", label: "Accept tenant payment screenshots automatically", type: "checkbox", defaultValue: profile.autoAcceptPayments, hint: "Credited at once; repeated screenshots or reference numbers are held for review. Bank verification stays a separate step." },
+              { name: "pettyCashFundCentavos", label: "Petty cash: authorised fund (₱)", type: "pesos", defaultValue: centavosToInput(profile.pettyCashFundCentavos) },
+              { name: "pettyCashLowCentavos", label: "Petty cash: tell the owner when the balance is at or below (₱)", type: "pesos", defaultValue: centavosToInput(profile.pettyCashLowCentavos) },
+              ...(isOwner
+                ? [
+                    { name: "commissionPercent", label: "Manager commission on qualifying collections (%) — owner only", type: "text" as const, defaultValue: profile.commissionRateBps != null ? String(profile.commissionRateBps / 100) : "", placeholder: "e.g. 8" },
+                    { name: "commissionLabel", label: "Commission is paid to", type: "text" as const, defaultValue: profile.commissionLabel ?? "", placeholder: "e.g. Building manager" },
+                  ]
+                : []),
+            ]}
+          />
+        </Section>
+      )}
 
       <Section title="Rooms">
         <p className="text-sm text-th-muted">

@@ -1,7 +1,7 @@
 import { handle, jsonBody, num, str } from "@/lib/collections/http";
 import { invalid } from "@/lib/collections/errors";
 import { sendStatementNow } from "@/lib/collections/notify";
-import { addDraftCharge, discardDraft, publishStatement } from "@/lib/collections/statements";
+import { addDraftCharge, approveStatement, discardDraft, publishStatement } from "@/lib/collections/statements";
 
 export async function POST(req: Request, ctx: RouteContext<"/api/collections/statements/[id]">) {
   const { id } = await ctx.params;
@@ -10,6 +10,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/collections/sta
     switch (body.action) {
       case "publish":
         return publishStatement(actor, id);
+      case "approve":
+        return approveStatement(actor, id);
       case "discard":
         return discardDraft(actor, id);
       case "send":

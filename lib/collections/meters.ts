@@ -8,6 +8,8 @@ import { dateIn, fromDbDate, isValidDate, toDbDate, todayIn } from "./calendar";
 import { audit, inTransaction, lockKey, lockTenant } from "./db";
 import { conflict, invalid, notFound } from "./errors";
 import { getProfile } from "./profile";
+import { rulesFor } from "./advanced";
+import { MISSED_READING_GAP_DAYS, daysBetween, prorateAllowance, tierFor } from "./advanced-rules";
 
 const D = Prisma.Decimal;
 
@@ -38,6 +40,7 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
   await requireMeterAccess(actor, unit.propertyId);
   const profile = await getProfile(unit.propertyId);
   if (!profile?.enabled) throw invalid("Collections billing is turned off for this property");
+  const rules = await rulesFor(profile);
   const meterId = unit.roomBilling?.meterId;
   if (!meterId) throw invalid("This room has no water meter ID yet — ask the administrator to add it");
   if (!isValidDate(input.readingDate)) throw invalid("Reading date must be YYYY-MM-DD");
@@ -61,7 +64,42 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
       );
     }
     const usage = prev && !isReset ? value.minus(prev.value) : null;
-    const allowance = profile.meterAllowance;
+    // The tenancy occupying the room on the reading date.
+    const tenants = await tx.tenant.findMany({ where: { unitId: unit.id }, orderBy: { moveInDate: "desc" } });
+    const tenant = tenants.find((t) => {
+      const moveIn = dateIn(profile.timezone, t.moveInDate);
+      const moveOut = t.moveOutDate ? dateIn(profile.timezone, t.moveOutDate) : null;
+      return moveIn <= input.readingDate && (moveOut ? moveOut >= input.readingDate : t.isActive);
+    });
+    let allowance = profile.meterAllowance;
+    let missedInterval = false;
+    const notes: string[] = [];
+    if (rules.on && usage != null && prev) {
+      // Water allowance by occupants (advanced billing), scaled for a partial stay.
+      if (rules.waterTiers) {
+        const tier = tierFor(rules.waterTiers, tenant?.occupantCount);
+        allowance = tier ? new D(tier.allowance) : null;
+        if (tier && tenant) {
+          const intervalStart = fromDbDate(prev.readingDate);
+          const totalDays = daysBetween(intervalStart, input.readingDate);
+          const moveIn = dateIn(profile.timezone, tenant.moveInDate);
+          const occupiedDays = Math.min(totalDays, daysBetween(moveIn > intervalStart ? moveIn : intervalStart, input.readingDate));
+          if (totalDays > 0 && occupiedDays < totalDays) allowance = new D(prorateAllowance(tier.allowance, { occupiedDays: Math.max(0, occupiedDays), totalDays }));
+        }
+      }
+      // More than a month since the last reading: usage can't be split by month.
+      if (daysBetween(fromDbDate(prev.readingDate), input.readingDate) > MISSED_READING_GAP_DAYS) {
+        missedInterval = true;
+        notes.push("A monthly reading was missed — usage covers more than one month");
+      }
+      if (rules.requireMeterBaseline) {
+        const base = await tx.meterReading.findFirst({ where: { unitId: unit.id, meterId, isBaseline: true, baselineStatus: "APPROVED", status: "ACTIVE" } });
+        if (!base) {
+          allowance = null; // nothing billable before the starting reading is approved
+          notes.push("Usage not billable yet: this room's starting reading isn't approved");
+        }
+      }
+    }
     const over = usage != null && allowance != null && usage.gt(allowance);
 
     const reading = await tx.meterReading.create({
@@ -76,7 +114,7 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
         previousReadingId: prev?.id ?? null,
         usage,
         overAllowance: over,
-        notes: input.notes?.trim().slice(0, 500) || null,
+        notes: [input.notes?.trim(), ...notes].filter(Boolean).join(" · ").slice(0, 500) || null,
         enteredBy: actor.id,
         enteredByRole: actor.role,
       },
@@ -86,13 +124,6 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
     if (usage != null) {
       const proposal = excessProposal(usage, allowance, profile.meterExcessRateCentavos);
       if (proposal && proposal.proposedCentavos > 0) {
-        // The tenancy occupying the room on the reading date.
-        const tenants = await tx.tenant.findMany({ where: { unitId: unit.id }, orderBy: { moveInDate: "desc" } });
-        const tenant = tenants.find((t) => {
-          const moveIn = dateIn(profile.timezone, t.moveInDate);
-          const moveOut = t.moveOutDate ? dateIn(profile.timezone, t.moveOutDate) : null;
-          return moveIn <= input.readingDate && (moveOut ? moveOut >= input.readingDate : t.isActive);
-        });
         const p = await tx.waterExcessProposal.create({
           data: {
             accountId: unit.property.accountId,
@@ -105,6 +136,7 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
             excessUnits: proposal.excessUnits,
             rateCentavos: profile.meterExcessRateCentavos!,
             proposedCentavos: proposal.proposedCentavos,
+            missedInterval,
           },
         });
         proposalId = p.id;
@@ -115,7 +147,7 @@ export async function addMeterReading(actor: Actor, input: ReadingInput) {
       entityId: reading.id,
       action: "reading_entered",
       propertyId: unit.propertyId,
-      details: { value: value.toString(), readingDate: input.readingDate, isMeterReset: isReset, usage: usage?.toString() ?? null, overAllowance: over },
+      details: { value: value.toString(), readingDate: input.readingDate, isMeterReset: isReset, usage: usage?.toString() ?? null, overAllowance: over, allowance: allowance?.toString() ?? null, missedInterval },
     });
     return { reading, proposalId };
   });
@@ -156,20 +188,32 @@ export async function voidMeterReading(actor: Actor, readingId: string, reason: 
 }
 
 /** Approve or reject a proposed excess charge. Approved ones go on the next draft statement. */
-export async function decideExcessProposal(actor: Actor, proposalId: string, decision: "APPROVE" | "REJECT", note?: string) {
+export async function decideExcessProposal(actor: Actor, proposalId: string, decision: "APPROVE" | "REJECT", note?: string, adjustedCentavos?: number) {
   requireAdmin(actor);
   const p = await prisma.waterExcessProposal.findFirst({ where: { id: proposalId, accountId: actor.accountId } });
   if (!p) throw notFound("Proposal not found");
+  // Usage across a missed reading can't be split by month, so it is never
+  // billed as calculated: the office documents the amount and the basis.
+  if (decision === "APPROVE" && p.missedInterval) {
+    if (!note?.trim()) throw invalid("A reading was missed: explain the basis for this charge (e.g. contract term, agreed estimate)");
+    if (adjustedCentavos == null || !Number.isInteger(adjustedCentavos) || adjustedCentavos <= 0) throw invalid("A reading was missed: enter the documented amount to bill");
+  }
   if (decision === "APPROVE" && !p.tenantId) throw invalid("No tenant occupied the room on the reading date, so there's no one to bill");
   if (decision === "REJECT" && !note?.trim()) throw invalid("A reason is required to reject");
   return inTransaction(async (tx) => {
     if (p.tenantId) await lockTenant(tx, p.tenantId);
     const claimed = await tx.waterExcessProposal.updateMany({
       where: { id: p.id, status: "PENDING" },
-      data: { status: decision === "APPROVE" ? "APPROVED" : "REJECTED", decidedBy: actor.id, decidedAt: new Date(), decisionNote: note?.trim().slice(0, 500) || null },
+      data: {
+        status: decision === "APPROVE" ? "APPROVED" : "REJECTED",
+        decidedBy: actor.id,
+        decidedAt: new Date(),
+        decisionNote: note?.trim().slice(0, 500) || null,
+        ...(decision === "APPROVE" && adjustedCentavos != null && Number.isInteger(adjustedCentavos) && adjustedCentavos > 0 ? { proposedCentavos: adjustedCentavos } : {}),
+      },
     });
     if (claimed.count === 0) throw conflict("This proposal was already decided");
-    await audit(tx, actor, { entityType: "WaterExcessProposal", entityId: p.id, action: decision === "APPROVE" ? "excess_approved" : "excess_rejected", propertyId: p.propertyId, tenantId: p.tenantId, details: { proposedCentavos: p.proposedCentavos, note } });
+    await audit(tx, actor, { entityType: "WaterExcessProposal", entityId: p.id, action: decision === "APPROVE" ? "excess_approved" : "excess_rejected", propertyId: p.propertyId, tenantId: p.tenantId, details: { proposedCentavos: p.proposedCentavos, adjustedCentavos: adjustedCentavos ?? null, missedInterval: p.missedInterval, note } });
   });
 }
 

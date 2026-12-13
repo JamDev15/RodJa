@@ -9,6 +9,7 @@ import { applyCredits } from "./ledger";
 import { audit, inTransaction, lockTenant } from "./db";
 import { invalid, notFound } from "./errors";
 import { getProfile } from "./profile";
+import { accountHasAdvancedBilling } from "./advanced";
 
 async function adminUnit(actor: Actor, unitId: string) {
   requireAdmin(actor);
@@ -117,6 +118,8 @@ export const tenantBillingSchema = z.object({
   occupantCount: z.number().int().min(1).max(4).nullable().optional(),
   penaltyExempt: z.boolean().optional(),
   penaltyExemptReason: z.string().trim().max(300).nullable().optional(),
+  // Advanced billing: the cycle this tenancy is billed on ("A" / "B").
+  billingCycleKey: z.string().regex(/^[A-Z]$/).nullable().optional(),
 });
 
 export async function updateTenantBilling(actor: Actor, tenantId: string, raw: z.input<typeof tenantBillingSchema>) {
@@ -127,11 +130,16 @@ export async function updateTenantBilling(actor: Actor, tenantId: string, raw: z
   if (input.penaltyExempt && !input.penaltyExemptReason) throw invalid("A reason is required for a penalty exemption");
   const profile = await getProfile(tenant.unit.propertyId);
   if (input.occupantCount != null && profile && input.occupantCount > profile.waterMaxOccupants) throw invalid(`At most ${profile.waterMaxOccupants} occupants per room`);
+  if (input.billingCycleKey !== undefined && input.billingCycleKey !== tenant.billingCycleKey) {
+    if (!(await accountHasAdvancedBilling(tenant.unit.property.accountId))) throw invalid("Billing days per tenant aren't available on this account");
+    const cycles = (profile?.cycles as { key: string }[] | undefined) ?? [];
+    if (input.billingCycleKey && !cycles.some((c) => c.key === input.billingCycleKey)) throw invalid("Choose one of this property's billing days");
+  }
   return inTransaction(async (tx) => {
     const saved = await tx.tenant.update({
       where: { id: tenantId },
       data: { ...input, ...(input.penaltyExempt === false ? { penaltyExemptReason: null } : {}) },
-      select: { id: true, occupantCount: true, penaltyExempt: true, penaltyExemptReason: true },
+      select: { id: true, occupantCount: true, penaltyExempt: true, penaltyExemptReason: true, billingCycleKey: true },
     });
     await audit(tx, actor, {
       entityType: "Tenant",
@@ -139,7 +147,7 @@ export async function updateTenantBilling(actor: Actor, tenantId: string, raw: z
       action: "tenant_billing_updated",
       propertyId: tenant.unit.propertyId,
       tenantId,
-      details: { before: { occupantCount: tenant.occupantCount, penaltyExempt: tenant.penaltyExempt }, after: input },
+      details: { before: { occupantCount: tenant.occupantCount, penaltyExempt: tenant.penaltyExempt, billingCycleKey: tenant.billingCycleKey }, after: input },
     });
     return saved;
   });

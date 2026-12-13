@@ -13,7 +13,7 @@ function newRequestId() {
 }
 
 /** Tenant: upload proof of a full or partial payment. */
-export function PaymentProofForm({ suggestedCentavos, today }: { suggestedCentavos: number; today: string }) {
+export function PaymentProofForm({ suggestedCentavos, today, screenshotWording = false }: { suggestedCentavos: number; today: string; screenshotWording?: boolean }) {
   const router = useRouter();
   // One id per form fill: double taps and retries are recognised as the same submission.
   const [requestId, setRequestId] = useState(newRequestId);
@@ -21,6 +21,7 @@ export function PaymentProofForm({ suggestedCentavos, today }: { suggestedCentav
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState("gcash");
   const [preview, setPreview] = useState<string | null>(null);
+  const [thanks, setThanks] = useState<{ totalCentavos: number; paidCentavos: number; remainingCentavos: number; accepted: boolean } | null>(null);
   const suggested = useMemo(() => (suggestedCentavos > 0 ? (suggestedCentavos / 100).toFixed(2) : ""), [suggestedCentavos]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -34,7 +35,12 @@ export function PaymentProofForm({ suggestedCentavos, today }: { suggestedCentav
       const res = await fetch("/api/tenant/billing/payments", { method: "POST", body: form });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setError(data.error ?? "Could not submit");
-      toast({ title: "Payment submitted", description: "It will count toward your balance once it's verified.", variant: "success" });
+      if (screenshotWording) {
+        const paid = parsePesos(String(form.get("amount") ?? "")) ?? 0;
+        setThanks({ totalCentavos: suggestedCentavos, paidCentavos: paid, remainingCentavos: Math.max(0, suggestedCentavos - paid), accepted: data.accepted === true });
+      } else {
+        toast({ title: "Payment submitted", description: "It will count toward your balance once it's verified.", variant: "success" });
+      }
       (e.target as HTMLFormElement).reset();
       setPreview(null);
       setRequestId(newRequestId());
@@ -46,11 +52,29 @@ export function PaymentProofForm({ suggestedCentavos, today }: { suggestedCentav
     }
   }
 
+  if (thanks) {
+    const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+    return (
+      <div className="space-y-3 rounded-xl border border-th-paid/40 bg-th-paid-soft p-5 text-center">
+        <p className="text-lg font-semibold text-th-ink">Thank you for your payment!</p>
+        {thanks.remainingCentavos > 0 && (
+          <dl className="mx-auto max-w-xs space-y-1 text-left text-sm">
+            <div className="flex justify-between"><dt className="text-th-muted">Total amount due</dt><dd className="text-th-ink">{peso(thanks.totalCentavos)}</dd></div>
+            <div className="flex justify-between"><dt className="text-th-muted">{thanks.accepted ? "Accepted payment" : "Payment sent"}</dt><dd className="text-th-ink">{peso(thanks.paidCentavos)}</dd></div>
+            <div className="flex justify-between border-t border-th-line pt-1 font-semibold"><dt className="text-th-ink">Remaining balance</dt><dd className="text-th-ink">{peso(thanks.remainingCentavos)}</dd></div>
+          </dl>
+        )}
+        <Button type="button" variant="outline" size="sm" onClick={() => setThanks(null)}>Done</Button>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-th-line bg-th-surface p-4">
+      {screenshotWording && <p className="text-sm font-semibold text-th-ink">Upload Proof of Payment Screenshot</p>}
       <div className="grid grid-cols-2 gap-3">
         <label className="text-xs text-th-muted">
-          Amount paid (₱) *
+          {screenshotWording ? "Amount shown on your screenshot (₱) — check or correct it *" : "Amount paid (₱) *"}
           <input name="amount" inputMode="decimal" required defaultValue={suggested} className={input} />
         </label>
         <label className="text-xs text-th-muted">
@@ -74,7 +98,7 @@ export function PaymentProofForm({ suggestedCentavos, today }: { suggestedCentav
       </div>
       <p className="text-xs text-th-faint">You can pay part of the balance — it&apos;s applied to your oldest unpaid charges first.</p>
       <label className="block text-xs text-th-muted">
-        Screenshot or photo of the payment {method === "cash" ? "(optional for cash)" : "*"}
+        {screenshotWording ? "Proof of payment screenshot" : "Screenshot or photo of the payment"} {method === "cash" ? "(optional for cash)" : "*"}
         <input
           name="proof"
           type="file"
@@ -91,7 +115,7 @@ export function PaymentProofForm({ suggestedCentavos, today }: { suggestedCentav
       {preview && <img src={preview} alt="Selected proof" className="max-h-48 rounded-lg object-contain" />}
       <input name="notes" placeholder="Note for the office (optional)" className={input} />
       {error && <p className="text-sm text-th-danger" role="alert">{error}</p>}
-      <Button type="submit" disabled={busy} className="w-full">{busy ? "Uploading…" : "Submit payment"}</Button>
+      <Button type="submit" disabled={busy} className="w-full">{busy ? "Uploading…" : screenshotWording ? "Submit Screenshot" : "Submit payment"}</Button>
     </form>
   );
 }

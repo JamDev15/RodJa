@@ -16,6 +16,8 @@ import { conflict, invalid, notFound } from "@/lib/collections/errors";
 import { formatCentavos, parsePesos } from "@/lib/collections/money";
 import { optionalText, requireDate, requireText, today } from "@/lib/operations/common";
 import { amountFrom, requireProperty } from "./common";
+import { accountHasAdvancedBilling } from "@/lib/collections/advanced";
+import { APP_URL, button, emailLayout, sendEmail } from "@/lib/email";
 import { expenseFields, storeFinanceFile, voidExpenseTx, type ExpenseInput } from "./expenses";
 
 async function balanceTx(tx: Tx, propertyId: string): Promise<number> {
@@ -146,4 +148,58 @@ export async function reversePettyCash(actor: Actor, id: string, reasonRaw: unkn
     await audit(tx, actor, { entityType: "PettyCashTransaction", entityId: row.id, action: "pettycash_reversed", propertyId: row.propertyId, details: { kind: row.kind, amountCentavos: row.amountCentavos, reason } });
     return { reversal, alreadyReversed: false };
   });
+}
+
+/**
+ * Advanced billing: the authorised fund, the alert level, and how much it
+ * takes to bring the box back to the fund.
+ */
+export async function pettyCashFund(propertyId: string) {
+  const profile = await prisma.billingProfile.findUnique({ where: { propertyId }, select: { accountId: true, pettyCashFundCentavos: true, pettyCashLowCentavos: true, pettyCashLowNotifiedAt: true } });
+  if (!profile || profile.pettyCashFundCentavos == null || !(await accountHasAdvancedBilling(profile.accountId))) return null;
+  return profile;
+}
+
+/**
+ * After any petty-cash change: when the balance reaches the alert level, email
+ * the owner once (with the amount needed to replenish to the authorised
+ * fund). The alert re-arms once the box is above the level again.
+ */
+export async function checkPettyCashLow(propertyId: string): Promise<boolean> {
+  try {
+    const fund = await pettyCashFund(propertyId);
+    if (!fund || fund.pettyCashLowCentavos == null) return false;
+    const agg = await prisma.pettyCashTransaction.aggregate({ where: { propertyId }, _sum: { amountCentavos: true } });
+    const balance = agg._sum.amountCentavos ?? 0;
+    if (balance > fund.pettyCashLowCentavos) {
+      if (fund.pettyCashLowNotifiedAt) await prisma.billingProfile.update({ where: { propertyId }, data: { pettyCashLowNotifiedAt: null } });
+      return false;
+    }
+    const claimed = await prisma.billingProfile.updateMany({ where: { propertyId, pettyCashLowNotifiedAt: null }, data: { pettyCashLowNotifiedAt: new Date() } });
+    if (claimed.count === 0) return false;
+    const [property, account] = await Promise.all([
+      prisma.property.findUniqueOrThrow({ where: { id: propertyId }, select: { name: true } }),
+      prisma.account.findUniqueOrThrow({ where: { id: fund.accountId }, select: { email: true, ownerName: true } }),
+    ]);
+    const needed = Math.max(0, fund.pettyCashFundCentavos! - balance);
+    const ok = await sendEmail({
+      to: account.email,
+      subject: `Petty cash is low at ${property.name} — ${formatCentavos(needed)} to replenish`,
+      html: emailLayout(`
+        <p>Petty cash at <strong>${property.name}</strong> has reached the alert level.</p>
+        <table style="font-size:14px">
+          <tr><td style="padding:2px 12px 2px 0">Authorized fund</td><td>${formatCentavos(fund.pettyCashFundCentavos!)}</td></tr>
+          <tr><td style="padding:2px 12px 2px 0">Remaining balance</td><td>${formatCentavos(balance)}</td></tr>
+          <tr><td style="padding:2px 12px 2px 0"><strong>Replenishment needed</strong></td><td><strong>${formatCentavos(needed)}</strong></td></tr>
+        </table>
+        ${button(`${APP_URL}/dashboard/operations/petty-cash?propertyId=${propertyId}`, "Open petty cash")}
+      `),
+      log: { accountId: fund.accountId, recipientType: "owner", recipientName: account.ownerName, category: "system" },
+    });
+    if (!ok) await prisma.billingProfile.update({ where: { propertyId }, data: { pettyCashLowNotifiedAt: null } });
+    return ok;
+  } catch (err) {
+    console.error("[pettycash] low-balance check failed:", err);
+    return false;
+  }
 }
