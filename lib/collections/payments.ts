@@ -11,6 +11,8 @@ import { conflict, invalid, notFound } from "./errors";
 import { readUpload, storeFile } from "./files";
 import { applyCredits } from "./ledger";
 import { getProfile } from "./profile";
+import { rulesFor } from "./advanced";
+import { systemActor } from "./actor";
 
 export const PAYMENT_METHODS = ["gcash", "maya", "bank", "cash", "other"] as const;
 
@@ -38,20 +40,32 @@ async function tenantContext(tenantId: string) {
   return { tenant, profile };
 }
 
-async function guardDuplicates(tenantId: string, input: PaymentInput, proofSha256: string | null, db: Tx | typeof prisma = prisma) {
+/**
+ * Duplicate checks. Returns the earlier payment for a retried submission
+ * (same clientRequestId). A reused screenshot or reference number is refused,
+ * or — with `flagInstead` (automatic acceptance) — reported as a review
+ * reason, so the evidence is kept for the office instead of being lost.
+ */
+async function guardDuplicates(tenantId: string, input: PaymentInput, proofSha256: string | null, db: Tx | typeof prisma = prisma, flags?: string[]) {
   if (input.clientRequestId) {
     const same = await db.rentPayment.findUnique({ where: { tenantId_clientRequestId: { tenantId, clientRequestId: input.clientRequestId } } });
     if (same) return same; // double-tap / retry of the same submission
   }
   if (proofSha256) {
     const reused = await db.rentPayment.findFirst({ where: { tenantId, proofSha256, status: { in: ["PENDING", "APPROVED"] } } });
-    if (reused) throw conflict("This screenshot was already submitted for another payment");
+    if (reused) {
+      if (!flags) throw conflict("This screenshot was already submitted for another payment");
+      flags.push("Same screenshot as an earlier payment");
+    }
   }
   if (input.referenceNumber) {
     const ref = await db.rentPayment.findFirst({
       where: { tenantId, method: input.method, referenceNumber: { equals: input.referenceNumber, mode: "insensitive" }, status: { in: ["PENDING", "APPROVED"] } },
     });
-    if (ref) throw conflict("A payment with this reference number was already submitted");
+    if (ref) {
+      if (!flags) throw conflict("A payment with this reference number was already submitted");
+      flags.push("Reference number already used on an earlier payment");
+    }
   }
   return null;
 }
@@ -68,7 +82,11 @@ export async function submitTenantPayment(actor: Actor, raw: z.input<typeof paym
   const upload = proof && proof.size > 0 ? await readUpload(proof) : null;
   if (needsProof && !upload) throw invalid("Please attach a screenshot or photo of your payment");
 
-  const dup = await guardDuplicates(tenant.id, input, upload?.sha256 ?? null);
+  // Automatic acceptance (advanced billing): questionable evidence is held
+  // for the office instead of being refused or accepted.
+  const rules = await rulesFor(profile);
+  const autoAccept = rules.on && rules.autoAcceptPayments;
+  const dup = await guardDuplicates(tenant.id, input, upload?.sha256 ?? null, prisma, autoAccept ? [] : undefined);
   if (dup) return { payment: dup, duplicate: true };
 
   const file = upload
@@ -79,8 +97,11 @@ export async function submitTenantPayment(actor: Actor, raw: z.input<typeof paym
     const payment = await inTransaction(async (tx) => {
       await lockTenant(tx, tenant.id);
       // Re-check under the lock so two simultaneous uploads can't both pass.
-      const raced = await guardDuplicates(tenant.id, input, file?.sha256 ?? null, tx);
+      const flags: string[] | undefined = autoAccept ? [] : undefined;
+      const raced = await guardDuplicates(tenant.id, input, file?.sha256 ?? null, tx, flags);
       if (raced) return raced;
+      if (flags && input.method === "cash") flags.push("Cash must be received and recorded by the office");
+      if (flags && input.amountCentavos > 5_000_000) flags.push("Unusually large amount");
       const p = await tx.rentPayment.create({
         data: {
           accountId: actor.accountId,
@@ -98,12 +119,19 @@ export async function submitTenantPayment(actor: Actor, raw: z.input<typeof paym
           proofFileId: file?.id ?? null,
           proofSha256: file?.sha256 ?? null,
           submittedBy: actor.id,
+          reviewFlag: flags?.length ? flags.join("; ").slice(0, 500) : null,
         },
       });
-      await audit(tx, actor, { entityType: "RentPayment", entityId: p.id, action: "submitted", propertyId: p.propertyId, tenantId: p.tenantId, details: { amountCentavos: p.amountCentavos, method: p.method } });
+      await audit(tx, actor, { entityType: "RentPayment", entityId: p.id, action: "submitted", propertyId: p.propertyId, tenantId: p.tenantId, details: { amountCentavos: p.amountCentavos, method: p.method, ...(flags?.length ? { heldForReview: flags } : {}) } });
       return p;
     });
-    return { payment, duplicate: false };
+    if (autoAccept && !payment.reviewFlag && payment.status === "PENDING") {
+      // Accepted and credited now. This is not bank verification, which the
+      // office records separately (bankVerification stays NOT_CHECKED).
+      const accepted = await approvePayment(systemActor(actor.accountId), payment.id, { mode: "AUTO" });
+      return { payment: accepted.payment, duplicate: false, accepted: true };
+    }
+    return { payment, duplicate: false, accepted: false };
   } catch (err) {
     // Lost a race with an identical clientRequestId: return the winner.
     if (input.clientRequestId && (err as { code?: string }).code === "P2002") {
@@ -126,7 +154,7 @@ async function adminPayment(actor: Actor, paymentId: string) {
  * idempotent: approving twice (double click, two admins at once) has one
  * effect. An admin may correct the amount at approval (recorded).
  */
-export async function approvePayment(actor: Actor, paymentId: string, opts: { correctedAmountCentavos?: number; note?: string } = {}) {
+export async function approvePayment(actor: Actor, paymentId: string, opts: { correctedAmountCentavos?: number; note?: string; mode?: "AUTO" | "MANUAL" } = {}) {
   const p = await adminPayment(actor, paymentId);
   if (opts.correctedAmountCentavos != null && (!Number.isInteger(opts.correctedAmountCentavos) || opts.correctedAmountCentavos <= 0)) throw invalid("Corrected amount must be more than zero");
   return inTransaction(async (tx) => {
@@ -137,6 +165,7 @@ export async function approvePayment(actor: Actor, paymentId: string, opts: { co
         status: "APPROVED",
         reviewedBy: actor.id,
         reviewedAt: new Date(),
+        acceptedMode: opts.mode ?? "MANUAL",
         ...(opts.correctedAmountCentavos != null ? { amountCentavos: opts.correctedAmountCentavos } : {}),
       },
     });
@@ -151,7 +180,7 @@ export async function approvePayment(actor: Actor, paymentId: string, opts: { co
     await audit(tx, actor, {
       entityType: "RentPayment",
       entityId: p.id,
-      action: "approved",
+      action: opts.mode === "AUTO" ? "accepted_automatically" : "approved",
       propertyId: p.propertyId,
       tenantId: p.tenantId,
       details: {
@@ -246,6 +275,8 @@ export async function recordAdminPayment(actor: Actor, tenantId: string, raw: z.
         source: "ADMIN",
         clientRequestId: input.clientRequestId || null,
         submittedBy: actor.id,
+        // Cash is received in person: keep who took it (date received = paidOn).
+        receivedBy: input.method === "cash" ? actor.id : null,
       },
     });
     await audit(tx, actor, { entityType: "RentPayment", entityId: p.id, action: "recorded_by_admin", propertyId: p.propertyId, tenantId, details: { amountCentavos: p.amountCentavos, method: p.method } });
@@ -253,4 +284,47 @@ export async function recordAdminPayment(actor: Actor, tenantId: string, raw: z.
   });
   const approved = await approvePayment(actor, created.id);
   return { payment: approved.payment, duplicate: false };
+}
+
+export const bankCheckSchema = z.object({
+  status: z.enum(["VERIFIED", "DISCREPANCY", "NOT_CHECKED"]),
+  bankPostedOn: z.string().refine(isValidDate, "Bank date must be YYYY-MM-DD").nullable().optional(),
+  depositedOn: z.string().refine(isValidDate, "Deposit date must be YYYY-MM-DD").nullable().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+});
+
+/**
+ * Record the bank check for an accepted payment — separate from acceptance,
+ * which already credited the tenant. A discrepancy never reverses anything by
+ * itself: the office decides (reverse, correct, or leave) with a reason.
+ * Cash is verified only with a posted deposit slip, one tenant per deposit.
+ */
+export async function recordBankCheck(actor: Actor, paymentId: string, raw: z.input<typeof bankCheckSchema>, depositSlip: File | null = null) {
+  const p = await adminPayment(actor, paymentId);
+  const parsed = bankCheckSchema.safeParse(raw);
+  if (!parsed.success) throw invalid(parsed.error.issues.map((i) => i.message).join("; "));
+  const input = parsed.data;
+  if (p.status !== "APPROVED") throw conflict("Only accepted payments are checked against the bank");
+  if (input.status === "DISCREPANCY" && !input.note) throw invalid("Describe the discrepancy");
+  const upload = depositSlip && depositSlip.size > 0 ? await readUpload(depositSlip) : null;
+  if (p.method === "cash" && input.status === "VERIFIED" && !upload && !p.depositProofFileId) throw invalid("Attach the bank deposit slip before marking cash as verified");
+  if (p.method === "cash" && input.status === "VERIFIED" && !(input.depositedOn ?? null) && !p.depositedOn) throw invalid("Enter the date the cash was deposited");
+  const file = upload ? await storeFile({ actor, accountId: p.accountId, propertyId: p.propertyId, tenantId: p.tenantId, purpose: "PAYMENT_PROOF", file: depositSlip! }, upload) : null;
+  return inTransaction(async (tx) => {
+    await lockTenant(tx, p.tenantId);
+    const saved = await tx.rentPayment.update({
+      where: { id: p.id },
+      data: {
+        bankVerification: input.status,
+        bankPostedOn: input.bankPostedOn ? toDbDate(input.bankPostedOn) : input.bankPostedOn === null ? null : undefined,
+        depositedOn: input.depositedOn ? toDbDate(input.depositedOn) : undefined,
+        depositProofFileId: file?.id ?? undefined,
+        bankNote: input.note ?? null,
+        bankVerifiedBy: input.status === "NOT_CHECKED" ? null : actor.id,
+        bankVerifiedAt: input.status === "NOT_CHECKED" ? null : new Date(),
+      },
+    });
+    await audit(tx, actor, { entityType: "RentPayment", entityId: p.id, action: `bank_${input.status.toLowerCase()}`, propertyId: p.propertyId, tenantId: p.tenantId, details: { before: p.bankVerification, ...input, depositSlip: file?.id ?? null } });
+    return saved;
+  });
 }

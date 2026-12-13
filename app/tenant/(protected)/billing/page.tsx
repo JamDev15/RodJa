@@ -27,10 +27,23 @@ export default async function TenantBillingPage() {
       </div>
 
       <div className="rounded-xl border border-th-line bg-th-surface p-5">
-        <p className="text-xs text-th-faint">{b.netBalanceCentavos < 0 ? "Credit on your account" : "Balance due"}</p>
-        <p className="text-3xl font-bold text-th-ink"><Money c={Math.abs(b.netBalanceCentavos)} /></p>
-        {b.overdueCentavos > 0 && <p className="mt-1 text-sm text-th-danger"><Money c={b.overdueCentavos} /> is past due</p>}
-        <p className="mt-2 text-xs text-th-faint">Only verified payments reduce your balance. Payments waiting for review are listed below.</p>
+        {v.advanced ? (
+          <>
+            <p className="text-xs text-th-faint">{b.netBalanceCentavos < 0 ? "Credit on your account" : "Remaining balance"}</p>
+            <p className="text-3xl font-bold text-th-ink"><Money c={b.netBalanceCentavos < 0 ? -b.netBalanceCentavos : v.amountRequestedCentavos} /></p>
+            {v.pendingReviewCentavos > 0 && (
+              <p className="mt-1 text-sm text-th-muted"><Money c={v.pendingReviewCentavos} /> you sent is being checked by the office and isn&apos;t asked for again.</p>
+            )}
+            {b.overdueCentavos > 0 && v.amountRequestedCentavos > 0 && <p className="mt-1 text-sm text-th-danger"><Money c={Math.min(b.overdueCentavos, v.amountRequestedCentavos)} /> is past due</p>}
+          </>
+        ) : (
+          <>
+            <p className="text-xs text-th-faint">{b.netBalanceCentavos < 0 ? "Credit on your account" : "Balance due"}</p>
+            <p className="text-3xl font-bold text-th-ink"><Money c={Math.abs(b.netBalanceCentavos)} /></p>
+            {b.overdueCentavos > 0 && <p className="mt-1 text-sm text-th-danger"><Money c={b.overdueCentavos} /> is past due</p>}
+            <p className="mt-2 text-xs text-th-faint">Only verified payments reduce your balance. Payments waiting for review are listed below.</p>
+          </>
+        )}
       </div>
 
       {v.missingVecoMonths.length > 0 && (
@@ -63,7 +76,7 @@ export default async function TenantBillingPage() {
           {v.paymentInstructions && <p className="whitespace-pre-line rounded-xl border border-th-line bg-th-surface p-3 text-sm text-th-ink">{v.paymentInstructions}</p>}
           <PaymentMethodsList methods={methods} />
         </div>
-        <PaymentProofForm suggestedCentavos={Math.max(0, b.netBalanceCentavos)} today={v.today} />
+        <PaymentProofForm suggestedCentavos={v.advanced ? v.amountRequestedCentavos : Math.max(0, b.netBalanceCentavos)} today={v.today} screenshotWording={v.advanced} />
       </section>
 
       <section className="space-y-2">
@@ -82,7 +95,7 @@ export default async function TenantBillingPage() {
                 {p.amountCentavos > p.allocatedCentavos && p.allocations.length > 0 && <> · <Money c={p.amountCentavos - p.allocatedCentavos} /> credit</>}
               </div>
             )}
-            {p.status === "PENDING" && <p className="mt-1 text-xs text-th-muted">Waiting for the office to verify.</p>}
+            {p.status === "PENDING" && <p className="mt-1 text-xs text-th-muted">{v.advanced ? "Being checked by the office — not asked for again." : "Waiting for the office to verify."}</p>}
             {p.status === "REJECTED" && <p className="mt-1 text-xs text-th-danger">Not accepted: {p.rejectedReason}</p>}
             {p.status === "REVERSED" && <p className="mt-1 text-xs text-th-danger">Reversed: {p.reversalReason}</p>}
             <div className="mt-1 flex flex-wrap gap-3">
