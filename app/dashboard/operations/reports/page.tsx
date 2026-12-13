@@ -40,7 +40,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   }
   const csv = `/api/operations/reports/${name}?propertyId=${propertyId}&from=${from}&to=${to}&format=csv`;
   // "Download all your data" (every record in the account, not just this property).
-  const account = await prisma.account.findUnique({ where: { id: actor.accountId }, select: { createdAt: true } });
+  const account = await prisma.account.findUnique({ where: { id: actor.accountId }, select: { createdAt: true, advancedBilling: true } });
   const { thisMonth, years } = exportPickerOptions(account?.createdAt);
   const inputClass = "rounded-lg border border-th-line bg-th-surface px-3 py-2 text-base text-th-ink sm:text-sm";
 
@@ -60,7 +60,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <label className="space-y-1 text-xs text-th-muted">
           <span className="block">Report</span>
           <select name="report" defaultValue={name} className={inputClass}>
-            {Object.entries(REPORTS).map(([k, l]) => (
+            {Object.entries(REPORTS).filter(([k]) => k !== "commission" || account?.advancedBilling).map(([k, l]) => (
               <option key={k} value={k}>{l}</option>
             ))}
           </select>

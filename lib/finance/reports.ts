@@ -21,6 +21,8 @@ import { fromDbDate, monthOf, toDbDate, type DateOnly, type MonthKey } from "@/l
 import { invalid } from "@/lib/collections/errors";
 import { loadTenantLedger } from "@/lib/collections/ledger";
 import { today, toDateOnly } from "@/lib/operations/common";
+import { COMMISSION_CHARGE_TYPES, commissionOf } from "@/lib/collections/advanced-rules";
+import { accountHasAdvancedBilling } from "@/lib/collections/advanced";
 import { EXPENSE_CATEGORIES, monthEnd, monthRange, monthStart, requireProperty } from "./common";
 
 export type CellKind = "text" | "money" | "number" | "percent";
@@ -48,6 +50,7 @@ export const REPORTS = {
   cashflow: "Cash flow",
   occupancy: "Occupancy",
   deposits: "Deposits held",
+  commission: "Manager commission",
 } as const;
 export type ReportName = keyof typeof REPORTS;
 
@@ -97,6 +100,8 @@ export async function runReport(actor: Actor, name: ReportName, params: { proper
       return occupancy(p, months);
     case "deposits":
       return deposits(p);
+    case "commission":
+      return commission(p, months);
   }
 }
 
@@ -430,6 +435,87 @@ async function deposits(p: ReportParams): Promise<ReportTable> {
     .filter((r) => r.total !== 0)
     .sort((a, b) => String(a.room).localeCompare(String(b.room), undefined, { numeric: true }));
   return { name: "deposits", title: `${REPORTS.deposits} as of ${today()}`, columns, rows, totals: sumRows(rows, columns, "room"), notes: ["Money held for each tenancy right now. It isn't income until applied to charges; refunds and forfeits reduce it."] };
+}
+
+/** Manila calendar month of a timestamp. */
+function manilaMonth(d: Date): MonthKey {
+  return new Date(d.getTime() + 8 * 3_600_000).toISOString().slice(0, 7);
+}
+
+/**
+ * Manager commission by calendar month (advanced billing only).
+ *  - Qualifying: tenant money applied to rent, water (incl. excess), internet
+ *    and parking, counted in the month it was applied — so a credit used
+ *    later counts once, when used. Accepted payments count even while the
+ *    bank check is pending.
+ *  - Advance rent counts once, when received. Its later application to rent
+ *    (payment method "advance_rent") never counts again. Security deposits,
+ *    penalties, damages and other charges never count.
+ *  - A reversal is NOT deducted. It is listed for the owner to decide.
+ */
+async function commission(p: ReportParams & { from: MonthKey; to: MonthKey }, months: MonthKey[]): Promise<ReportTable> {
+  const property = await prisma.property.findUniqueOrThrow({ where: { id: p.propertyId }, select: { accountId: true } });
+  const profile = await prisma.billingProfile.findUnique({ where: { propertyId: p.propertyId }, select: { commissionRateBps: true, commissionLabel: true } });
+  const columns: ReportColumn[] = [
+    { key: "month", label: "Month", kind: "text" },
+    money("rent", "Rent"),
+    money("water", "Water"),
+    money("internet", "Internet"),
+    money("parking", "Parking"),
+    money("advance", "Advance rent received"),
+    money("qualifying", "Qualifying collections"),
+    money("commission", "Commission"),
+    money("reversals", "Reversed later (owner to decide)"),
+  ];
+  const rate = profile?.commissionRateBps ?? null;
+  if (!(await accountHasAdvancedBilling(property.accountId)) || rate == null) {
+    return { name: "commission", title: REPORTS.commission, columns, rows: [], totals: null, notes: ["No commission rate is set for this property (Collections › Setup, owner only)."] };
+  }
+  const start = new Date(`${monthStart(p.from)}T00:00:00+08:00`);
+  const end = new Date(`${monthEnd(p.to)}T23:59:59.999+08:00`);
+  const [allocs, reversed, advances] = await Promise.all([
+    prisma.paymentAllocation.findMany({
+      where: { createdAt: { gte: start, lte: end }, payment: { propertyId: p.propertyId, status: { in: ["APPROVED", "REVERSED"] }, method: { notIn: ["deposit", "advance_rent"] } } },
+      select: { amountCentavos: true, createdAt: true, charge: { select: { type: true } } },
+    }),
+    prisma.paymentAllocation.findMany({
+      where: { reversedAt: { gte: start, lte: end }, payment: { propertyId: p.propertyId, method: { notIn: ["deposit", "advance_rent"] } } },
+      select: { amountCentavos: true, createdAt: true, reversedAt: true, charge: { select: { type: true } } },
+    }),
+    prisma.depositTransaction.findMany({
+      where: { propertyId: p.propertyId, fund: "ADVANCE_RENT", kind: { in: ["RECEIVED", "REVERSAL"] }, occurredOn: { gte: toDbDate(monthStart(p.from)), lte: toDbDate(monthEnd(p.to)) } },
+      select: { kind: true, amountCentavos: true, occurredOn: true, reversalOfId: true },
+    }),
+  ]);
+  const col = (type: string) => (type === "RENT" ? "rent" : type === "WATER" || type === "WATER_EXCESS" ? "water" : type === "INTERNET" ? "internet" : "parking");
+  const rows: Row[] = months.map((m) => {
+    const r: Row = { month: m, rent: 0, water: 0, internet: 0, parking: 0, advance: 0, qualifying: 0, commission: 0, reversals: 0 };
+    for (const a of allocs) {
+      if (manilaMonth(a.createdAt) !== m || !COMMISSION_CHARGE_TYPES.has(a.charge.type)) continue;
+      r[col(a.charge.type)] = (r[col(a.charge.type)] as number) + a.amountCentavos;
+    }
+    // Advance received this month (a reversal of a receipt in the same month cancels it).
+    for (const d of advances) if (inMonth(d.occurredOn) === m && d.kind === "RECEIVED") r.advance = (r.advance as number) + d.amountCentavos;
+    for (const a of reversed) {
+      if (!a.reversedAt || manilaMonth(a.reversedAt) !== m || !COMMISSION_CHARGE_TYPES.has(a.charge.type)) continue;
+      r.reversals = (r.reversals as number) + a.amountCentavos;
+    }
+    r.qualifying = (r.rent as number) + (r.water as number) + (r.internet as number) + (r.parking as number) + (r.advance as number);
+    r.commission = commissionOf(r.qualifying as number, rate);
+    return r;
+  });
+  return {
+    name: "commission",
+    title: `${REPORTS.commission} — ${rate / 100}%${profile?.commissionLabel ? ` (${profile.commissionLabel})` : ""}`,
+    columns,
+    rows,
+    totals: sumRows(rows, columns, "month"),
+    notes: [
+      "Qualifying: rent, water (including excess), internet and parking collected, counted in the calendar month the money was applied; plus advance rent when received. Accepted payments count even while the bank check is pending.",
+      "Not counted: security deposits, late penalties, damages, reimbursements and other charges. Advance rent applied later to rent is not counted again.",
+      "\"Reversed later\" is shown for the owner to decide on a correction; it is never deducted automatically. Payment is arranged by the owner by the 5th of the following month.",
+    ],
+  };
 }
 
 /** CSV with pesos as plain numbers and text cells protected from spreadsheet formulas. */
