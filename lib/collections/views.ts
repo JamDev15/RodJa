@@ -222,6 +222,8 @@ export async function statementDetail(actor: Actor, statementId: string, now?: D
       dueDate: fromDbDate(st.dueDate),
       publishedAt: st.publishedAt?.toISOString() ?? null,
       sentAt: st.sentAt?.toISOString() ?? null,
+      approvedAt: st.approvedAt?.toISOString() ?? null,
+      releaseMode: st.releaseMode,
       snapshot: st.snapshot as Record<string, unknown> | null,
       settlement: st.status === "PUBLISHED" ? settlementStatus(posted, fromDbDate(st.dueDate), today) : null,
       outstandingNowCentavos: posted.reduce((s, c) => s + c.outstandingCentavos, 0),
