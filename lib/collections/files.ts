@@ -46,7 +46,8 @@ export type FilePurpose =
   | "CONTRACT_DOCUMENT"
   | "CHANNEL_PHOTO"
   | "CHANNEL_ATTACHMENT"
-  | "PAYMENT_QR";
+  | "PAYMENT_QR"
+  | "METER_PHOTO";
 
 /** Purposes a tenant may read when the file belongs to their tenancy. IDs, inspection and checklist photos are office-only. */
 const TENANT_READABLE = new Set(["PAYMENT_PROOF", "VECO_RECEIPT", "LEASE_DOCUMENT", "MAINTENANCE_PHOTO", "MESSAGE_ATTACHMENT"]);
@@ -130,7 +131,7 @@ export function canReadFile(actor: Actor | null, file: { accountId: string; tena
   return false;
 }
 
-/** canReadFile, plus caretakers: maintenance photos of properties assigned to them. */
+/** canReadFile, plus caretakers: maintenance and meter photos of properties assigned to them. */
 export async function canReadFileAsync(actor: Actor | null, file: { id?: string; accountId: string; tenantId: string | null; purpose?: string; propertyId?: string | null }): Promise<boolean> {
   if (canReadFile(actor, file)) return true;
   // Channel photos and attachments: tenants who are members of that channel.
@@ -139,7 +140,7 @@ export async function canReadFileAsync(actor: Actor | null, file: { id?: string;
     return tenantCanReadChannelFile(actor.tenantId, actor.accountId, file.id, file.purpose);
   }
   if (actor?.kind !== "CARETAKER" || file.accountId !== actor.accountId) return false;
-  if (file.purpose !== "MAINTENANCE_PHOTO" || !file.propertyId) return false;
+  if ((file.purpose !== "MAINTENANCE_PHOTO" && file.purpose !== "METER_PHOTO") || !file.propertyId) return false;
   const assigned = await prisma.caretakerProperty.findFirst({ where: { userId: actor.id, propertyId: file.propertyId }, select: { id: true } });
   return !!assigned;
 }
