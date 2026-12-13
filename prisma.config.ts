@@ -13,5 +13,8 @@ export default defineConfig({
     // is the transaction pooler the running app uses, which doesn't
     // reliably support the DDL/long-lived transactions migrations need.
     url: process.env["DIRECT_URL"] ?? process.env["DATABASE_URL"],
+    // Only for `prisma migrate diff --from-migrations`: an EMPTY throwaway
+    // database that Prisma wipes and rebuilds. Never point it at real data.
+    shadowDatabaseUrl: process.env["SHADOW_DATABASE_URL"],
   },
 });
