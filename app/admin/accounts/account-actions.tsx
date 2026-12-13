@@ -20,9 +20,28 @@ interface Props {
   accountEmail: string;
   isActive: boolean;
   lifetimeAccess: boolean;
+  advancedBilling?: boolean;
 }
 
-export function AccountActions({ accountId, accountName, accountEmail, isActive, lifetimeAccess }: Props) {
+export function AccountActions({ accountId, accountName, accountEmail, isActive, lifetimeAccess, advancedBilling = false }: Props) {
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const [clone, setClone] = useState({ name: "", ownerName: "", email: "", password: "", copyProperties: true, lifetimeAccess: true });
+
+  async function handleClone() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/accounts/${accountId}/clone`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(clone) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Couldn't create the account");
+      toast({ title: `Created ${data.account.name}`, description: `Sign in with ${data.account.email}. ${data.copied.properties} propert${data.copied.properties === 1 ? "y" : "ies"} and ${data.copied.units} rooms copied.`, variant: "success" });
+      setCloneOpen(false);
+      window.location.href = `/admin/accounts/${data.account.id}`;
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }
   const [emailOpen, setEmailOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");
 
@@ -126,6 +145,42 @@ export function AccountActions({ accountId, accountName, accountEmail, isActive,
       >
         {lifetimeAccess ? "Revoke Lifetime" : "Grant Lifetime"}
       </Button>
+
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => update({ advancedBilling: !advancedBilling }, advancedBilling ? "Advanced billing rules turned off" : "Advanced billing rules turned on", "success")}
+        disabled={loading}
+        title="Assigned 15th/30th billing days, scheduled release, reminders, water allowances, automatic payment acceptance, commission report"
+      >
+        {advancedBilling ? "Turn off advanced billing" : "Turn on advanced billing"}
+      </Button>
+
+      <Dialog open={cloneOpen} onOpenChange={setCloneOpen}>
+        <DialogTrigger asChild>
+          <Button size="sm" variant="outline">New account with same features</Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New account like {accountName}</DialogTitle>
+            <DialogDescription>
+              Copies the plan, advanced billing rules, feature switches and checklist templates. Tenants, payments, statements, readings, files and staff logins are never copied.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1"><Label htmlFor={`c-name-${accountId}`}>Business name</Label><Input id={`c-name-${accountId}`} value={clone.name} onChange={(e) => setClone({ ...clone, name: e.target.value })} /></div>
+            <div className="space-y-1"><Label htmlFor={`c-owner-${accountId}`}>Owner name</Label><Input id={`c-owner-${accountId}`} value={clone.ownerName} onChange={(e) => setClone({ ...clone, ownerName: e.target.value })} /></div>
+            <div className="space-y-1"><Label htmlFor={`c-email-${accountId}`}>Login email</Label><Input id={`c-email-${accountId}`} type="email" autoComplete="off" value={clone.email} onChange={(e) => setClone({ ...clone, email: e.target.value })} /></div>
+            <div className="space-y-1"><Label htmlFor={`c-pw-${accountId}`}>Temporary password (8+)</Label><Input id={`c-pw-${accountId}`} type="text" autoComplete="off" value={clone.password} onChange={(e) => setClone({ ...clone, password: e.target.value })} /></div>
+            <label className="flex items-center gap-2 text-sm text-th-ink sm:col-span-2"><input type="checkbox" checked={clone.copyProperties} onChange={(e) => setClone({ ...clone, copyProperties: e.target.checked })} /> Copy properties, rooms and billing setup (rooms start vacant)</label>
+            <label className="flex items-center gap-2 text-sm text-th-ink sm:col-span-2"><input type="checkbox" checked={clone.lifetimeAccess} onChange={(e) => setClone({ ...clone, lifetimeAccess: e.target.checked })} /> Lifetime access (no subscription billing)</label>
+          </div>
+          <div className="flex justify-end gap-2 pt-4">
+            <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+            <Button type="button" disabled={loading || !clone.email.includes("@") || clone.password.length < 8 || !clone.name.trim() || !clone.ownerName.trim()} onClick={handleClone}>{loading ? "Creating..." : "Create account"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={emailOpen} onOpenChange={(o) => { setEmailOpen(o); if (o) setNewEmail(""); }}>
         <DialogTrigger asChild>

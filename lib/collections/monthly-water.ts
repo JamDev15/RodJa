@@ -6,6 +6,7 @@ import { conflict, invalid, notFound } from "./errors";
 import { formatCentavos, legacyPesosToCentavos } from "./money";
 import { getProfile, requireEnabledProfile, scheduleOf } from "./profile";
 import { generateForTenant } from "./statements";
+import { rulesFor } from "./advanced";
 import { waterCharge, waterRate, waterUsage } from "./water-billing-math";
 
 interface MonthlyReadingInput {
@@ -52,6 +53,11 @@ export async function saveMonthlyWaterReading(actor: Actor, input: MonthlyReadin
   if (!unit) throw notFound("Room not found");
   const destination = input.destination ?? "TRACKER";
   const statementProfile = destination === "STATEMENT" ? await requireEnabledProfile(unit.propertyId) : null;
+  if (statementProfile && (await rulesFor(statementProfile)).assignedCycleBilling) {
+    // Per-tenant billing days bill water as base + allowance, with excess from
+    // meter readings (Water › Proposed excess charges), not rate × usage.
+    throw invalid("This property bills water by occupants with an allowance. Enter readings on the caretaker screen; excess usage appears under Proposed excess charges.");
+  }
   const profile = statementProfile ?? await getProfile(unit.propertyId);
   const timezone = profile?.timezone ?? "Asia/Manila";
   const today = todayIn(timezone);

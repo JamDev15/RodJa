@@ -45,7 +45,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
           <h1 className="text-2xl font-bold text-th-ink">{account.name}</h1>
           <p className="mt-1 text-sm text-th-muted">{account.email}{account.phone ? ` · ${account.phone}` : ""}</p>
         </div>
-        <AccountActions accountId={account.id} accountName={account.name} accountEmail={account.email} isActive={account.isActive} lifetimeAccess={account.lifetimeAccess} />
+        <AccountActions accountId={account.id} accountName={account.name} accountEmail={account.email} isActive={account.isActive} lifetimeAccess={account.lifetimeAccess} advancedBilling={account.advancedBilling} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -55,6 +55,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
           {row("Status", account.isActive ? "Active" : "Suspended")}
           {row("Plan", `${account.plan.name}${account.plan.price ? ` · ${formatCurrency(account.plan.price)}/month` : ""}`)}
           {row("Paid until", account.lifetimeAccess ? "Lifetime" : paidUntil ? formatDate(paidUntil) : account.trialEndsAt ? `Trial to ${formatDate(account.trialEndsAt)}` : "—")}
+          {row("Advanced billing rules", account.advancedBilling ? "On" : "Off")}
           {row("Joined", formatDate(account.createdAt))}
         </section>
         <section className="divide-y divide-th-line rounded-xl border border-th-line bg-th-surface px-4">
