@@ -245,7 +245,7 @@ model MaintenanceRequest {
   id           String              @id @default(cuid())
   // Optional so administrators can log common-area work orders.
   tenantId     String?
-  tenant       Tenant?             @relation(fields: [tenantId], references: [id])
+  tenant       Tenant?             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   // Set on requests created since Phase 2; older rows are reached through
   // tenant → unit → property.
   accountId    String?
