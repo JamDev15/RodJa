@@ -21,7 +21,7 @@ export function PaymentProofForm({ suggestedCentavos, today, screenshotWording =
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState("gcash");
   const [preview, setPreview] = useState<string | null>(null);
-  const [thanks, setThanks] = useState<{ paidCentavos: number; remainingCentavos: number; accepted: boolean } | null>(null);
+  const [thanks, setThanks] = useState<{ totalCentavos: number; paidCentavos: number; remainingCentavos: number; accepted: boolean } | null>(null);
   const suggested = useMemo(() => (suggestedCentavos > 0 ? (suggestedCentavos / 100).toFixed(2) : ""), [suggestedCentavos]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -37,7 +37,7 @@ export function PaymentProofForm({ suggestedCentavos, today, screenshotWording =
       if (!res.ok) return setError(data.error ?? "Could not submit");
       if (screenshotWording) {
         const paid = parsePesos(String(form.get("amount") ?? "")) ?? 0;
-        setThanks({ paidCentavos: paid, remainingCentavos: Math.max(0, suggestedCentavos - paid), accepted: data.accepted === true });
+        setThanks({ totalCentavos: suggestedCentavos, paidCentavos: paid, remainingCentavos: Math.max(0, suggestedCentavos - paid), accepted: data.accepted === true });
       } else {
         toast({ title: "Payment submitted", description: "It will count toward your balance once it's verified.", variant: "success" });
       }
@@ -59,7 +59,7 @@ export function PaymentProofForm({ suggestedCentavos, today, screenshotWording =
         <p className="text-lg font-semibold text-th-ink">Thank you for your payment!</p>
         {thanks.remainingCentavos > 0 && (
           <dl className="mx-auto max-w-xs space-y-1 text-left text-sm">
-            <div className="flex justify-between"><dt className="text-th-muted">Total amount due</dt><dd className="text-th-ink">{peso(suggestedCentavos)}</dd></div>
+            <div className="flex justify-between"><dt className="text-th-muted">Total amount due</dt><dd className="text-th-ink">{peso(thanks.totalCentavos)}</dd></div>
             <div className="flex justify-between"><dt className="text-th-muted">{thanks.accepted ? "Accepted payment" : "Payment sent"}</dt><dd className="text-th-ink">{peso(thanks.paidCentavos)}</dd></div>
             <div className="flex justify-between border-t border-th-line pt-1 font-semibold"><dt className="text-th-ink">Remaining balance</dt><dd className="text-th-ink">{peso(thanks.remainingCentavos)}</dd></div>
           </dl>
