@@ -41,6 +41,9 @@ export async function cloneAccountFeatures(sourceAccountId: string, input: Clone
   if (!source) throw new Error("Source account not found");
   if (await prisma.account.findUnique({ where: { email } })) throw new Error("That email is already registered");
   if (await prisma.user.findUnique({ where: { email } })) throw new Error("That email is already used by a staff login");
+  // Sign-in checks the platform admin first, so an owner account with the
+  // admin's email could never be signed into.
+  if (await prisma.superAdmin.findUnique({ where: { email } })) throw new Error("That email is the platform admin login. Use a different email (e.g. name+test@gmail.com)");
   const templates = await prisma.checklistTemplate.findMany({ where: { accountId: source.id, propertyId: null, isActive: true } });
   const hashed = await bcrypt.hash(input.password, 12);
 
