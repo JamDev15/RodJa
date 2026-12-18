@@ -85,6 +85,59 @@ function run() {
       assert.equal(p?.amount, 5000);
       assert.equal(p?.ledgerIds, null);
     });
+
+    test("a tenant added today doesn't start out owing rent from before they were added", async () => {
+      const unitId = (await prisma.tenant.findUniqueOrThrow({ where: { id: noBills } })).unitId;
+      // Added Dec 19, moved in Nov 29, due every 5th: December's rent isn't assumed…
+      const t = await prisma.tenant.create({ data: { unitId, name: "New", phone: `0919${String(Date.now()).slice(-7)}`, moveInDate: new Date("2026-11-29"), createdAt: new Date("2026-12-19T01:00:00Z"), portalPin: "x", dueDay: 5 } });
+      const added = new Date("2026-12-19T02:00:00Z");
+      const p = await tb.tenantPortalBilling(t.id, added);
+      assert.deepEqual([p?.rentAmount, p?.bills.length, p?.month], [0, 0, "2027-01"]);
+      await assert.rejects(tp.recordTenantPayment(t.id, { method: "gcash", proofUrl: "x" }, added), /no bills available/i);
+      // …January's is, three days before it's due…
+      assert.equal((await tb.tenantPortalBilling(t.id, new Date("2027-01-02T02:00:00Z")))?.rentAmount, 5000);
+      // …and anything the owner does bill shows straight away.
+      await prisma.monthlyLedger.create({ data: { tenantId: t.id, month: "2026-12", rentAmount: 5000 } });
+      assert.equal((await tb.tenantPortalBilling(t.id, added))?.bills[0].total, 5000);
+    });
+
+    test("rent, electricity and water are approved, rejected and paid one by one", async () => {
+      const unitId = (await prisma.tenant.findUniqueOrThrow({ where: { id: noBills } })).unitId;
+      const t = await prisma.tenant.create({ data: { unitId, name: "Split", phone: `0920${String(Date.now()).slice(-7)}`, moveInDate: new Date("2026-11-01"), portalPin: "x", dueDay: 5 } });
+      const l = await prisma.monthlyLedger.create({ data: { tenantId: t.id, month, rentAmount: 5000, electricAmount: 600, waterAmount: 100, balance: 50 } });
+      const row = () => prisma.monthlyLedger.findUniqueOrThrow({ where: { id: l.id } });
+      const items = async () => (await tb.unpaidBills(t.id, now))[0]?.items.map((i) => [i.kind, i.waiting]) ?? [];
+
+      // The tenant pays rent, electricity and water but not the old balance.
+      const p = (await tp.recordTenantPayment(t.id, { method: "gcash", proofUrl: "proof", bills: ["rent", "electric", "water"].map((k) => `${l.id}:${k}`) }, now))!;
+      assert.equal(p.amount, 5700);
+      assert.deepEqual(await items(), [["rent", true], ["electric", true], ["water", true], ["other", false]]);
+
+      // Owner approves the rent only: the rest waits as its own payment with the same proof.
+      const rent = (await tp.splitPaymentForDecision(p, ["rent"]))!;
+      assert.deepEqual([rent.id, rent.amount, rent.electricAmount], [p.id, 5000, null]);
+      assert.equal(await tp.splitPaymentForDecision(p, ["rent"]), null, "a second click changes nothing");
+      await prisma.payment.update({ where: { id: rent.id }, data: { status: "approved", paidDate: now } });
+      await tb.settlePayment(rent);
+      let r = await row();
+      assert.deepEqual([r.rentPaid, r.electricPaid, r.waterPaid, r.balancePaid], [true, false, false, false]);
+      const rest = await prisma.payment.findFirstOrThrow({ where: { tenantId: t.id, status: "submitted" } });
+      assert.deepEqual([rest.amount, rest.electricAmount, rest.waterAmount, rest.proofUrl], [700, 600, 100, "proof"]);
+
+      // Water rejected: it shows as unpaid again, electricity still waits.
+      const water = (await tp.splitPaymentForDecision(rest, ["water"]))!;
+      await prisma.payment.update({ where: { id: water.id }, data: { status: "pending", rejectedReason: "Not in the screenshot" } });
+      assert.deepEqual(await items(), [["electric", true], ["water", false], ["other", false]]);
+      const electric = await prisma.payment.findFirstOrThrow({ where: { tenantId: t.id, status: "submitted" } });
+      await tb.settlePayment(electric);
+      r = await row();
+      assert.deepEqual([r.electricPaid, r.waterPaid], [true, false]);
+
+      // An older payment (plain ids) settles only the bills it has amounts for.
+      await tb.settlePayment({ tenantId: t.id, amount: 100, rentAmount: null, electricAmount: null, waterAmount: 100, ledgerIds: [l.id] });
+      r = await row();
+      assert.deepEqual([r.waterPaid, r.balancePaid], [true, false]);
+    });
   });
 
   describe("invoice numbers", () => {

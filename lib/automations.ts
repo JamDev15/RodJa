@@ -9,6 +9,8 @@ import { sendPushToAccount } from "@/lib/push";
 import { logMessage, type LogContext } from "@/lib/message-log";
 import { daysBetween, dueDateForMonth, monthKeyOf, shiftMonthKey, toPhDateOnly } from "@/lib/due-dates";
 import { getMonthLabel } from "@/lib/utils";
+import { postBillToRoomChannel } from "@/lib/channels";
+import { coversRent, rentIsAutomatic } from "@/lib/payment-bills";
 
 import { AUTOMATION_CHANNELS, BILL_NAMES, asBillType, type AutomationChannel, type BillType } from "@/lib/automation-meta";
 import { copyToHousehold } from "@/lib/household";
@@ -112,9 +114,22 @@ export function amountDueFor(tenant: TenantFull, monthKey: string, bill: BillTyp
   if (ledger) return bill === "all" ? ledgerBalance(ledger) : ledgerBillBalance(ledger, bill);
   // No tracker month yet: only rent is known (from the unit).
   if (bill === "electric" || bill === "water" || bill === "other") return 0;
-  const payment = tenant.payments.find((p) => p.month === monthKey);
-  if (payment && ["approved", "waived"].includes(payment.status)) return 0;
+  const own = tenant.payments.filter((p) => p.month === monthKey && coversRent(p));
+  if (own.some((p) => ["approved", "waived"].includes(p.status))) return 0;
+  const payment = own[0];
+  if (!payment && !rentIsAutomatic(tenant, dueDateForMonth(monthKey, tenant.dueDay))) return 0;
   return payment?.amount ?? tenant.unit.rentAmount;
+}
+
+/** Each bill of the month still unpaid, e.g. "Rent ₱3,000, Water bill ₱108". */
+export function unpaidBillList(tenant: TenantFull, monthKey: string, bill: BillType = "all"): { label: string; amount: number }[] {
+  const ledger = tenant.statements ? undefined : tenant.ledger.find((l) => l.month === monthKey);
+  const out = stmtKinds(bill).map((k) => ({
+    label: k === "rent" ? "Rent" : k === "electric" ? "Electric bill" : k === "water" ? "Water bill" : ledger?.otherLabel || "Other charges",
+    amount: amountDueFor(tenant, monthKey, k),
+  }));
+  if (bill === "all" && ledger && !ledger.balancePaid) out.push({ label: "Previous balance", amount: ledger.balance });
+  return out.filter((i) => i.amount > 0.004);
 }
 
 /**
@@ -219,6 +234,7 @@ export function varsFor(account: Account, tenant: TenantFull, automation: Pick<A
     tenant_name: tenant.name,
     first_name: tenant.name.split(/\s+/)[0] ?? tenant.name,
     // Nothing billed yet this month but old bills unpaid: say the old amount, not ₱0.
+    unpaid_bills: unpaidBillList(tenant, match.monthKey, bill).map((i) => `${i.label} ${peso(i.amount)}`).join(", "),
     amount_due: peso(now > 0.004 ? now : now + before.total),
     bill: BILL_NAMES[bill],
     rent_due: peso(amountDueFor(tenant, match.monthKey, "rent")),
@@ -244,10 +260,22 @@ export function channelsOf(automation: Pick<Automation, "channels">): Automation
   return raw.filter((c): c is AutomationChannel => (AUTOMATION_CHANNELS as readonly string[]).includes(String(c)));
 }
 
+/**
+ * Reminders about all bills always name each unpaid one, also when the
+ * owner's own wording gives only the total.
+ */
+export function withBillList(automation: Pick<Automation, "message" | "trigger"> & { billType?: string }, body: string, vars: Record<string, string>): string {
+  if (asBillType(automation.billType) !== "all" || automation.trigger === "lease_end" || !vars.unpaid_bills?.includes(", ")) return body;
+  if (/\{\{\s*(unpaid_bills|rent_due|electric_due|water_due)\s*\}\}/.test(automation.message)) return body;
+  if (!/\{\{\s*(amount_due|total_due)\s*\}\}/.test(automation.message)) return body;
+  // First, so a long SMS doesn't cut it off.
+  return `Not yet paid: ${vars.unpaid_bills}.\n\n${body}`;
+}
+
 /** Sends one automation to one tenant (and/or the owner about that tenant). Returns true if anything went out. */
 async function deliver(account: Account, tenant: TenantFull, automation: Automation, vars: Record<string, string>): Promise<boolean> {
   const subject = fillTemplate(automation.subject, vars);
-  const body = fillTemplate(automation.message, vars);
+  const body = withBillList(automation, fillTemplate(automation.message, vars), vars);
   const channels = channelsOf(automation);
   let any = false;
 
@@ -266,6 +294,7 @@ async function deliver(account: Account, tenant: TenantFull, automation: Automat
     if (channels.includes("in_app")) {
       await prisma.notice.create({ data: { tenantId: tenant.id, accountId: account.id, title: subject, content: body, type: "reminder" } });
       await logMessage({ ...log, channel: "in_app", to: "Tenant portal", subject, body, status: "sent" });
+      if (automation.trigger !== "lease_end") await postBillToRoomChannel(tenant.id, body);
       any = true;
     }
   }
@@ -389,6 +418,7 @@ export async function sendAutomationTest(automation: Automation, account: Accoun
     tenant_name: "Juan dela Cruz",
     first_name: "Juan",
     amount_due: peso(5500),
+    unpaid_bills: `Rent ${peso(5000)}, Water bill ${peso(500)}`,
     previous_unpaid: peso(2500),
     total_due: peso(8000),
     previous_unpaid_line: `\n\nStill unpaid from before: ${getMonthLabel(shiftMonthKey(monthKeyOf(new Date()), -1))} electric bill ${peso(2500)}. Total to pay now: ${peso(8000)}.`,

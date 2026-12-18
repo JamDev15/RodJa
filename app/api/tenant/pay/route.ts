@@ -15,6 +15,8 @@ export async function POST(req: Request) {
   const method = formData.get("method") as string;
   const file = formData.get("file") as File | null;
 
+  const bills = formData.getAll("bill").filter((b): b is string => typeof b === "string").slice(0, 200);
+
   if (!method || !ALLOWED_METHODS.includes(method)) {
     return NextResponse.json({ error: "Invalid payment method" }, { status: 400 });
   }
@@ -40,7 +42,7 @@ export async function POST(req: Request) {
     }
   }
   try {
-    const payment = await recordTenantPayment(tenantId, { method, proofUrl });
+    const payment = await recordTenantPayment(tenantId, { method, proofUrl, bills });
     await notifyOwnerOfPayment(payment?.id);
     return NextResponse.json({ success: true, id: payment?.id });
   } catch (err) {

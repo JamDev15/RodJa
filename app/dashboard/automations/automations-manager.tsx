@@ -68,7 +68,7 @@ const EMPTY: FormState = {
 const CHANNEL_OPTIONS: { key: AutomationChannel; label: string; icon: typeof Mail; note?: string }[] = [
   { key: "email", label: "Email", icon: Mail },
   { key: "sms", label: "SMS", icon: MessageSquare },
-  { key: "in_app", label: "Tenant portal", icon: Bell, note: "tenant only" },
+  { key: "in_app", label: "Tenant portal + room channel", icon: Bell, note: "tenant only" },
   { key: "push", label: "Push to my phone", icon: Smartphone, note: "owner only" },
 ];
 

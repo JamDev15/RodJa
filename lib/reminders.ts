@@ -5,6 +5,10 @@ import { sendSMS, buildReminderMessage } from "@/lib/sms";
 import { logMessage, type LogContext } from "@/lib/message-log";
 import { daysBetween, monthKeyOf, shiftMonthKey, dueDateForMonth, toPhDateOnly } from "@/lib/due-dates";
 import { copyToHousehold } from "@/lib/household";
+import { postBillToRoomChannel } from "@/lib/channels";
+import { invoiceItemsFromLedger } from "@/lib/invoices";
+import { coversRent, rentIsAutomatic } from "@/lib/payment-bills";
+import { formatCurrency } from "@/lib/utils";
 
 function computeTrigger(diff: number, daysBefore: number[], daysAfter: number[]): string | null {
   if (diff === 0) return "due_date";
@@ -47,7 +51,7 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
 
     const tenants = await prisma.tenant.findMany({
       where: { isActive: true, unit: { property: { accountId: config.accountId } } },
-      include: { unit: true, payments: { where: { month: { in: monthKeys } } } },
+      include: { unit: true, payments: { where: { month: { in: monthKeys } } }, ledger: { where: { month: { in: monthKeys } } } },
     });
 
     const daysBefore = Array.isArray(config.daysBefore) ? (config.daysBefore as number[]) : [7, 3, 1];
@@ -59,10 +63,18 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
       for (const monthKey of monthKeys) {
         if (firedForTenant) break;
 
-        const payment = tenant.payments.find((p) => p.month === monthKey);
-        if (payment?.status === "approved") continue;
+        // With bills on the Monthly Bill Tracker, remind about each one still
+        // unpaid; otherwise only the rent is known.
+        const ledger = tenant.ledger.find((l) => l.month === monthKey);
+        const items = ledger ? invoiceItemsFromLedger(ledger) : [];
+        if (ledger && items.length === 0) continue;
+        const rentPayments = tenant.payments.filter((p) => p.month === monthKey && coversRent(p));
+        const settled = rentPayments.some((p) => p.status === "approved" || p.status === "waived");
+        if (!ledger && settled) continue;
+        const payment = rentPayments[0];
 
         const dueDate = payment?.dueDate ?? dueDateForMonth(monthKey, tenant.dueDay);
+        if (!ledger && !payment && !rentIsAutomatic(tenant, dueDate)) continue;
         const diff = daysBetween(now, dueDate);
         const trigger = computeTrigger(diff, daysBefore, daysAfter);
         if (!trigger) continue;
@@ -76,8 +88,9 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
           continue;
         }
 
-        const amount = payment?.amount ?? tenant.unit.rentAmount;
-        const message = buildReminderMessage(tenant.name, amount, dueDate, trigger, account.ownerName);
+        const amount = ledger ? Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100 : payment?.amount ?? tenant.unit.rentAmount;
+        const onlyRent = !ledger || (items.length === 1 && items[0].label === "Rent");
+        const message = buildReminderMessage(tenant.name, amount, dueDate, trigger, account.ownerName, onlyRent ? "rent" : "unpaid bills", onlyRent ? "" : items.map((i) => `${i.label} ${formatCurrency(i.amount)}`).join(", "));
         const channelsUsed: string[] = [];
         let anySuccess = false;
         const log: LogContext = {
@@ -103,7 +116,8 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
             account.ownerName,
             account.gcashNumber,
             account.mayaNumber,
-            log
+            log,
+            items
           );
           if (ok) {
             channelsUsed.push("email");
@@ -115,12 +129,13 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
           await copyToHousehold(tenant.id, log, {
             sms: config.smsEnabled ? (phone, l) => sendSMS(phone, message, l) : undefined,
             email: config.emailEnabled
-              ? (to, l) => sendPaymentReminder(to, tenant.name, amount, dueDate, account.ownerName, account.gcashNumber, account.mayaNumber, l)
+              ? (to, l) => sendPaymentReminder(to, tenant.name, amount, dueDate, account.ownerName, account.gcashNumber, account.mayaNumber, l, items)
               : undefined,
           });
         }
         if (config.inAppEnabled) {
-          const title = trigger === "due_date" ? "Rent due today" : trigger.includes("before") ? "Upcoming rent due" : "Rent overdue";
+          const what = onlyRent ? "Rent" : "Bills";
+          const title = trigger === "due_date" ? `${what} due today` : trigger.includes("before") ? `Upcoming ${what.toLowerCase()} due` : `${what} overdue`;
           await prisma.notice.create({
             data: {
               tenantId: tenant.id,
@@ -131,6 +146,7 @@ export async function runReminderSweep(now: Date = new Date()): Promise<Reminder
             },
           });
           await logMessage({ ...log, channel: "in_app", to: "Tenant portal", subject: title, body: message, status: "sent" });
+          await postBillToRoomChannel(tenant.id, message);
           channelsUsed.push("in_app");
           anySuccess = true;
         }

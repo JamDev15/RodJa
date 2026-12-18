@@ -41,8 +41,8 @@ function run() {
     const prop = (await prisma.property.create({ data: { accountId, name: "P", address: "Cebu", type: "apartment" } })).id;
     const u1 = (await prisma.unit.create({ data: { propertyId: prop, unitNumber: "1", rentAmount: 3000, status: "occupied" } })).id;
     const u2 = (await prisma.unit.create({ data: { propertyId: prop, unitNumber: "2", rentAmount: 4000, status: "occupied" } })).id;
-    withElectric = (await prisma.tenant.create({ data: { unitId: u1, name: "Ana", phone: phone(), moveInDate: new Date("2026-01-01"), portalPin: "x", dueDay } })).id;
-    rentOnly = (await prisma.tenant.create({ data: { unitId: u2, name: "Ben", phone: phone(), moveInDate: new Date("2026-01-01"), portalPin: "x", dueDay } })).id;
+    withElectric = (await prisma.tenant.create({ data: { unitId: u1, name: "Ana", phone: phone(), moveInDate: new Date("2026-01-01"), createdAt: new Date("2026-01-01"), portalPin: "x", dueDay } })).id;
+    rentOnly = (await prisma.tenant.create({ data: { unitId: u2, name: "Ben", phone: phone(), moveInDate: new Date("2026-01-01"), createdAt: new Date("2026-01-01"), portalPin: "x", dueDay } })).id;
     await prisma.monthlyLedger.create({ data: { tenantId: withElectric, month: dueMonth, rentAmount: 3000, electricAmount: 650 } });
   });
   after(async () => {
@@ -68,6 +68,49 @@ function run() {
       assert.deepEqual(sent, ["electric:Ana", "rent:Ana", "rent:Ben"]);
       const notice = await prisma.notice.findFirst({ where: { title: { contains: "Electric bill reminder" } }, orderBy: { createdAt: "desc" } });
       assert.match(notice?.content ?? "", /₱650/, "the electricity amount, not the whole bill");
+    });
+
+    test("one reminder for all bills names each unpaid one, in the portal and only in the tenant's own room channel", async () => {
+      const ch = await import("@/lib/channels");
+      const ana = await prisma.tenant.findUniqueOrThrow({ where: { id: withElectric }, include: { unit: true } });
+      const admin = { kind: "ADMIN" as const, id: accountId, role: "LANDLORD" as const, accountId };
+      await ch.createRoomChannels(admin, ana.unit.propertyId);
+      const group = await ch.createChannel(admin, { name: "Everyone", tenantIds: [withElectric, rentOnly] });
+      await prisma.automation.create({ data: { accountId, name: "All", trigger: "before_due", offsetDays: 3, channels: ["in_app"], subject: "All bills", message: "Hi {{first_name}}, please pay {{amount_due}}.", billType: "all" } });
+      await auto.runAutomationSweep(now, accountId);
+      const notice = await prisma.notice.findFirstOrThrow({ where: { tenantId: withElectric, title: "All bills" } });
+      assert.equal(notice.content, "Not yet paid: Rent ₱3,000, Electric bill ₱650.\n\nHi Ana, please pay ₱3,650.");
+      const room = await prisma.channel.findFirstOrThrow({ where: { unitId: ana.unitId } });
+      assert.ok(await prisma.channelMessage.findFirst({ where: { channelId: room.id, body: notice.content! } }));
+      assert.equal(await prisma.channelMessage.count({ where: { channelId: group.id } }), 0, "never in a group channel");
+
+      // The next tenant of the room can't read the earlier tenant's bills.
+      await prisma.tenant.update({ where: { id: withElectric }, data: { isActive: false } });
+      const next = await prisma.tenant.create({ data: { unitId: ana.unitId, name: "Next", phone: phone(), moveInDate: new Date(), portalPin: "x" } });
+      const actor = { kind: "TENANT" as const, id: next.id, role: "TENANT" as const, accountId, tenantId: next.id };
+      assert.deepEqual((await ch.channelDetail(actor, room.id)).messages, []);
+      assert.equal((await ch.listChannels(actor))[0].lastMessage, null);
+      assert.ok((await ch.channelDetail(admin, room.id)).messages.length > 0, "the office still sees everything");
+      // Two tenants sharing a room: bills aren't posted where the other can read them.
+      await prisma.tenant.create({ data: { unitId: ana.unitId, name: "Roommate", phone: phone(), moveInDate: new Date(), portalPin: "x" } });
+      assert.equal(await ch.postBillToRoomChannel(next.id, "private"), false);
+    });
+
+    test("built-in reminders list the unpaid bills, skip paid months and never assume old rent", async () => {
+      const { runReminderSweep } = await import("@/lib/reminders");
+      const u = await prisma.unit.findFirstOrThrow({ where: { property: { accountId }, unitNumber: "2" } });
+      const mk = async (name: string, createdAt: Date) => (await prisma.tenant.create({ data: { unitId: u.id, name, phone: phone(), moveInDate: new Date("2026-01-01"), createdAt, portalPin: "x", dueDay } })).id;
+      const old = new Date("2026-01-01");
+      const [owes, paid, justAdded] = [await mk("Owes", old), await mk("Paid", old), await mk("Just added", now)];
+      await prisma.monthlyLedger.create({ data: { tenantId: owes, month: dueMonth, rentAmount: 4000, rentPaid: true, electricAmount: 500, waterAmount: 80 } });
+      await prisma.monthlyLedger.create({ data: { tenantId: paid, month: dueMonth, rentAmount: 4000, rentPaid: true } });
+      await prisma.reminderConfig.update({ where: { accountId }, data: { enabled: true, inAppEnabled: true, emailEnabled: false, smsEnabled: false, daysBefore: [3], daysAfter: [] } });
+      await runReminderSweep(now);
+      const note = await prisma.notice.findFirstOrThrow({ where: { tenantId: owes } });
+      assert.equal(note.title, "Upcoming bills due");
+      assert.match(note.content!, /unpaid bills of ₱580 \(Electricity ₱500(\.00)?, Water ₱80(\.00)?\)/);
+      assert.equal(await prisma.notice.count({ where: { tenantId: { in: [paid, justAdded] } } }), 0);
+      await prisma.reminderConfig.update({ where: { accountId }, data: { enabled: false } });
     });
 
     test("built-in itemized reminders stay off for this account", async () => {

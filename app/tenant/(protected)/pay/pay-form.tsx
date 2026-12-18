@@ -12,7 +12,7 @@ import type { PaymentMethodView } from "@/lib/payment-methods";
 interface PaymentInfo {
   rentAmount: number;
   state?: "owed" | "waiting" | "upcoming" | "paid";
-  bills?: { month: string; items: { label: string; amount: number }[]; total: number; dueDate: string; invoiceUrl: string | null }[];
+  bills?: { ledgerId: string; month: string; items: { kind: string; label: string; amount: number; waiting: boolean }[]; paid: { label: string; amount: number }[]; total: number; dueDate: string; invoiceUrl: string | null }[];
   canSubmit?: boolean;
   currentPayment: { id: string; status: string; month: string } | null;
   account: { gcashNumber: string | null; mayaNumber: string | null; bankDetails: string | null };
@@ -28,6 +28,13 @@ export function TenantPayForm() {
   const [preview, setPreview] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [payAnyway, setPayAnyway] = useState(false);
+  // Bills the tenant unticked; everything not already waiting is ticked at first.
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const items = (info?.bills ?? []).flatMap((b) => b.items.map((i) => ({ ...i, key: `${b.ledgerId}:${i.kind}` })));
+  const allWaiting = items.length > 0 && items.every((i) => i.waiting);
+  const paying = items.filter((i) => (allWaiting || !i.waiting) && !skipped.includes(i.key));
+  const payTotal = items.length ? paying.reduce((s, i) => s + i.amount, 0) : info?.rentAmount ?? 0;
+  const toggle = (key: string, on: boolean) => setSkipped((s) => (on ? s.filter((k) => k !== key) : [...s, key]));
 
   useEffect(() => {
     fetch("/api/tenant/payment-info").then(r => r.json()).then(setInfo);
@@ -51,6 +58,7 @@ export function TenantPayForm() {
       formData.append("file", file);
       formData.append("method", method);
       formData.append("month", getCurrentMonth());
+      for (const key of new Set(paying.map((i) => i.key))) formData.append("bill", key);
       const res = await fetch("/api/tenant/pay", { method: "POST", body: formData });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Error submitting payment");
       setSubmitted(true);
@@ -111,18 +119,30 @@ export function TenantPayForm() {
       {info && (info.rentAmount > 0 || !!info.bills?.length) && (
         <div className="rounded-xl border border-th-line bg-th-surface p-4 text-center">
           <p className="text-xs text-th-faint mb-1">Amount to Pay</p>
-          <p className="text-3xl font-bold text-th-ink">{formatCurrency(info.bills?.length ? info.bills.reduce((s, b) => s + b.total, 0) : info.rentAmount)}</p>
+          <p className="text-3xl font-bold text-th-ink">{formatCurrency(payTotal)}</p>
           {info.bills && info.bills.length > 0 && (
             <div className="mt-3 space-y-2 text-left">
               {info.bills.map((b) => (
                 <div key={b.month} className="rounded-lg bg-th-raised p-3 text-sm">
                   <p className="mb-1 flex justify-between font-medium text-th-ink"><span>{b.month}</span><span className="text-xs font-normal text-th-muted">Due {new Date(b.dueDate).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}</span></p>
-                  {b.items.map((i) => (
-                    <p key={i.label} className="flex justify-between text-th-muted"><span>{i.label}</span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
+                  {b.items.map((i) => {
+                    const key = `${b.ledgerId}:${i.kind}`;
+                    return i.waiting && !allWaiting ? (
+                      <p key={i.label} className="flex justify-between gap-2 py-1 text-th-muted"><span>{i.label} <span className="text-xs text-th-due">waiting for approval</span></span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
+                    ) : (
+                      <label key={i.label} className="flex items-center gap-2 py-1 text-th-ink">
+                        <input type="checkbox" className="h-4 w-4" checked={!skipped.includes(key)} onChange={(e) => toggle(key, e.target.checked)} />
+                        <span className="flex-1">{i.label}</span><span className="tabular-nums">{formatCurrency(i.amount)}</span>
+                      </label>
+                    );
+                  })}
+                  {b.paid.map((i) => (
+                    <p key={`paid-${i.label}`} className="flex justify-between py-1 text-th-faint"><span>{i.label} <span className="text-xs text-th-paid">✓ Paid</span></span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
                   ))}
                   {b.invoiceUrl && <a href={b.invoiceUrl} className="mt-1 inline-block text-xs text-th-accent hover:underline">View invoice</a>}
                 </div>
               ))}
+              {items.length > 1 && <p className="text-xs text-th-muted">Tick only the bills this payment is for. You can pay the others separately.</p>}
             </div>
           )}
         </div>
@@ -165,7 +185,7 @@ export function TenantPayForm() {
           </label>
         </div>
 
-        <Button type="submit" className="w-full" disabled={loading || !file || !hasBillToPay}>
+        <Button type="submit" className="w-full" disabled={loading || !file || !hasBillToPay || (items.length > 0 && paying.length === 0)}>
           {loading ? "Submitting..." : "Submit Payment Proof"}
         </Button>
       </form>

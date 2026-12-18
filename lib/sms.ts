@@ -75,8 +75,13 @@ export function buildReminderMessage(
   amount: number,
   dueDate: Date,
   trigger: string,
-  landlordName: string
+  landlordName: string,
+  /** "rent", or "bills" when more than the rent is unpaid. */
+  what = "rent",
+  /** Each unpaid bill, e.g. "Rent ₱3,000, Water ₱108". */
+  breakdown = ""
 ): string {
+  const list = breakdown ? ` (${breakdown})` : "";
   const formatted = new Intl.NumberFormat("en-PH", {
     style: "currency",
     currency: "PHP",
@@ -86,11 +91,11 @@ export function buildReminderMessage(
 
   if (trigger.includes("before")) {
     const days = trigger.split("days_")[0];
-    return `Hi ${tenantName}, your rent of ${formatted} is due on ${date}. Please pay on time. - ${landlordName}`;
+    return `Hi ${tenantName}, your ${what} of ${formatted}${list} is due on ${date}. Please pay on time. - ${landlordName}`;
   }
   if (trigger === "due_date") {
-    return `Hi ${tenantName}, your rent of ${formatted} is due TODAY. Pay now via GCash/Maya. - ${landlordName}`;
+    return `Hi ${tenantName}, your ${what} of ${formatted}${list} is due TODAY. Pay now via GCash/Maya. - ${landlordName}`;
   }
   const days = trigger.split("days_")[0];
-  return `Hi ${tenantName}, your rent of ${formatted} is ${days} day(s) OVERDUE. Please settle immediately. - ${landlordName}`;
+  return `Hi ${tenantName}, your ${what} of ${formatted}${list} is ${days} day(s) OVERDUE. Please settle immediately. - ${landlordName}`;
 }

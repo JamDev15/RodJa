@@ -1,4 +1,5 @@
 import { dueDateForMonth, daysBetween } from "@/lib/due-dates";
+import { coversRent } from "@/lib/payment-bills";
 import type { Payment, Tenant, Unit, Property } from "@prisma/client";
 
 export interface UnpaidRow {
@@ -27,7 +28,9 @@ export function computeUnpaidRows(
 ): UnpaidRow[] {
   return tenants
     .map((tenant) => {
-      const payment = currentMonthPayments.find((p) => p.tenantId === tenant.id);
+      // An approved electricity- or water-only payment doesn't pay the rent.
+      const own = currentMonthPayments.filter((p) => p.tenantId === tenant.id && coversRent(p));
+      const payment = own.find((p) => ["approved", "waived"].includes(p.status)) ?? own[0];
       if (payment && ["approved", "waived"].includes(payment.status)) return null;
       const dueDate = payment?.dueDate ?? dueDateForMonth(currentMonth, tenant.dueDay);
       const diff = daysBetween(now, dueDate);

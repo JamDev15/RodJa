@@ -7,6 +7,7 @@ import { logMessage } from "@/lib/message-log";
 import { dueDateForMonth } from "@/lib/due-dates";
 import { getMonthLabel } from "@/lib/utils";
 import { rentPeriod } from "@/lib/rent-period";
+import type { PayKind } from "@/lib/payment-bills";
 
 /** "Nov 2 – Dec 1, 2026": the rent period a bill/payment for `month` covers, from the move-in day. */
 export function billingPeriodLabel(account: Pick<Account, "rentPaidAfterUse">, tenant: Pick<Tenant, "moveInDate">, month: string | null): string | null {
@@ -43,12 +44,17 @@ export function ledgerLines(ledger: MonthlyLedger): { label: string; amount: num
 
 /** What's still owed on a ledger month, line by line. */
 export function invoiceItemsFromLedger(ledger: MonthlyLedger): InvoiceItem[] {
-  const items: InvoiceItem[] = [];
+  return unpaidLines(ledger).map(({ label, amount }) => ({ label, amount }));
+}
+
+/** The same lines with the bill each belongs to (a carried balance counts as "other"). */
+export function unpaidLines(ledger: MonthlyLedger): (InvoiceItem & { kind: PayKind })[] {
+  const items: (InvoiceItem & { kind: PayKind })[] = [];
   for (const { key } of BILLS) {
     const b = bill(ledger, key);
-    if (b.balance > 0) items.push({ label: b.paidAmt ? `${b.label} (balance)` : b.label, amount: b.balance });
+    if (b.balance > 0) items.push({ kind: key, label: b.paidAmt ? `${b.label} (balance)` : b.label, amount: b.balance });
   }
-  if (ledger.balance > 0 && !ledger.balancePaid) items.push({ label: "Previous unpaid balance", amount: ledger.balance });
+  if (ledger.balance > 0 && !ledger.balancePaid) items.push({ kind: "other", label: "Previous unpaid balance", amount: ledger.balance });
   return items;
 }
 

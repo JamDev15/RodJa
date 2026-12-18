@@ -119,19 +119,23 @@ export async function sendPaymentReminder(
   landlordName: string,
   gcash?: string | null,
   maya?: string | null,
-  log?: LogContext
+  log?: LogContext,
+  /** Each unpaid bill. One line or none reads as a plain rent reminder. */
+  items: { label: string; amount: number }[] = []
 ): Promise<boolean> {
   const formatted = peso(amount);
+  const many = items.length > 1 || (items.length === 1 && items[0].label !== "Rent");
   return sendEmail({
     to,
-    subject: `Rent Reminder – ${formatted} due`,
+    subject: `${many ? "Bill" : "Rent"} Reminder – ${formatted} due`,
     log,
     html: `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto">
-        <h2 style="color:#1a1a2e">Rent Payment Reminder</h2>
+        <h2 style="color:#1a1a2e">${many ? "Bill" : "Rent Payment"} Reminder</h2>
         <p>Hi <strong>${escapeHtml(tenantName)}</strong>,</p>
-        <p>This is a reminder that your rent of <strong>${formatted}</strong>
-           is due on <strong>${longDate(dueDate)}</strong>.</p>
+        <p>This is a reminder that your ${many ? "unpaid bills" : "rent"} of <strong>${formatted}</strong>
+           ${many ? "are" : "is"} due on <strong>${longDate(dueDate)}</strong>.</p>
+        ${many ? `<table style="width:100%;border-collapse:collapse;font-size:14px">${items.map((i) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e5e7eb">${escapeHtml(i.label)}</td><td style="padding:6px 0;border-bottom:1px solid #e5e7eb;text-align:right">${peso(i.amount)}</td></tr>`).join("")}</table>` : ""}
         ${gcash ? `<p>GCash: <strong>${escapeHtml(gcash)}</strong></p>` : ""}
         ${maya ? `<p>Maya: <strong>${escapeHtml(maya)}</strong></p>` : ""}
         <p>Please upload your payment proof in your tenant portal after paying.</p>

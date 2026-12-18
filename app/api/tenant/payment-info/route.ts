@@ -22,7 +22,9 @@ export async function GET() {
   if (!billing) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const { bills, rentAmount, currentPayment, settled } = billing;
   const waiting = await prisma.payment.findFirst({ where: { tenantId, status: "submitted" }, select: { id: true } });
-  const state = waiting ? "waiting" : bills.length || rentAmount > 0 ? "owed" : settled ? "paid" : "upcoming";
+  const open = bills.some((b) => b.items.some((i) => !i.waiting));
+  // Bills not in the waiting payment can still be paid on their own.
+  const state = waiting && !open ? "waiting" : bills.length || rentAmount > 0 ? "owed" : settled ? "paid" : "upcoming";
 
   return NextResponse.json({
     rentAmount,
@@ -32,7 +34,7 @@ export async function GET() {
     // Unpaid bills on the Monthly Bill Tracker (what the invoice showed).
     state,
     canSubmit: bills.length > 0 || billing.rentAmountToSubmit > 0,
-    bills: bills.map((b) => ({ month: b.monthLabel, items: b.items, total: b.total, dueDate: b.dueDate, invoiceUrl: b.invoiceUrl })),
+    bills: bills.map((b) => ({ ledgerId: b.ledgerId, month: b.monthLabel, items: b.items, paid: b.paid, total: b.total, dueDate: b.dueDate, invoiceUrl: b.invoiceUrl })),
     account: {
       gcashNumber: tenant.unit.property.account.gcashNumber,
       mayaNumber: tenant.unit.property.account.mayaNumber,

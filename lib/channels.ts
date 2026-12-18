@@ -117,6 +117,14 @@ async function loadChannel(actor: Actor | null, channelId: string) {
   return { channel, member: null };
 }
 
+/**
+ * A room channel carries the room's bills, so a tenant sees only what was
+ * posted since they joined it, never the previous tenant's messages.
+ */
+function sinceJoined(channel: { unitId: string | null }, member: { addedAt: Date } | null): { gte?: Date } {
+  return channel.unitId && member ? { gte: member.addedAt } : {};
+}
+
 /** Tenants of this account among the given ids (others are silently dropped). */
 async function accountTenantIds(accountId: string, ids: unknown): Promise<string[]> {
   const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
@@ -135,10 +143,11 @@ export async function tenantCanReadChannelFile(tenantId: string, accountId: stri
     return !!(await prisma.channel.findFirst({ where: { photoFileId: fileId, ...memberOf }, select: { id: true } }));
   }
   if (purpose === "CHANNEL_ATTACHMENT") {
-    return !!(await prisma.channelMessage.findFirst({
+    const found = await prisma.channelMessage.findMany({
       where: { attachmentFileId: fileId, deletedAt: null, sentAt: { lte: new Date() }, channel: memberOf },
-      select: { id: true },
-    }));
+      select: { sentAt: true, channel: { select: { unitId: true, members: { where: { tenantId }, select: { addedAt: true } } } } },
+    });
+    return found.some((m) => m.sentAt >= (sinceJoined(m.channel, m.channel.members[0] ?? null).gte ?? new Date(0)));
   }
   return false;
 }
@@ -189,12 +198,12 @@ export async function listChannels(actor: Actor | null): Promise<ChannelListItem
         photoFileId: m.channel.photoFileId,
         archived: false,
         memberCount: m.channel._count.members,
-        lastMessage: last.get(m.channelId) ?? null,
+        lastMessage: [last.get(m.channelId)].find((x) => x && x.sentAt >= (sinceJoined(m.channel, m).gte ?? new Date(0))) ?? null,
         unread: await prisma.channelMessage.count({
           where: {
             channelId: m.channelId,
             deletedAt: null,
-            sentAt: { lte: now, ...(m.lastReadAt ? { gt: m.lastReadAt } : {}) },
+            sentAt: { lte: now, ...sinceJoined(m.channel, m), ...(m.lastReadAt ? { gt: m.lastReadAt } : {}) },
             NOT: { senderRole: "TENANT", senderId: senderIdOf(actor) },
           },
         }),
@@ -253,13 +262,13 @@ export async function tenantHasChannels(tenantId: string): Promise<boolean> {
 
 /** Everything the chat screen needs. Marks the channel read for the viewer. */
 export async function channelDetail(actor: Actor | null, channelId: string, opts: { markRead?: boolean } = {}) {
-  const { channel } = await loadChannel(actor, channelId);
+  const { channel, member } = await loadChannel(actor, channelId);
   await runDueSchedules({ channelId }).catch((e) => console.error("[channels] schedules", e));
   const now = new Date();
   const isAdmin = actor!.kind === "ADMIN";
 
   const recent = await prisma.channelMessage.findMany({
-    where: { channelId, deletedAt: null, sentAt: { lte: now } },
+    where: { channelId, deletedAt: null, sentAt: { lte: now, ...sinceJoined(channel, member) } },
     orderBy: { sentAt: "desc" },
     take: PAGE,
   });
@@ -325,11 +334,12 @@ export async function channelDetail(actor: Actor | null, channelId: string, opts
 
 /** Messages newer than `after` (for polling while the chat is open). */
 export async function messagesSince(actor: Actor | null, channelId: string, after: Date) {
-  await loadChannel(actor, channelId);
+  const { channel, member } = await loadChannel(actor, channelId);
   await runDueSchedules({ channelId }).catch(() => undefined);
   const now = new Date();
+  const joined = sinceJoined(channel, member).gte;
   const rows = await prisma.channelMessage.findMany({
-    where: { channelId, deletedAt: null, sentAt: { gt: after, lte: now } },
+    where: { channelId, deletedAt: null, sentAt: { gt: after, lte: now, ...(joined ? { gte: joined } : {}) } },
     orderBy: { sentAt: "asc" },
     take: PAGE,
   });
@@ -525,6 +535,35 @@ export async function postMessage(
     if (msg.emailMembers) await sendDueNotifications({ messageId: msg.id }).catch((e) => console.error("[channels] email", e));
   }
   return { id: msg.id, scheduled: sentAt > now, sentAt };
+}
+
+/**
+ * Posts a bill reminder in the tenant's own room channel, if there is one.
+ * Skipped when another tenant shares the room (bills are private to each
+ * tenant) and never posted in group channels. Returns whether it was posted.
+ */
+export async function postBillToRoomChannel(tenantId: string, body: string): Promise<boolean> {
+  try {
+    const tenant = await prisma.tenant.findFirst({ where: { id: tenantId, isActive: true, deletedAt: null }, select: { unitId: true, unit: { select: { property: { select: { accountId: true, account: { select: { name: true, ownerName: true } } } } } } } });
+    if (!tenant) return false;
+    const { accountId, account } = tenant.unit.property;
+    const channel = await prisma.channel.findFirst({ where: { unitId: tenant.unitId, accountId, archivedAt: null }, select: { id: true, createdById: true } });
+    if (!channel) return false;
+    const { disabledFeatures } = await import("@/lib/features");
+    if ((await disabledFeatures(accountId)).has("channels")) return false;
+    await syncRoomChannels({ channelId: channel.id });
+    const members = await prisma.channelMember.findMany({ where: { channelId: channel.id }, select: { tenantId: true } });
+    if (members.length !== 1 || members[0].tenantId !== tenantId) return false;
+    const now = new Date();
+    await prisma.channelMessage.create({
+      data: { channelId: channel.id, senderRole: "ADMIN", senderId: channel.createdById, senderName: account.name || account.ownerName, body: body.slice(0, MAX_MESSAGE_CHARS), source: "AUTOMATIC", sentAt: now },
+    });
+    await prisma.channel.update({ where: { id: channel.id }, data: { lastMessageAt: now } });
+    return true;
+  } catch (err) {
+    console.error("[channels] bill reminder not posted", err);
+    return false;
+  }
 }
 
 /** Office: delete any message (or cancel a scheduled one). Tenant: only their own. */

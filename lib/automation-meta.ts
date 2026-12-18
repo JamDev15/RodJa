@@ -22,6 +22,7 @@ export const MERGE_TAGS: { tag: string; desc: string }[] = [
   { tag: "{{tenant_name}}", desc: "Tenant's full name" },
   { tag: "{{first_name}}", desc: "Tenant's first name" },
   { tag: "{{amount_due}}", desc: "Unpaid amount of the chosen bill for the month" },
+  { tag: "{{unpaid_bills}}", desc: "Each unpaid bill, e.g. Rent ₱5,000, Water bill ₱500" },
   { tag: "{{bill}}", desc: "Which bill: rent, electric bill, water bill" },
   { tag: "{{rent_due}}", desc: "Unpaid rent for the month" },
   { tag: "{{electric_due}}", desc: "Unpaid electric bill for the month" },
@@ -77,9 +78,9 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     offsetDays: 3,
     audience: "tenant",
     channels: ["email", "sms"],
-    subject: "Rent reminder: {{amount_due}} due on {{due_date}}",
+    subject: "Bill reminder: {{amount_due}} due on {{due_date}}",
     message:
-      "Hi {{first_name}}! Friendly reminder that your rent for {{month}} ({{amount_due}}) is due on {{due_date}}.\n\nYou can pay via GCash {{gcash}} and upload your proof here: {{portal_link}}\n\nSalamat po!",
+      "Hi {{first_name}}! Friendly reminder that your {{month}} bills are due on {{due_date}}: {{unpaid_bills}}. Total: {{amount_due}}.\n\nYou can pay via GCash {{gcash}} and upload your proof here: {{portal_link}}\n\nSalamat po!",
     onlyUnpaid: true,
   },
   {
@@ -89,8 +90,8 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     offsetDays: 0,
     audience: "tenant",
     channels: ["sms", "in_app"],
-    subject: "Rent due today",
-    message: "Hi {{first_name}}, your rent of {{amount_due}} for Unit {{unit}} is due today. Please pay and upload your proof in the tenant portal. Thank you!",
+    subject: "Bills due today",
+    message: "Hi {{first_name}}, your bills for Unit {{unit}} are due today: {{unpaid_bills}}. Total: {{amount_due}}. Please pay and upload your proof in the tenant portal. Thank you!",
     onlyUnpaid: true,
   },
   {
@@ -102,7 +103,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     channels: ["email", "sms"],
     subject: "Overdue: {{amount_due}} for {{month}}",
     message:
-      "Hi {{first_name}}, our records show {{amount_due}} for {{month}} is now {{days}} days overdue (due {{due_date}}).\n\nPlease settle as soon as possible or message us if you need to arrange a schedule.",
+      "Hi {{first_name}}, our records show {{amount_due}} for {{month}} is now {{days}} days overdue (due {{due_date}}): {{unpaid_bills}}.\n\nPlease settle as soon as possible or message us if you need to arrange a schedule.",
     onlyUnpaid: true,
   },
   {
