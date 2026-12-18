@@ -15,6 +15,7 @@ import { depositSummary, FUND_LABEL, type Fund } from "@/lib/operations/deposits
 import { DOC_LABEL, leaseView } from "@/lib/operations/leases";
 import { householdAdminView, MAX_OCCUPANTS } from "@/lib/operations/occupants";
 import { ChecklistCard } from "../../checklist-card";
+import { StatementDownloads } from "@/components/dashboard/statement-downloads";
 import { BackLink } from "@/components/back-link";
 
 const KIND_LABEL: Record<string, string> = { RECEIVED: "Received", APPLIED: "Applied to charges", REFUNDED: "Refunded", FORFEITED: "Kept by owner", REVERSAL: "Undone" };
@@ -324,6 +325,8 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
         )}
         {moveOut?.status === "CANCELLED" && <p className="text-xs text-th-muted">An earlier move-out was cancelled: {moveOut.cancelledReason}</p>}
       </Section>
+
+      <StatementDownloads tenantId={tenant.id} />
 
       <Section title="Messages">
         <Link href={`/dashboard/operations/inbox?propertyId=${tenant.unit.propertyId}&tenantId=${tenant.id}`} className="text-sm font-medium text-th-accent hover:underline">Conversations with {tenant.name} →</Link>
