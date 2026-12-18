@@ -1,13 +1,17 @@
 import { redirect } from "next/navigation";
 import { ElectricBillSheet } from "@/components/collections/electric-bill-sheet";
 import { UtilityHistoryDownloads, UtilityHistoryPagination, utilityHistoryPage } from "@/components/collections/utility-history-downloads";
-import { SubNav } from "@/components/collections/bits";
+import { Section, SubNav } from "@/components/collections/bits";
+import { MonthlyElectricEntry } from "@/components/collections/monthly-electric-entry";
+import { RoomElectricHistory } from "@/components/collections/room-electric-history";
 import { ElectricMethodPicker } from "@/components/collections/electric-method";
 import type { ElectricMethod } from "@/lib/collections/electric-providers";
 import Link from "next/link";
 import { PropertyPicker } from "@/components/collections/property-picker";
 import { formatDateOnly, formatMonth, fromDbDate, todayIn } from "@/lib/collections/calendar";
 import { billSheetView } from "@/lib/collections/electric";
+import { usesPerRoomElectric } from "@/lib/collections/electric-per-room";
+import { monthlyElectricView } from "@/lib/collections/monthly-electric";
 import { formatCentavos } from "@/lib/collections/money";
 import { adminPageContext } from "@/lib/collections/page-context";
 import { prisma } from "@/lib/prisma";
@@ -28,6 +32,37 @@ export default async function ElectricBillPage({ searchParams }: { searchParams:
   const lastMonth = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
   const historyPage = utilityHistoryPage(sp.historyPage);
   const pageSize = 12;
+
+  if (usesPerRoomElectric(actor.accountId)) {
+    const perRoom = await monthlyElectricView(actor, propertyId);
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-th-ink">Electric bill</h1>
+            <p className="text-sm text-th-muted">Save metered charges to the Electric column of the tenant’s Monthly Bill Tracker.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="#saved-electric-bills" className="text-sm font-medium text-th-accent hover:underline">Saved readings</Link>
+            <PropertyPicker properties={properties} value={propertyId} />
+          </div>
+        </div>
+        <SubNav propertyId={propertyId} active="electric-bill" />
+        <ElectricMethodPicker propertyId={propertyId} provider={provider} method={method} perRoom />
+        {method === "OWN_BILL" ? (
+          <Link href={`/dashboard/collections/veco?propertyId=${propertyId}`} className="inline-block text-sm font-medium text-th-accent hover:underline">
+            Open {provider} receipts →
+          </Link>
+        ) : (
+          <Section title="Monthly readings">
+            <MonthlyElectricEntry key={propertyId} rooms={perRoom} unit={unit} today={today} statementEnabled={statementEnabled} />
+          </Section>
+        )}
+        <RoomElectricHistory accountId={actor.accountId} propertyId={propertyId} unit={unit} page={historyPage} />
+      </div>
+    );
+  }
+
   const [rooms, billPage] = await Promise.all([
     billSheetView(actor, propertyId),
     prisma.electricBill.findMany({

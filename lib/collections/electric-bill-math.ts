@@ -19,3 +19,11 @@ export function electricBillRoomCentavos(usageThousandths: number, rate: number)
   const amount = (BigInt(usageThousandths) * BigInt(rate) + BigInt(50000)) / BigInt(100000);
   return amount <= BigInt(MAX_ELECTRIC_BILL_CENTAVOS) ? Number(amount) : null;
 }
+
+/** A typed rate in pesos per kWh, up to 4 decimals → ten-thousandths of a peso. */
+export function electricRate(input: string) {
+  const match = /^(\d{1,6})(?:\.(\d{1,4}))?$/.exec(input.replace(/[₱,\s]/g, ""));
+  if (!match) return null;
+  const rate = Number(match[1]) * 10000 + Number((match[2] ?? "").padEnd(4, "0"));
+  return rate > 0 ? rate : null;
+}
