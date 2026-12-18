@@ -17,6 +17,7 @@ import { DeleteTenantButton, RestoreTenantButton } from "../trash-buttons";
 import { ActivityList } from "@/components/activity/activity-list";
 import { listActivity } from "@/lib/activity-view";
 import { MAX_OCCUPANTS } from "@/lib/operations/occupants";
+import { StatementDownloads } from "@/components/dashboard/statement-downloads";
 import { BackLink } from "@/components/back-link";
 import { tenantTotals } from "@/lib/money-summary";
 
@@ -145,6 +146,8 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           defaultRent={tenant.unit.rentAmount}
         />
       </div>
+
+      <StatementDownloads tenantId={tenant.id} />
 
       {/* Contracts + invoices/receipts */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

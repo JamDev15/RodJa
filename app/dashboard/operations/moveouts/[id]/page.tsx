@@ -13,6 +13,7 @@ import { FUND_LABEL } from "@/lib/operations/deposits";
 import { moveOutDates, moveOutView } from "@/lib/operations/moveout";
 import { ContractPanel } from "../../contract-panel";
 import { ChecklistCard } from "../../checklist-card";
+import { StatementDownloads } from "@/components/dashboard/statement-downloads";
 import { BackLink } from "@/components/back-link";
 
 export default async function MoveOutPage({ params }: { params: Promise<{ id: string }> }) {
@@ -145,6 +146,8 @@ export default async function MoveOutPage({ params }: { params: Promise<{ id: st
           <Link href={`/dashboard/operations/tenancies/${v.tenant.id}`} className="text-th-accent hover:underline">on the tenancy page</Link>.
         </p>
       </Section>
+
+      <StatementDownloads tenantId={v.tenant.id} />
 
       <Section title="6. Approve the vacancy">
         <ul className="space-y-1 text-sm">

@@ -92,6 +92,42 @@ function run() {
     assert.equal(ws.getRow(ws.rowCount).getCell(1).value, "Total");
   });
 
+  test("tenant statement: only that tenant, right totals, every record, files in the backup", async () => {
+    const st = await import("@/lib/export/tenant-statement");
+    const { default: JSZip } = await import("jszip");
+    const { default: ExcelJS } = await import("exceljs");
+    const t = await prisma.tenant.findFirstOrThrow({ where: { unit: { property: { accountId: accountA } } } });
+    const other = await prisma.tenant.create({ data: { unitId: t.unitId, name: "Someone else", phone: `x${tag}`, moveInDate: new Date("2026-01-01"), portalPin: "x" } });
+    await prisma.monthlyLedger.create({ data: { tenantId: other.id, month: "2026-11", rentAmount: 99999 } });
+    const unit = await prisma.unit.findUniqueOrThrow({ where: { id: t.unitId } });
+    const reading = { accountId: accountA, propertyId: unit.propertyId, unitId: t.unitId, meterId: "E1", enteredBy: "x", enteredByRole: "LANDLORD" };
+    await prisma.electricReading.create({ data: { ...reading, readingDate: new Date("2025-12-31"), value: 90, usage: 5 } }); // before they moved in
+    const r = await prisma.electricReading.create({ data: { ...reading, readingDate: new Date("2026-11-30"), value: 140, usage: 40 } });
+    await prisma.electricCharge.create({ data: { accountId: accountA, propertyId: unit.propertyId, unitId: t.unitId, tenantId: t.id, readingId: r.id, usage: 40, rate: 14.5694, amountCentavos: 58278, status: "APPROVED" } });
+    await prisma.tenancyChecklist.create({ data: { accountId: accountA, tenantId: t.id, kind: "MOVE_IN", title: "Move-in", createdBy: "x", items: { create: [{ position: 0, label: "Keys handed over", done: true, doneAt: new Date("2026-01-10T03:00:00Z"), note: "2 keys" }] } } });
+    const file = (tenantId: string, fileName: string) => ({ accountId: accountA, tenantId, purpose: "PAYMENT_PROOF", fileName, mimeType: "image/png", sizeBytes: 4, sha256: "x", storage: "DATABASE", data: new Uint8Array(Buffer.from("PROOF")), uploadedBy: "x", uploadedByRole: "TENANT" });
+    await prisma.storedFile.createMany({ data: [file(t.id, "gcash.png"), file(other.id, "not-mine.png"), { ...file(t.id, "lost.png"), data: null }] });
+
+    assert.equal(await st.tenantStatement(accountB, t.id), null, "another account can't read it");
+    const s = (await st.tenantStatement(accountA, t.id))!;
+    assert.deepEqual(s.rows.map((x) => [x.month, x.billed, x.paid, x.balance]), [["2025-12", 4800, 4800, 0], ["2026-10", 5400, 5000, 400], ["2026-11", 5582.78, 2000, 3582.78]]);
+    assert.deepEqual([s.totals.billed, s.totals.paid, s.totals.balance], [15782.78, 11800, 3982.78]);
+    assert.equal((await st.statementPdf(s)).subarray(0, 5).toString(), "%PDF-");
+
+    const zip = await JSZip.loadAsync(await new Response((await st.statementBackup(s)).stream).arrayBuffer());
+    const names = Object.keys(zip.files);
+    assert.ok(names.some((n) => /^Payment proofs\/.*gcash\.png$/.test(n)));
+    assert.ok(!names.some((n) => n.includes("not-mine")), "no other tenant's files");
+    assert.match(await zip.file("README.txt")!.async("string"), /could not be included[^]*lost\.png/);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await zip.file(names.find((n) => n.endsWith(".xlsx"))!)!.async("arraybuffer")) as never);
+    const text = JSON.stringify(wb.worksheets.map((ws) => [ws.name, ws.getSheetValues()]));
+    for (const want of ["Statement of account", "Keys handed over", "2 keys", "582.78", "Room meter readings"]) assert.ok(text.includes(want), want);
+    for (const never of ["99999", "Someone else", "secret-hash"]) assert.ok(!text.includes(never), never);
+    assert.equal((await ds.buildSheet(accountA, "readings", { kind: "all" }, t.id)).rows.length, 1, "not the reading from before they moved in");
+    await assert.rejects(ds.buildSheet(accountA, "expenses", { kind: "all" }, t.id), /per tenant/);
+  });
+
   test("CSV: BOM, escaped, and a ZIP for several datasets", async () => {
     const s = await ds.buildSheet(accountA, "ledger", { kind: "month", month: "2026-11" });
     const csv = w.sheetToCsv(s);

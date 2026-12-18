@@ -3,6 +3,7 @@
 // signing tokens, signatures, file contents) are never included.
 
 import { prisma } from "@/lib/prisma";
+import { waterCharge } from "@/lib/collections/water-billing-math";
 
 export type ColumnKind = "text" | "number" | "pesos" | "date" | "bool";
 export interface Column { key: string; label: string; kind: ColumnKind; width?: number }
@@ -26,6 +27,10 @@ export const DATASETS = {
   maintenance: { label: "Maintenance requests", hint: "Repairs with status, urgency and dates", periodNote: "By date submitted" },
   messages: { label: "Message history", hint: "Emails and SMS sent to tenants and you", periodNote: "By date sent" },
   contracts: { label: "Contracts", hint: "Contracts with status and signing dates", periodNote: "By date created" },
+  moveinout: { label: "Move-in and move-out", hint: "Move-in dates, lease terms, checklists, inspection notes and move-outs", periodNote: "Tenants living there during the period" },
+  household: { label: "Household members", hint: "Everyone recorded in each room", periodNote: "Tenants living there during the period" },
+  readings: { label: "Room meter readings", hint: "Electric and water readings per room: previous, present, usage, rate and amount", periodNote: "By reading date" },
+  documents: { label: "Invoices and receipts", hint: "Every invoice and receipt sent to tenants", periodNote: "By date created" },
 } as const;
 export type DatasetKey = keyof typeof DATASETS;
 export const DATASET_KEYS = Object.keys(DATASETS) as DatasetKey[];
@@ -75,11 +80,19 @@ export function periodBounds(p: Period): { fromMonth: string; toMonth: string; f
 
 const unitLabel = (u: { unitNumber: string; property: { name: string } } | null | undefined) => (u ? `${u.property.name} – ${u.unitNumber}` : "");
 
-export async function buildSheet(accountId: string, key: DatasetKey, period: Period): Promise<Sheet> {
+/** Datasets about a tenant, in the order they appear in a tenant's own download. */
+export const TENANT_DATASETS: DatasetKey[] = ["tenants", "ledger", "payments", "statements", "charges", "collections", "deposits", "readings", "documents", "moveinout", "household", "contracts", "maintenance", "messages"];
+
+/** One dataset for the account, or for one of its tenants when `tenantId` is given (only TENANT_DATASETS). */
+export async function buildSheet(accountId: string, key: DatasetKey, period: Period, tenantId?: string): Promise<Sheet> {
+  if (tenantId && !TENANT_DATASETS.includes(key)) throw new Error(`${key} isn't kept per tenant`);
+  const one = tenantId ? { id: tenantId } : {};
+  const mine = tenantId ? { tenantId } : {};
   const b = periodBounds(period);
   const monthIn = b ? { gte: b.fromMonth, lte: b.toMonth } : undefined;
   const dateIn = b ? { gte: b.from, lt: b.to } : undefined;
   const title = DATASETS[key].label;
+  const livedIn = b ? { moveInDate: { lt: b.to }, OR: [{ moveOutDate: null }, { moveOutDate: { gte: b.from } }] } : {};
   const tenantNames = async (ids: (string | null)[]) => {
     const list = await prisma.tenant.findMany({ where: { id: { in: ids.filter((x): x is string => !!x) } }, select: { id: true, name: true, unit: { select: { unitNumber: true, property: { select: { name: true } } } } } });
     return new Map(list.map((t) => [t.id, t]));
@@ -106,6 +119,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
     case "tenants": {
       const tenants = await prisma.tenant.findMany({
         where: {
+          ...one,
           unit: { property: { accountId } },
           ...(b ? { moveInDate: { lt: b.to }, OR: [{ moveOutDate: null }, { moveOutDate: { gte: b.from } }] } : {}),
         },
@@ -129,7 +143,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
     }
     case "ledger": {
       const rows = await prisma.monthlyLedger.findMany({
-        where: { tenant: { unit: { property: { accountId } } }, ...(monthIn ? { month: monthIn } : {}) },
+        where: { tenant: { ...one, unit: { property: { accountId } } }, ...(monthIn ? { month: monthIn } : {}) },
         include: { tenant: { include: { unit: { include: { property: true } } } } },
         orderBy: [{ month: "asc" }, { tenant: { name: "asc" } }],
       });
@@ -161,7 +175,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
     }
     case "payments": {
       const rows = await prisma.payment.findMany({
-        where: { tenant: { unit: { property: { accountId } } }, ...(monthIn ? { month: monthIn } : {}) },
+        where: { tenant: { ...one, unit: { property: { accountId } } }, ...(monthIn ? { month: monthIn } : {}) },
         include: { tenant: { include: { unit: { include: { property: true } } } } },
         orderBy: [{ month: "asc" }, { createdAt: "asc" }],
       });
@@ -169,14 +183,14 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
         key, title,
         columns: [
           { key: "month", label: "Month", kind: "text" }, { key: "tenant", label: "Tenant", kind: "text", width: 22 }, { key: "unit", label: "Property – unit", kind: "text", width: 26 },
-          { key: "amount", label: "Amount (₱)", kind: "pesos" }, { key: "status", label: "Status", kind: "text" }, { key: "method", label: "Method", kind: "text" },
-          { key: "due", label: "Due date", kind: "date" }, { key: "paid", label: "Date paid", kind: "date" }, { key: "notes", label: "Notes", kind: "text", width: 30 }, { key: "rejected", label: "Rejected reason", kind: "text", width: 24 },
+          { key: "amount", label: "Amount (₱)", kind: "pesos" }, { key: "rent", label: "Rent (₱)", kind: "pesos" }, { key: "electric", label: "Electric (₱)", kind: "pesos" }, { key: "water", label: "Water (₱)", kind: "pesos" },
+          { key: "status", label: "Status", kind: "text" }, { key: "method", label: "Method", kind: "text" }, { key: "due", label: "Due date", kind: "date" }, { key: "paid", label: "Date paid", kind: "date" }, { key: "notes", label: "Notes", kind: "text", width: 30 }, { key: "rejected", label: "Rejected reason", kind: "text", width: 24 },
         ],
-        rows: rows.map((p) => ({ month: p.month, tenant: p.tenant.name, unit: unitLabel(p.tenant.unit), amount: p.amount, status: p.status, method: p.method, due: manilaDate(p.dueDate), paid: manilaDate(p.paidDate), notes: p.notes, rejected: p.rejectedReason })),
+        rows: rows.map((p) => ({ month: p.month, tenant: p.tenant.name, unit: unitLabel(p.tenant.unit), amount: p.amount, rent: p.rentAmount, electric: p.electricAmount, water: p.waterAmount, status: p.status, method: p.method, due: manilaDate(p.dueDate), paid: manilaDate(p.paidDate), notes: p.notes, rejected: p.rejectedReason })),
       };
     }
     case "statements": {
-      const rows = await prisma.statement.findMany({ where: { accountId, ...(monthIn ? { billingMonth: monthIn } : {}) }, orderBy: [{ cycleDate: "asc" }] });
+      const rows = await prisma.statement.findMany({ where: { accountId, ...mine, ...(monthIn ? { billingMonth: monthIn } : {}) }, orderBy: [{ cycleDate: "asc" }] });
       const t = await tenantNames(rows.map((r) => r.tenantId));
       return {
         key, title,
@@ -193,7 +207,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
       };
     }
     case "charges": {
-      const rows = await prisma.charge.findMany({ where: { accountId, ...(monthIn ? { billingMonth: monthIn } : {}) }, orderBy: [{ billingMonth: "asc" }, { dueDate: "asc" }] });
+      const rows = await prisma.charge.findMany({ where: { accountId, ...mine, ...(monthIn ? { billingMonth: monthIn } : {}) }, orderBy: [{ billingMonth: "asc" }, { dueDate: "asc" }] });
       const t = await tenantNames(rows.map((r) => r.tenantId));
       return {
         key, title,
@@ -206,7 +220,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
       };
     }
     case "collections": {
-      const rows = await prisma.rentPayment.findMany({ where: { accountId, ...(dateIn ? { paidOn: dateIn } : {}) }, orderBy: { paidOn: "asc" } });
+      const rows = await prisma.rentPayment.findMany({ where: { accountId, ...mine, ...(dateIn ? { paidOn: dateIn } : {}) }, orderBy: { paidOn: "asc" } });
       const t = await tenantNames(rows.map((r) => r.tenantId));
       return {
         key, title,
@@ -223,7 +237,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
       };
     }
     case "deposits": {
-      const rows = await prisma.depositTransaction.findMany({ where: { accountId, ...(dateIn ? { occurredOn: dateIn } : {}) }, orderBy: { occurredOn: "asc" } });
+      const rows = await prisma.depositTransaction.findMany({ where: { accountId, ...mine, ...(dateIn ? { occurredOn: dateIn } : {}) }, orderBy: { occurredOn: "asc" } });
       const t = await tenantNames(rows.map((r) => r.tenantId));
       return {
         key, title,
@@ -276,7 +290,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
     }
     case "maintenance": {
       const rows = await prisma.maintenanceRequest.findMany({
-        where: { OR: [{ accountId }, { tenant: { unit: { property: { accountId } } } }], ...(dateIn ? { createdAt: dateIn } : {}) },
+        where: { ...mine, OR: [{ accountId }, { tenant: { unit: { property: { accountId } } } }], ...(dateIn ? { createdAt: dateIn } : {}) },
         include: { tenant: { include: { unit: { include: { property: true } } } } },
         orderBy: { createdAt: "asc" },
       });
@@ -295,7 +309,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
       };
     }
     case "messages": {
-      const rows = await prisma.messageLog.findMany({ where: { accountId, ...(dateIn ? { createdAt: dateIn } : {}) }, orderBy: { createdAt: "asc" }, take: 50_000 });
+      const rows = await prisma.messageLog.findMany({ where: { accountId, ...mine, ...(dateIn ? { createdAt: dateIn } : {}) }, orderBy: { createdAt: "asc" }, take: 50_000 });
       return {
         key, title,
         columns: [
@@ -308,7 +322,7 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
     }
     case "contracts": {
       const rows = await prisma.contract.findMany({
-        where: { accountId, ...(dateIn ? { createdAt: dateIn } : {}) },
+        where: { accountId, ...mine, ...(dateIn ? { createdAt: dateIn } : {}) },
         include: { tenant: { include: { unit: { include: { property: true } } } } },
         orderBy: { createdAt: "asc" },
       });
@@ -322,6 +336,113 @@ export async function buildSheet(accountId: string, key: DatasetKey, period: Per
         rows: rows.map((c) => ({
           created: manilaDate(c.createdAt), title: c.title, tenant: c.tenant.name, unit: unitLabel(c.tenant.unit), status: c.status, start: manilaDate(c.startDate), end: manilaDate(c.endDate),
           rent: c.monthlyRent, deposit: c.deposit, ownerSigned: manilaDate(c.ownerSignedAt), tenantSigned: manilaDate(c.tenantSignedAt),
+        })),
+      };
+    }
+    case "moveinout": {
+      const tenants = await prisma.tenant.findMany({
+        where: { ...one, unit: { property: { accountId } }, ...livedIn },
+        include: {
+          unit: { include: { property: true } }, leaseTerms: { orderBy: { startDate: "asc" } }, moveOut: true,
+          checklists: { include: { items: { orderBy: { position: "asc" } } }, orderBy: { createdAt: "asc" } },
+        },
+        orderBy: [{ unit: { property: { name: "asc" } } }, { unit: { unitNumber: "asc" } }],
+      });
+      const rows: Row[] = [];
+      for (const t of tenants) {
+        const add = (stage: string, item: string, date: Date | null | undefined, status: string, details?: string | null) => rows.push({ tenant: t.name, unit: unitLabel(t.unit), stage, item, date: manilaDate(date), status, details: details ?? "" });
+        add("Move-in", "Moved in", t.moveInDate, "Done");
+        for (const l of t.leaseTerms) add("Lease", l.renewalOfId ? "Lease renewal" : "Lease term", l.startDate, l.endDate ? `Ends ${manilaDate(l.endDate)}` : "Open-ended", [l.monthlyRentCentavos != null ? `₱${(l.monthlyRentCentavos / 100).toFixed(2)}/month` : null, l.notes].filter(Boolean).join(" · "));
+        for (const c of t.checklists) for (const i of c.items) add(c.kind === "MOVE_OUT" ? "Move-out checklist" : "Move-in checklist", i.label, i.doneAt, i.done ? "Done" : i.required ? "Not done (required)" : "Not done", i.note);
+        const m = t.moveOut;
+        if (m) {
+          if (m.noticeDate) add("Move-out", "Notice received", m.noticeDate, "Done", m.reason);
+          add("Move-out", "Planned move-out", m.plannedDate, m.status === "COMPLETED" ? "Completed" : m.status === "CANCELLED" ? "Cancelled" : "In progress", m.cancelledReason ?? (m.noticeDate ? null : m.reason));
+          if (m.inspectionNotes) add("Move-out", "Room inspection", m.inspectedAt, "Done", m.inspectionNotes);
+          if (m.vacancyApprovedAt) add("Move-out", "Vacancy approved", m.vacancyApprovedAt, "Done", [m.outstandingAtCloseCentavos ? `₱${(m.outstandingAtCloseCentavos / 100).toFixed(2)} still owed` : null, m.outstandingNote].filter(Boolean).join(" · "));
+        }
+        if (t.moveOutDate) add("Move-out", "Moved out", t.moveOutDate, "Done");
+      }
+      return {
+        key, title,
+        columns: [
+          { key: "tenant", label: "Tenant", kind: "text", width: 22 }, { key: "unit", label: "Property – unit", kind: "text", width: 26 }, { key: "stage", label: "Stage", kind: "text", width: 20 },
+          { key: "item", label: "Item", kind: "text", width: 40 }, { key: "date", label: "Date", kind: "date" }, { key: "status", label: "Status", kind: "text", width: 20 }, { key: "details", label: "Details", kind: "text", width: 44 },
+        ],
+        rows,
+      };
+    }
+    case "household": {
+      const rows = await prisma.occupant.findMany({
+        where: { accountId, tenant: { ...one, ...livedIn } },
+        include: { tenant: { include: { unit: { include: { property: true } } } } },
+        orderBy: [{ tenant: { name: "asc" } }, { isPrimary: "desc" }, { createdAt: "asc" }],
+      });
+      return {
+        key, title,
+        columns: [
+          { key: "tenant", label: "Tenant", kind: "text", width: 22 }, { key: "unit", label: "Property – unit", kind: "text", width: 26 }, { key: "name", label: "Name", kind: "text", width: 24 },
+          { key: "relationship", label: "Relationship", kind: "text", width: 18 }, { key: "phone", label: "Phone", kind: "text", width: 16 }, { key: "email", label: "Email", kind: "text", width: 24 },
+          { key: "movedIn", label: "Moved in", kind: "date" }, { key: "movedOut", label: "Moved out", kind: "date" },
+        ],
+        rows: rows.map((o) => ({ tenant: o.tenant.name, unit: unitLabel(o.tenant.unit), name: o.name, relationship: o.isPrimary ? "Tenant" : o.relationship, phone: o.phone, email: o.email, movedIn: manilaDate(o.movedInOn), movedOut: manilaDate(o.movedOutOn) })),
+      };
+    }
+    case "readings": {
+      // Readings belong to the room: a tenant's are the ones taken while they lived there.
+      const t = tenantId ? await prisma.tenant.findFirst({ where: { id: tenantId, unit: { property: { accountId } } }, select: { unitId: true, moveInDate: true, moveOutDate: true } }) : null;
+      if (tenantId && !t) throw new Error("Tenant not found");
+      const day = (d: Date) => new Date(`${manilaDate(d)}T00:00:00Z`);
+      const where = {
+        accountId, status: "ACTIVE",
+        AND: [
+          ...(t ? [{ unitId: t.unitId, readingDate: { gte: day(t.moveInDate), ...(t.moveOutDate ? { lte: day(t.moveOutDate) } : {}) } }] : []),
+          // Reading dates are stored as calendar days.
+          ...(b ? [{ readingDate: { gte: day(b.from), lt: day(b.to) } }] : []),
+        ],
+      };
+      const unit = { unit: { include: { property: true } } } as const;
+      const [electric, water, profiles] = await Promise.all([
+        prisma.electricReading.findMany({ where, include: { ...unit, charge: true }, orderBy: { readingDate: "asc" } }),
+        prisma.meterReading.findMany({ where, include: unit, orderBy: { readingDate: "asc" } }),
+        prisma.billingProfile.findMany({ where: { accountId }, select: { propertyId: true, electricUnitLabel: true, meterUnitLabel: true } }),
+      ]);
+      const labels = new Map(profiles.map((p) => [p.propertyId, p]));
+      const rows: Row[] = [
+        ...electric.map((e) => ({
+          date: manilaDate(e.readingDate), utility: "Electricity", unit: unitLabel(e.unit), meter: e.meterId, previous: e.usage == null ? null : Number(e.value.minus(e.usage)), present: Number(e.value),
+          usage: e.usage == null ? null : Number(e.usage), measure: labels.get(e.propertyId)?.electricUnitLabel ?? "kWh", rate: e.charge?.rate == null ? null : Number(e.charge.rate),
+          amount: e.charge?.status === "APPROVED" ? pesos(e.charge.amountCentavos) : null, note: e.charge?.decisionNote ?? e.notes,
+        })),
+        ...water.map((m) => ({
+          date: manilaDate(m.readingDate), utility: "Water", unit: unitLabel(m.unit), meter: m.meterId, previous: m.previousValue != null ? Number(m.previousValue) : m.usage == null ? null : Number(m.value.minus(m.usage)), present: Number(m.value),
+          usage: m.usage == null ? null : Number(m.usage), measure: labels.get(m.propertyId)?.meterUnitLabel ?? "m³", rate: pesos(m.rateCentavos),
+          amount: m.usage != null && m.rateCentavos != null && !m.billingNote ? pesos(waterCharge(m.usage.mul(1000).toNumber(), m.rateCentavos)) : null, note: m.billingNote ?? m.notes,
+        })),
+      ].sort((x, y) => String(x.date).localeCompare(String(y.date)));
+      return {
+        key, title,
+        columns: [
+          { key: "date", label: "Reading date", kind: "date" }, { key: "utility", label: "Utility", kind: "text" }, { key: "unit", label: "Property – unit", kind: "text", width: 26 }, { key: "meter", label: "Meter", kind: "text" },
+          { key: "previous", label: "Previous", kind: "number" }, { key: "present", label: "Present", kind: "number" }, { key: "usage", label: "Usage", kind: "number" }, { key: "measure", label: "Unit of measure", kind: "text" },
+          { key: "rate", label: "Rate (₱ per unit)", kind: "number" }, { key: "amount", label: "Amount billed (₱)", kind: "pesos", width: 18 }, { key: "note", label: "Notes", kind: "text", width: 34 },
+        ],
+        rows,
+      };
+    }
+    case "documents": {
+      const rows = await prisma.invoice.findMany({ where: { accountId, ...mine, ...(dateIn ? { createdAt: dateIn } : {}) }, include: { tenant: { include: { unit: { include: { property: true } } } } }, orderBy: { createdAt: "asc" } });
+      return {
+        key, title,
+        columns: [
+          { key: "created", label: "Created", kind: "date" }, { key: "number", label: "Number", kind: "text", width: 16 }, { key: "type", label: "Type", kind: "text" }, { key: "month", label: "Bill month", kind: "text" },
+          { key: "tenant", label: "Tenant", kind: "text", width: 22 }, { key: "unit", label: "Property – unit", kind: "text", width: 26 }, { key: "items", label: "Items", kind: "text", width: 46 },
+          { key: "amount", label: "Amount (₱)", kind: "pesos" }, { key: "due", label: "Due date", kind: "date" }, { key: "sent", label: "Emailed", kind: "date" },
+        ],
+        rows: rows.map((i) => ({
+          created: manilaDate(i.createdAt), number: i.number, type: i.type === "receipt" ? "Receipt" : "Invoice", month: i.month, tenant: i.tenant.name, unit: unitLabel(i.tenant.unit),
+          items: (Array.isArray(i.items) ? (i.items as { label: string; amount: number }[]) : []).map((x) => `${x.label}: ${Number(x.amount).toFixed(2)}`).join(", "),
+          amount: i.total, due: manilaDate(i.dueDate), sent: manilaDate(i.sentAt),
         })),
       };
     }
