@@ -11,6 +11,7 @@ import { BillingError } from "@/lib/collections/errors";
 import { today } from "@/lib/operations/common";
 import { FUND_LABEL } from "@/lib/operations/deposits";
 import { moveOutDates, moveOutView } from "@/lib/operations/moveout";
+import { ContractPanel } from "../../contract-panel";
 import { ChecklistCard } from "../../checklist-card";
 import { BackLink } from "@/components/back-link";
 
@@ -43,6 +44,10 @@ export default async function MoveOutPage({ params }: { params: Promise<{ id: st
           Steps follow a general move-out flow; edit the move-out checklist template to match your own procedure.
         </p>
       </div>
+
+      <Section title="Move-out contract">
+        <ContractPanel stage="MOVE_OUT" accountId={actor.accountId} tenantId={v.tenant.id} unitNumber={v.tenant.unit.unitNumber} canUpload={mo.status !== "CANCELLED"} />
+      </Section>
 
       <Section title="1. Checklist">
         {v.checklist ? <ChecklistCard checklist={v.checklist} /> : <p className="text-sm text-th-muted">No checklist.</p>}

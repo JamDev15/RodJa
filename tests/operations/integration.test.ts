@@ -308,6 +308,21 @@ function run() {
       assert.ok(!exp.some((t) => t.id === t1.id), "a renewed term isn't 'ending'");
     });
 
+    test("lease files accept Word; macros and unknown files are refused; payment proofs still refuse Word", async () => {
+      const { default: JSZip } = await import("jszip");
+      const make = async (macro = false) => {
+        const zip = new JSZip();
+        zip.file("word/document.xml", "<w:document/>");
+        if (macro) zip.file("word/vbaProject.bin", "x");
+        return new File([new Uint8Array(await zip.generateAsync({ type: "nodebuffer" }))], "lease.docx");
+      };
+      const doc = await m.leases.uploadLeaseDocument(admin, { tenantId: tenants.a, kind: "OTHER", file: await make() });
+      const stored = await m.prisma.storedFile.findUniqueOrThrow({ where: { id: doc.fileId } });
+      assert.match(stored.mimeType, /wordprocessingml/);
+      await assert.rejects(m.leases.uploadLeaseDocument(admin, { tenantId: tenants.a, kind: "OTHER", file: await make(true) }), /Unsupported/);
+      await assert.rejects(m.files.readUpload(await make()), /Unsupported/);
+    });
+
     test("print → sign → upload: tenants upload only signed copies of their own lease; files stay private", async () => {
       const own = await m.leases.uploadLeaseDocument(admin, { tenantId: tenants.a, kind: "OWNER_LEASE", file: pdf() });
       await assert.rejects(m.leases.uploadLeaseDocument(tenantActor("a"), { kind: "OWNER_LEASE", file: pdf() }), /access/i);

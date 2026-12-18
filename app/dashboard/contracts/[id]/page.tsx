@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { signUrl } from "@/lib/contracts";
+import { wordContractNotes } from "@/lib/contract-files";
 import { ContractEditor } from "../contract-editor";
 import { loadTenantOptions } from "../tenant-options";
 import { ContractStatusBadge } from "../status-badge";
@@ -50,6 +51,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
         <PdfDraft
           ownerName={contract.account.ownerName}
           tenantName={contract.tenant.name}
+          wordNotes={wordContractNotes(contract.body)}
           initial={{
             id: contract.id,
             title: contract.title,
@@ -135,7 +137,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
         {contract.kind === "pdf" ? (
           <>
             <p className="text-sm text-th-muted">
-              Uploaded PDF, {contract.pageCount} page{contract.pageCount === 1 ? "" : "s"} · signatures on {contract.signEveryPage ? "every page" : "the last page"}
+              {wordContractNotes(contract.body) ? "Converted from Word" : "Uploaded PDF"}, {contract.pageCount} page{contract.pageCount === 1 ? "" : "s"} · signatures on {contract.signEveryPage ? "every page" : "the last page"}
               {contract.tenantPagesSigned ? ` · tenant signed ${contract.tenantPagesSigned} page${contract.tenantPagesSigned === 1 ? "" : "s"} one by one` : ""}
             </p>
             <div className="max-h-[70vh] overflow-y-auto rounded-xl bg-th-raised p-3">

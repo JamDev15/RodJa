@@ -2,6 +2,7 @@ import { ActionForm } from "@/components/collections/action-form";
 import { FileLink } from "@/components/collections/bits";
 import { Card } from "@/components/operations/bits";
 import { UploadForm } from "@/components/operations/upload-form";
+import { DOCUMENT_ACCEPT, DOCUMENT_HINT } from "@/lib/contract-files";
 
 interface Checklist {
   id: string;
@@ -39,7 +40,7 @@ export function ChecklistCard({ checklist }: { checklist: Checklist }) {
                 {i.required && <span className="ml-1 text-xs text-th-danger">required</span>}
               </p>
               {i.note && <p className="text-xs text-th-muted">{i.note}</p>}
-              {i.photoFileId && <FileLink id={i.photoFileId} label="Photo" />}
+              {i.photoFileId && <FileLink id={i.photoFileId} label="Open file" />}
             </div>
             {!completed && (
               <div className="flex flex-wrap gap-2">
@@ -50,7 +51,7 @@ export function ChecklistCard({ checklist }: { checklist: Checklist }) {
                   variant={i.done ? "outline" : "success"}
                 />
                 <ActionForm url={`/api/operations/checklist-items/${i.id}`} body={{ done: i.done }} toggleLabel="Note" submitLabel="Save note" fields={[{ name: "note", label: "Note", type: "text", defaultValue: i.note ?? "" }]} />
-                <UploadForm url={`/api/operations/checklist-items/${i.id}`} toggleLabel="Photo" fileLabel="Photo" accept="image/jpeg,image/png,image/webp" submitLabel="Upload" />
+                <UploadForm url={`/api/operations/checklist-items/${i.id}`} toggleLabel={i.photoFileId ? "Replace file" : "Upload file"} fileLabel="Photo, PDF or Word file" accept={DOCUMENT_ACCEPT} fileHint={DOCUMENT_HINT} maxMb={4} submitLabel="Upload" successMessage="File saved privately" />
               </div>
             )}
           </li>

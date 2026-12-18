@@ -24,13 +24,13 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
         <BackLink href="/dashboard/contracts" />
         <div>
           <h1 className="text-2xl font-bold text-th-ink">New contract</h1>
-          <p className="text-th-muted text-sm">Write it here from a lease template, or upload your own PDF.</p>
+          <p className="text-th-muted text-sm">Write it here from a lease template, or upload your own PDF or Word file.</p>
         </div>
       </div>
       <nav className="inline-flex rounded-lg border border-th-line bg-th-surface p-1 text-sm" aria-label="How to create the contract">
         {[
           { href: `/dashboard/contracts/new${tenantId ? `?tenantId=${tenantId}` : ""}`, label: "Write it here", icon: PenLine, on: !upload },
-          { href: `/dashboard/contracts/new?mode=upload${tenantId ? `&tenantId=${tenantId}` : ""}`, label: "Upload PDF", icon: FileUp, on: upload },
+          { href: `/dashboard/contracts/new?mode=upload${tenantId ? `&tenantId=${tenantId}` : ""}`, label: "Upload PDF or Word", icon: FileUp, on: upload },
         ].map((t) => (
           <Link key={t.label} href={t.href} aria-current={t.on ? "page" : undefined}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium ${t.on ? "bg-th-brand text-th-on-brand" : "text-th-muted hover:text-th-ink"}`}>

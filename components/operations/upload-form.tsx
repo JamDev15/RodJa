@@ -21,6 +21,7 @@ interface Props {
   fileHint?: string;
   fileRequired?: boolean;
   accept?: string;
+  maxMb?: number;
   submitLabel: string;
   toggleLabel?: string;
   successMessage?: string;
@@ -34,7 +35,7 @@ interface Props {
  * messages with an optional attachment. The server checks the file's
  * content and size; this only gives quick feedback.
  */
-export function UploadForm({ url, hidden, fields = [], fileLabel = "File", fileHint = "JPG, PNG, WEBP or PDF, up to 5 MB. Kept private.", fileRequired = true, accept = "image/jpeg,image/png,image/webp,application/pdf", submitLabel, toggleLabel, successMessage, className, redirectTo }: Props) {
+export function UploadForm({ url, hidden, fields = [], fileLabel = "File", fileHint = "JPG, PNG, WEBP or PDF, up to 5 MB. Kept private.", fileRequired = true, accept = "image/jpeg,image/png,image/webp,application/pdf", maxMb = 5, submitLabel, toggleLabel, successMessage, className, redirectTo }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(!toggleLabel);
   const [busy, setBusy] = useState(false);
@@ -47,7 +48,7 @@ export function UploadForm({ url, hidden, fields = [], fileLabel = "File", fileH
     const form = new FormData(formEl);
     for (const [k, v] of Object.entries(hidden ?? {})) form.set(k, v);
     const file = form.get("file");
-    if (file instanceof File && file.size > 5 * 1024 * 1024) return setError("File is too large (max 5 MB)");
+    if (file instanceof File && file.size > maxMb * 1024 * 1024) return setError(`File is too large (max ${maxMb} MB)`);
     if (fileRequired && (!(file instanceof File) || file.size === 0)) return setError("Please attach a file");
     for (const f of fields) if (f.required && !String(form.get(f.name) ?? "").trim()) return setError(`${f.label} is required`);
     setBusy(true);

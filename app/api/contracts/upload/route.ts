@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { currentActor } from "@/lib/collections/actor";
 import { BillingError } from "@/lib/collections/errors";
-import { readUpload, storeFile } from "@/lib/collections/files";
+import { DOCX_MIME, readUpload, storeFile } from "@/lib/collections/files";
 import { ContractPdfError, inspectContractPdf, MAX_CONTRACT_PDF_BYTES } from "@/lib/contract-pdf";
 import { newSignToken } from "@/lib/contracts";
+import { WORD_CONTRACT_PREFIX } from "@/lib/contract-files";
 import { contractCreateSchema, formatZodError } from "@/lib/validations";
+import { wordToPdf } from "@/lib/word-to-pdf";
 
 const pdfContractSchema = contractCreateSchema.omit({ body: true });
 
-/** Creates a draft contract from an uploaded PDF (multipart form). Owner/staff only. */
+/** Creates a draft contract from an uploaded PDF or Word file (multipart form). Word files are converted to PDF, and that PDF is what gets signed. Owner/staff only. */
 export async function POST(req: Request) {
   const actor = await currentActor();
   if (!actor || actor.kind !== "ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -38,13 +41,22 @@ export async function POST(req: Request) {
   if (!tenant) return NextResponse.json({ error: "Tenant not found" }, { status: 404 });
 
   const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: "Please choose a PDF file." }, { status: 400 });
-  if (file.size > MAX_CONTRACT_PDF_BYTES) return NextResponse.json({ error: "The PDF is larger than 4 MB. Compress it (or remove scanned photos) and try again." }, { status: 413 });
+  if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: "Please choose a PDF or Word file." }, { status: 400 });
+  if (file.size > MAX_CONTRACT_PDF_BYTES) return NextResponse.json({ error: "The file is larger than 4 MB. Compress it (or remove scanned photos) and try again." }, { status: 413 });
 
   try {
-    const upload = await readUpload(file);
-    if (upload.kind.mime !== "application/pdf") {
-      return NextResponse.json({ error: "Only PDF files for now. For a Word file, use File › Save As › PDF first." }, { status: 400 });
+    let upload = await readUpload(file, { word: true });
+    const original = upload.name;
+    let notes: string[] | null = null;
+    if (upload.kind.mime === DOCX_MIME) {
+      const converted = await wordToPdf(upload.bytes);
+      const bytes = Buffer.from(converted.pdf);
+      notes = converted.notes;
+      upload = { bytes, kind: { mime: "application/pdf", ext: "pdf" }, sha256: crypto.createHash("sha256").update(bytes).digest("hex"), name: original.replace(/\.docx$/i, "") + ".pdf" };
+    } else if (upload.kind.ext === "doc") {
+      return NextResponse.json({ error: "This is the older Word format (.doc). In Word, use File › Save As and choose .docx or PDF, then upload that." }, { status: 400 });
+    } else if (upload.kind.mime !== "application/pdf") {
+      return NextResponse.json({ error: "Please upload the contract as a PDF or Word (.docx) file." }, { status: 400 });
     }
     const { pageCount } = await inspectContractPdf(upload.bytes);
     const stored = await storeFile(
@@ -58,7 +70,9 @@ export async function POST(req: Request) {
         status: "draft",
         signToken: newSignToken(),
         kind: "pdf",
-        body: `Uploaded PDF: ${stored.fileName} (${pageCount} page${pageCount === 1 ? "" : "s"})`,
+        body: notes
+          ? [`${WORD_CONTRACT_PREFIX}${original} (${pageCount} page${pageCount === 1 ? "" : "s"})`, ...notes].join("\n")
+          : `Uploaded PDF: ${stored.fileName} (${pageCount} page${pageCount === 1 ? "" : "s"})`,
         sourceFileId: stored.id,
         sourceSha256: stored.sha256,
         pageCount,
