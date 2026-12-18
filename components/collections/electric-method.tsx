@@ -13,7 +13,7 @@ const selectClass = "h-10 w-full rounded-lg border border-th-line bg-th-surface 
  *    room's reading) or tenants pay their own bill and upload the receipt.
  * Saved to the property's billing profile.
  */
-export function ElectricMethodPicker({ propertyId, provider, method }: { propertyId: string; provider: string; method: ElectricMethod }) {
+export function ElectricMethodPicker({ propertyId, provider, method, perRoom = false }: { propertyId: string; provider: string; method: ElectricMethod; perRoom?: boolean }) {
   const router = useRouter();
   const listed = isListedProvider(provider);
   const [choice, setChoice] = useState(listed ? ELECTRIC_PROVIDERS.find((p) => p.name.toLowerCase() === provider.toLowerCase())!.name : OTHER_PROVIDER);
@@ -91,12 +91,14 @@ export function ElectricMethodPicker({ propertyId, provider, method }: { propert
             save({ vecoEnabled: next === "OWN_BILL" }, next === "OWN_BILL" ? `Tenants pay their own ${name} bill` : "You collect electricity from tenants");
           }}
         >
-          <option value="COLLECT">I collect from tenants (split the main bill by reading)</option>
+          <option value="COLLECT">I collect from tenants ({perRoom ? "each room's reading × rate" : "split the main bill by reading"})</option>
           <option value="OWN_BILL">Tenants pay their own {name} bill</option>
         </select>
         <p className="text-xs text-th-muted">
           {method === "COLLECT"
-            ? `You pay ${name}. Enter the bill and kWh, then each room's old and new reading; each room pays its share.`
+            ? perRoom
+              ? `You pay ${name}. Enter each room's readings and rate; each room pays its consumption × rate.`
+              : `You pay ${name}. Enter the bill and kWh, then each room's old and new reading; each room pays its share.`
             : `Each room has its own ${name} account. Tenants pay it themselves and upload the receipt in the tenant portal.`}
         </p>
       </div>

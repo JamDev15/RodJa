@@ -424,6 +424,7 @@ export async function sendElectricNotice(chargeId: string): Promise<boolean> {
     const tenant = await prisma.tenant.findUnique({ where: { id: c.tenantId }, select: { name: true, email: true } });
     if (!tenant?.email) return false;
     const prev = c.reading.previousReadingId ? await prisma.electricReading.findUnique({ where: { id: c.reading.previousReadingId }, select: { value: true } }) : null;
+    const previous = prev?.value ?? (c.reading.usage == null ? null : c.reading.value.minus(c.reading.usage));
     const { emailLayout, escapeHtml, sendEmail } = await import("@/lib/email");
     const { formatCentavos } = await import("./money");
     const { formatMonth } = await import("./calendar");
@@ -435,7 +436,7 @@ export async function sendElectricNotice(chargeId: string): Promise<boolean> {
       <p>Hi ${escapeHtml(tenant.name)},</p>
       <p>Here is your electricity for <strong>${escapeHtml(formatMonth(month))}</strong>, Room ${escapeHtml(c.reading.unit.unitNumber)} (${escapeHtml(c.reading.unit.property.name)}):</p>
       <table style="width:100%;border-collapse:collapse;font-size:14px;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb">
-        ${prev ? row("Previous reading", prev.value.toString()) : ""}
+        ${previous ? row("Previous reading", previous.toString()) : ""}
         ${row("New reading", c.reading.value.toString())}
         ${row("Used", `${c.usage.toString()} ${escapeHtml(unitLabel)}`)}
         ${c.bill ? row("Rate", `${formatCentavos(c.bill.billAmountCentavos)} ÷ ${c.bill.billKwh.toString()} ${escapeHtml(unitLabel)} = ₱${c.rate?.toString()} per ${escapeHtml(unitLabel)}`) : row("Rate", `₱${c.rate?.toString()} per ${escapeHtml(unitLabel)}`)}
