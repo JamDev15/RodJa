@@ -26,3 +26,14 @@ export function StatementDownloads({ tenantId }: { tenantId: string }) {
     </section>
   );
 }
+
+/** The same downloads as short links, for lists. */
+export function StatementLinks({ tenantId }: { tenantId: string }) {
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+      {[["pdf", "PDF"], ["xlsx", "Excel"], ["zip", "Full backup"]].map(([format, label]) => (
+        <a key={format} href={`/api/tenants/${tenantId}/statement?format=${format}`} download className="font-medium text-th-accent hover:underline">{label}</a>
+      ))}
+    </span>
+  );
+}

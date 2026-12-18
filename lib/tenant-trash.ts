@@ -48,7 +48,8 @@ export async function restoreTenant(actor: Actor | null, tenantId: string) {
 /**
  * Deletes a tenant in the trash for good, with everything that belongs to
  * them: bills, payments, statements, receipts, contracts, invoices, repairs,
- * notices, household and messages. Can't be undone. Owner only.
+ * notices, household and messages. Only a final statement (PDF and Excel) is
+ * kept. Can't be undone. Owner only.
  */
 export async function purgeTenant(actor: Actor | null, tenantId: string) {
   requireAdmin(actor);
@@ -74,8 +75,25 @@ export async function adminPurgeDeleted(ids?: string[]) {
   return { deleted: list.length };
 }
 
-/** Erases one (already deleted) tenant and everything that belongs to them. */
+/**
+ * Erases one (already deleted) tenant and everything that belongs to them,
+ * after saving their final statement of account (lib/tenant-archive.ts). If
+ * the statement can't be saved, nothing is erased.
+ */
 async function eraseTenant(t: { id: string; name: string; unitId: string }) {
+  const { saveFinalStatement } = await import("@/lib/tenant-archive");
+  const saved = await saveFinalStatement(t.id);
+  try {
+    return await eraseRecords(t);
+  } catch (err) {
+    // Still there: don't leave a "deleted tenant" copy behind.
+    const { deleteStoredFile } = await import("@/lib/collections/files");
+    await Promise.all(saved.map((id) => deleteStoredFile(id).catch(() => undefined)));
+    throw err;
+  }
+}
+
+async function eraseRecords(t: { id: string; name: string; unitId: string }) {
   const charges = (await prisma.charge.findMany({ where: { tenantId: t.id }, select: { id: true } })).map((c) => c.id);
   await prisma.$transaction(async (tx) => {
     const db = tx as unknown as typeof prisma;

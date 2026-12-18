@@ -6,6 +6,7 @@ import { matchesTenant, searchWords } from "@/lib/tenant-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
+import { StatementLinks } from "@/components/dashboard/statement-downloads";
 
 export interface TenantRow {
   id: string;
@@ -15,12 +16,14 @@ export interface TenantRow {
   propertyName: string;
   phone: string;
   moveIn: string;
+  /** Set in the Moved out list. */
+  moveOut?: string;
   isActive: boolean;
   lastPayment: { month: string; status: string } | null;
 }
 
 /** Tenants list with an Edit mode: tick tenants, then delete them together (they go to Deleted tenants). */
-export function TenantsTable({ rows: allRows }: { rows: TenantRow[] }) {
+export function TenantsTable({ rows: allRows, movedOut = false }: { rows: TenantRow[]; movedOut?: boolean }) {
   const [q, setQ] = useState("");
   const words = searchWords(q);
   const rows = words.length ? allRows.filter((r) => matchesTenant(words, r)) : allRows;
@@ -40,7 +43,7 @@ export function TenantsTable({ rows: allRows }: { rows: TenantRow[] }) {
 
   async function remove() {
     const names = allRows.filter((r) => picked.has(r.id)).map((r) => r.name);
-    if (!window.confirm(`Delete ${names.length} tenant${names.length > 1 ? "s" : ""}?\n\n${names.join("\n")}\n\nThey move to Deleted tenants (bills, payments and contracts are kept) and can be restored.`)) return;
+    if (!window.confirm(`Delete ${names.length} tenant${names.length > 1 ? "s" : ""}?\n\n${names.join("\n")}\n\nThey move to Deleted (bills, payments and contracts are kept) and can be restored.`)) return;
     setBusy(true);
     try {
       const res = await fetch("/api/tenants/bulk-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...picked] }) });
@@ -83,8 +86,8 @@ export function TenantsTable({ rows: allRows }: { rows: TenantRow[] }) {
               <th className="text-left px-4 py-3 text-th-muted font-medium hidden md:table-cell">Unit</th>
               <th className="text-left px-4 py-3 text-th-muted font-medium hidden lg:table-cell">Phone</th>
               <th className="text-left px-4 py-3 text-th-muted font-medium hidden md:table-cell">Move-in</th>
-              <th className="text-left px-4 py-3 text-th-muted font-medium">Status</th>
-              <th className="text-left px-4 py-3 text-th-muted font-medium">Last Payment</th>
+              <th className="text-left px-4 py-3 text-th-muted font-medium">{movedOut ? "Moved out" : "Status"}</th>
+              <th className="text-left px-4 py-3 text-th-muted font-medium">{movedOut ? "Statement of account" : "Last Payment"}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-th-line">
@@ -113,10 +116,10 @@ export function TenantsTable({ rows: allRows }: { rows: TenantRow[] }) {
                 <td className="px-4 py-3 text-th-muted hidden lg:table-cell">{t.phone}</td>
                 <td className="px-4 py-3 text-th-muted hidden md:table-cell">{t.moveIn}</td>
                 <td className="px-4 py-3">
-                  <Badge variant={t.isActive ? "success" : "secondary"}>{t.isActive ? "Active" : "Past"}</Badge>
+                  {movedOut ? <span className="text-th-muted">{t.moveOut}</span> : <Badge variant={t.isActive ? "success" : "secondary"}>{t.isActive ? "Active" : "Past"}</Badge>}
                 </td>
                 <td className="px-4 py-3 text-th-muted">
-                  {t.lastPayment ? (
+                  {movedOut ? (editing ? null : <StatementLinks tenantId={t.id} />) : t.lastPayment ? (
                     <span className={t.lastPayment.status === "approved" ? "text-th-paid" : t.lastPayment.status === "late" ? "text-th-danger" : "text-th-due"}>{t.lastPayment.month}</span>
                   ) : "—"}
                 </td>

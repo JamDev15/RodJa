@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function DeleteAccountPage() {
   return (
-    <LegalPage title="Delete your TenantHub account" updated="December 9, 2026">
+    <LegalPage title="Delete your TenantHub account" updated="December 19, 2026">
       <p>This page explains how to delete a TenantHub account and its data. It applies to the website and the TenantHub Android app.</p>
 
       <h2>Landlords (property owners)</h2>
@@ -25,7 +25,11 @@ export default function DeleteAccountPage() {
       <h2>Tenants and household members</h2>
       <p>
         Your records are kept by your landlord. Ask your landlord to delete you: they can delete a tenant and then delete them permanently from
-        <strong> Tenants › Deleted tenants</strong>, which removes the tenant&apos;s login, payments, bills, documents and messages.
+        <strong> Tenants › Deleted</strong>, which removes the tenant&apos;s login, payments, bills, documents and messages.
+      </p>
+      <p>
+        Kept: a final statement of account in the landlord&apos;s account (a PDF and an Excel file with the tenant&apos;s contact details, dates, bills,
+        payments and other records at that time), for the landlord&apos;s own records. The landlord can delete it too, or you can ask us at the address below.
       </p>
       <p>
         If you can&apos;t reach your landlord, email <a href={`mailto:${SUPPORT_EMAIL}?subject=Delete%20my%20tenant%20account`}>{SUPPORT_EMAIL}</a>{" "}
