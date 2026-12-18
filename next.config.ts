@@ -33,6 +33,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Read from disk when a Word contract is converted to PDF (lib/word-to-pdf.ts).
+  outputFileTracingIncludes: { "/api/contracts/upload": ["./lib/word-fonts/**/*"] },
   async headers() {
     return [
       {

@@ -21,7 +21,7 @@ export interface PdfDraftValues {
 }
 
 /** A draft made from an uploaded PDF: check the pages, adjust details, then sign & send. */
-export function PdfDraft({ initial, ownerName, tenantName }: { initial: PdfDraftValues; ownerName: string; tenantName: string }) {
+export function PdfDraft({ initial, ownerName, tenantName, wordNotes = null }: { initial: PdfDraftValues; ownerName: string; tenantName: string; wordNotes?: string[] | null }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -70,6 +70,13 @@ export function PdfDraft({ initial, ownerName, tenantName }: { initial: PdfDraft
   const pages = `${v.pageCount} page${v.pageCount === 1 ? "" : "s"}`;
   return (
     <div className="space-y-6">
+      {wordNotes && (
+        <div className="rounded-xl border border-th-due/30 bg-th-due-soft p-4 text-sm text-th-due">
+          <p className="font-semibold">Converted from your Word file. Read every page below before you sign.</p>
+          <p>Spacing and page breaks can differ a little from Word. If something looks wrong, delete this draft and upload a PDF instead.</p>
+          {wordNotes.map((n) => <p key={n}>{n}</p>)}
+        </div>
+      )}
       <div className="rounded-xl border border-th-line bg-th-surface p-5 space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2 sm:col-span-2">
@@ -112,7 +119,7 @@ export function PdfDraft({ initial, ownerName, tenantName }: { initial: PdfDraft
 
       <section className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-semibold text-th-ink">Your PDF ({pages})</h2>
+          <h2 className="font-semibold text-th-ink">{wordNotes ? "Your contract" : "Your PDF"} ({pages})</h2>
           <a href={`/api/contracts/${v.id}/pdf?inline=1`} target="_blank" rel="noreferrer" className="text-sm text-th-accent hover:underline">Open in new tab</a>
         </div>
         <div className="max-h-[70vh] overflow-y-auto rounded-xl bg-th-raised p-3">

@@ -26,7 +26,7 @@ export default async function ContractsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/dashboard/contracts/new?mode=upload" className="inline-flex items-center justify-center gap-2 rounded-lg border border-th-line px-4 py-2 text-sm font-medium text-th-ink hover:bg-th-raised">
-            <FileUp className="h-4 w-4" /> Upload PDF
+            <FileUp className="h-4 w-4" /> Upload PDF or Word
           </Link>
           <Link href="/dashboard/contracts/new" className="inline-flex items-center justify-center gap-2 rounded-lg bg-th-brand px-4 py-2 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover">
             <Plus className="h-4 w-4" /> New contract
@@ -44,7 +44,7 @@ export default async function ContractsPage() {
         <div className="rounded-xl border border-dashed border-th-line p-10 text-center">
           <FileSignature className="mx-auto h-8 w-8 text-th-faint" />
           <p className="mt-3 text-sm text-th-muted">No contracts yet.</p>
-          <p className="text-xs text-th-faint mt-1">Start from a ready-made Philippine residential lease template, or upload your own PDF.</p>
+          <p className="text-xs text-th-faint mt-1">Start from a ready-made Philippine residential lease template, or upload your own PDF or Word file.</p>
           <Link href="/dashboard/contracts/new" className="mt-4 inline-block text-sm text-th-accent hover:text-th-accent">Create your first contract →</Link>
         </div>
       ) : (

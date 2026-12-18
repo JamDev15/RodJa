@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { UploadForm } from "@/components/operations/upload-form";
+import { DOCUMENT_ACCEPT, DOCUMENT_HINT } from "@/lib/contract-files";
 import { DOC_LABEL } from "@/lib/operations/leases";
 import { tenantFeaturesEnabled } from "@/lib/operations/messages";
 
@@ -89,7 +90,7 @@ export default async function TenantDocumentsPage() {
             ))
           )}
           {leaseFeatures && (
-            <UploadForm url="/api/tenant/leases/documents" toggleLabel="Upload your signed lease" fields={[{ name: "title", label: "Title", placeholder: "e.g. Signed lease 2027" }]} fileLabel="Photo or scan of the signed lease" submitLabel="Upload" successMessage="Uploaded — the office will see it" />
+            <UploadForm url="/api/tenant/leases/documents" toggleLabel="Upload your signed lease" fields={[{ name: "title", label: "Title", placeholder: "e.g. Signed lease 2027" }]} fileLabel="Photo, scan, PDF or Word file of the signed lease" accept={DOCUMENT_ACCEPT} fileHint={DOCUMENT_HINT} maxMb={4} submitLabel="Upload" successMessage="Uploaded — the office will see it" />
           )}
         </section>
       )}

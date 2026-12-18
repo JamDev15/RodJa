@@ -19,7 +19,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/files/[id]">) {
     headers: {
       "Content-Type": file.mimeType,
       "Content-Length": String(bytes.byteLength),
-      "Content-Disposition": `inline; filename="${file.fileName.replace(/"/g, "")}"`,
+      "Content-Disposition": `${/word/.test(file.mimeType) ? "attachment" : "inline"}; filename="${file.fileName.replace(/"/g, "")}"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",

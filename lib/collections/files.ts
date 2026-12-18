@@ -30,6 +30,16 @@ export function sniffFileType(bytes: Uint8Array): Kind | null {
   return null;
 }
 
+export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Word files, by content: .docx (a zip holding word/document.xml) or the older .doc. Files with macros are refused. */
+export function sniffWordFile(bytes: Uint8Array): Kind | null {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (b.length > 4 && b.readUInt32BE(0) === 0x504b0304 && b.includes("word/document.xml")) return b.includes("vbaProject.bin") ? null : { mime: DOCX_MIME, ext: "docx" };
+  if (b.length > 8 && b.readUInt32BE(0) === 0xd0cf11e0 && b.includes(Buffer.from("WordDocument", "utf16le"))) return { mime: "application/msword", ext: "doc" };
+  return null;
+}
+
 export type FilePurpose =
   | "PAYMENT_PROOF"
   | "VECO_RECEIPT"
@@ -61,12 +71,12 @@ export interface StoreFileInput {
   file: File;
 }
 
-export async function readUpload(file: File | null | undefined): Promise<{ bytes: Buffer; kind: Kind; sha256: string; name: string }> {
+export async function readUpload(file: File | null | undefined, opts: { word?: boolean } = {}): Promise<{ bytes: Buffer; kind: Kind; sha256: string; name: string }> {
   if (!file || typeof file === "string" || file.size === 0) throw invalid("Please attach a file");
   if (file.size > MAX_UPLOAD_BYTES) throw invalid("File is too large (max 5 MB)");
   const bytes = Buffer.from(await file.arrayBuffer());
-  const kind = sniffFileType(bytes);
-  if (!kind) throw invalid("Unsupported file type — upload a JPG, PNG, WEBP or PDF");
+  const kind = sniffFileType(bytes) ?? (opts.word ? sniffWordFile(bytes) : null);
+  if (!kind) throw invalid(`Unsupported file type — upload a JPG, PNG, WEBP${opts.word ? ", PDF or Word file (no macros)" : " or PDF"}`);
   const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
   const name = (file.name || `upload.${kind.ext}`).replace(/[^\w.\- ]+/g, "_").slice(0, 120);
   return { bytes, kind, sha256, name };

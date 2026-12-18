@@ -98,7 +98,7 @@ export async function uploadLeaseDocument(actor: Actor, input: { tenantId?: stri
   }
   const leaseTermId = typeof input.leaseTermId === "string" && input.leaseTermId ? input.leaseTermId : null;
   if (leaseTermId && !(await prisma.leaseTerm.findFirst({ where: { id: leaseTermId, tenantId: tenant.id } }))) throw notFound("Lease term not found");
-  const upload = await readUpload(input.file);
+  const upload = await readUpload(input.file, { word: true });
   const stored = await storeFile({ actor, accountId: tenant.unit.property.accountId, propertyId: tenant.unit.propertyId, tenantId: tenant.id, purpose: "LEASE_DOCUMENT", file: input.file! }, upload);
   return inTransaction(async (tx) => {
     const doc = await tx.leaseDocument.create({

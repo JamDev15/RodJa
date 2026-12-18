@@ -156,7 +156,7 @@ export async function addItem(actor: Actor, checklistId: string, input: { label?
 
 export async function attachItemPhoto(actor: Actor, itemId: string, file: File | null) {
   const { item, tenant } = await adminItem(actor, itemId);
-  const upload = await readUpload(file);
+  const upload = await readUpload(file, { word: true });
   const stored = await storeFile({ actor, accountId: item.checklist.accountId, propertyId: tenant.unit.propertyId, tenantId: tenant.id, purpose: "CHECKLIST_PHOTO", file: file! }, upload);
   return prisma.tenancyChecklistItem.update({ where: { id: item.id }, data: { photoFileId: stored.id } });
 }

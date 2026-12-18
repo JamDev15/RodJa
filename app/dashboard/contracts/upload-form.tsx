@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { defaultContractTitle } from "@/lib/contract-template";
+import { CONTRACT_FILE_ACCEPT } from "@/lib/contract-files";
 import type { TenantOption } from "./contract-editor";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -22,13 +23,13 @@ function addYear(iso: string): string {
 }
 
 function checkFile(f: File): string | null {
-  const isPdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
-  if (!isPdf) {
-    return /\.(docx?|odt|rtf|pages)$/i.test(f.name)
-      ? "Word files aren't supported yet. In Word or Google Docs use File › Save As (or Download) › PDF, then upload the PDF."
-      : "Please choose a PDF file.";
+  const ok = f.type === "application/pdf" || /\.(pdf|docx)$/i.test(f.name);
+  if (!ok) {
+    return /\.(doc|odt|rtf|pages)$/i.test(f.name)
+      ? "Save this file as .docx or PDF first (File › Save As, or Download), then upload that."
+      : "Please choose a PDF or Word (.docx) file.";
   }
-  if (f.size > MAX_BYTES) return "The PDF is larger than 4 MB. Compress it (or remove scanned photos) and try again.";
+  if (f.size > MAX_BYTES) return "The file is larger than 4 MB. Compress it (or remove scanned photos) and try again.";
   return null;
 }
 
@@ -71,13 +72,13 @@ export function UploadContractForm({ tenants, preselectTenantId }: { tenants: Te
     const problem = checkFile(f);
     if (problem) return toast({ title: problem, variant: "destructive" });
     setFile(f);
-    if (!v.title.trim()) setV((cur) => ({ ...cur, title: f.name.replace(/\.pdf$/i, "").slice(0, 200) }));
+    if (!v.title.trim()) setV((cur) => ({ ...cur, title: f.name.replace(/\.(pdf|docx)$/i, "").slice(0, 200) }));
   }
 
   async function upload() {
     if (!v.tenantId) return toast({ title: "Choose a tenant first", variant: "destructive" });
     if (!v.title.trim()) return toast({ title: "Give the contract a title", variant: "destructive" });
-    if (!file) return toast({ title: "Add the PDF first", variant: "destructive" });
+    if (!file) return toast({ title: "Add the file first", variant: "destructive" });
     setBusy(true);
     try {
       const fd = new FormData();
@@ -91,11 +92,11 @@ export function UploadContractForm({ tenants, preselectTenantId }: { tenants: Te
       fd.set("file", file);
       const res = await fetch("/api/contracts/upload", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? (res.status === 413 ? "The PDF is too large (max 4 MB)." : "Couldn't upload the PDF"));
-      toast({ title: "PDF uploaded", description: "Check the pages, then sign and send it.", variant: "success" });
+      if (!res.ok) throw new Error(data.error ?? (res.status === 413 ? "The file is too large (max 4 MB)." : "Couldn't upload the file"));
+      toast({ title: "Contract uploaded", description: "Check the pages, then sign and send it.", variant: "success" });
       router.push(`/dashboard/contracts/${data.id}`);
     } catch (err) {
-      toast({ title: err instanceof Error ? err.message : "Couldn't upload the PDF", variant: "destructive" });
+      toast({ title: err instanceof Error ? err.message : "Couldn't upload the file", variant: "destructive" });
       setBusy(false);
     }
   }
@@ -105,7 +106,7 @@ export function UploadContractForm({ tenants, preselectTenantId }: { tenants: Te
       <div
         role="button"
         tabIndex={0}
-        aria-label="Choose or drop a PDF"
+        aria-label="Choose or drop a PDF or Word file"
         onClick={() => input.current?.click()}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && input.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -115,7 +116,7 @@ export function UploadContractForm({ tenants, preselectTenantId }: { tenants: Te
           dragging ? "border-th-accent bg-th-brand-soft" : "border-th-line hover:bg-th-raised"
         }`}
       >
-        <input ref={input} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
+        <input ref={input} type="file" accept={CONTRACT_FILE_ACCEPT} className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
         {file ? (
           <div className="flex items-center gap-3 text-left">
             <FileText className="h-8 w-8 shrink-0 text-th-accent" />
@@ -128,8 +129,8 @@ export function UploadContractForm({ tenants, preselectTenantId }: { tenants: Te
         ) : (
           <>
             <Upload className="h-8 w-8 text-th-muted" />
-            <p className="font-medium text-th-ink">Drag your contract PDF here, or click to choose it</p>
-            <p className="text-xs text-th-muted">PDF up to 4 MB. Word file? Save it as PDF first.</p>
+            <p className="font-medium text-th-ink">Drag your contract here (PDF or Word), or click to choose it</p>
+            <p className="text-xs text-th-muted">PDF or Word (.docx), up to 4 MB. Word files are turned into a PDF for signing.</p>
           </>
         )}
       </div>
@@ -168,7 +169,7 @@ export function UploadContractForm({ tenants, preselectTenantId }: { tenants: Te
           <Input id="u-dep" type="number" min={0} value={v.deposit} onChange={(e) => setV({ ...v, deposit: e.target.value })} />
         </div>
       </div>
-      <p className="text-xs text-th-faint">Term, rent and deposit are for your records and the contract list; the PDF itself is what gets signed.</p>
+      <p className="text-xs text-th-faint">Term, rent and deposit are for your records and the contract list; the file itself is what gets signed.</p>
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-th-ink">Where do signatures go?</legend>

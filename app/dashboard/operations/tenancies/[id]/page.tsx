@@ -14,6 +14,8 @@ import { adminTenant, today, toDateOnly } from "@/lib/operations/common";
 import { depositSummary, FUND_LABEL, type Fund } from "@/lib/operations/deposits";
 import { DOC_LABEL, leaseView } from "@/lib/operations/leases";
 import { householdAdminView, MAX_OCCUPANTS } from "@/lib/operations/occupants";
+import { DOCUMENT_ACCEPT, DOCUMENT_HINT } from "@/lib/contract-files";
+import { ContractPanel } from "../../contract-panel";
 import { ChecklistCard } from "../../checklist-card";
 import { BackLink } from "@/components/back-link";
 
@@ -135,6 +137,11 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
         <p className="text-xs text-th-faint">IDs and photos are private: only the office can open them. Tenants see names only; caretakers see nothing here.</p>
       </Section>
 
+      {/* Contract to sign */}
+      <Section title="Move-in contract">
+        <ContractPanel stage="MOVE_IN" accountId={actor.accountId} tenantId={tenant.id} unitNumber={tenant.unit.unitNumber} />
+      </Section>
+
       {/* Move-in */}
       <Section title="Move-in checklist">
         {moveIn ? (
@@ -213,13 +220,16 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
             toggleLabel="Upload a lease file"
             submitLabel="Upload"
             successMessage="Saved — the tenant can see it in their documents"
+            accept={DOCUMENT_ACCEPT}
+            fileHint={DOCUMENT_HINT}
+            maxMb={4}
             fields={[
               { name: "kind", label: "What is it", type: "select", options: [{ value: "OWNER_LEASE", label: "Lease from the owner (to print and sign)" }, { value: "SIGNED_COPY", label: "Signed copy" }, { value: "OTHER", label: "Other" }] },
               { name: "title", label: "Title", placeholder: "e.g. Lease 2027" },
               ...(lease.terms.length ? [{ name: "leaseTermId", label: "For which term", type: "select" as const, options: [{ value: "", label: "—" }, ...lease.terms.map((t) => ({ value: t.id, label: `${fromDbDate(t.startDate)} – ${t.endDate ? fromDbDate(t.endDate) : "open"}` }))] }] : []),
             ]}
           />
-          <p className="text-xs text-th-faint">Lease files are shown to this tenant in their portal. No e-signature or legal-compliance claim is made for uploaded documents.</p>
+          <p className="text-xs text-th-faint">Lease files are for keeping and are shown to this tenant in their portal. To get a signature online, use Move-in contract above.</p>
         </div>
       </Section>
 
