@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
+import type { PayKind } from "@/lib/payment-bills";
 import { CheckCircle, XCircle, Eye, FileText } from "lucide-react";
 
 const isPdf = (u: string) => /\.pdf($|\?)|[?&]pdf\b/i.test(u);
@@ -15,14 +16,19 @@ interface Props {
   proofUrl: string | null;
   tenantName: string;
   amount: number;
+  lines: { kind: PayKind; label: string; amount: number }[];
 }
 
-export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount }: Props) {
+export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount, lines }: Props) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [showReject, setShowReject] = useState(false);
   const [broken, setBroken] = useState(false);
+  const [chosen, setChosen] = useState<PayKind[]>(lines.map((l) => l.kind));
+  const picked = lines.filter((l) => chosen.includes(l.kind));
+  const pickedTotal = picked.reduce((s, l) => s + l.amount, 0);
+  const some = picked.length > 0 && picked.length < lines.length;
 
   async function handleAction(action: "approve" | "reject") {
     setLoading(true);
@@ -30,7 +36,7 @@ export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount }
       const res = await fetch(`/api/payments/${paymentId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, rejectedReason: rejectReason }),
+        body: JSON.stringify({ action, rejectedReason: rejectReason, ...(some ? { kinds: chosen } : {}) }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -42,7 +48,8 @@ export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount }
         throw new Error("Failed");
       }
       toast({
-        title: action === "approve" ? "Payment approved!" : "Payment rejected",
+        title: `${some ? picked.map((l) => l.label).join(", ") : "Payment"} ${action === "approve" ? "approved" : "rejected"}`,
+        description: some ? "The other bills are still waiting for your decision." : undefined,
         variant: action === "approve" ? "success" : "destructive",
       });
       setOpen(false);
@@ -74,6 +81,25 @@ export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount }
             <span className="text-th-muted">Amount:</span>
             <span className="text-th-ink font-bold text-lg">{formatCurrency(amount)}</span>
           </div>
+
+          {lines.length > 1 && (
+            <fieldset className="space-y-2 rounded-lg border border-th-line p-3">
+              <legend className="px-1 text-sm font-medium text-th-ink">Bills in this payment</legend>
+              {lines.map((l) => (
+                <label key={l.kind} className="flex items-center gap-2 text-sm text-th-ink">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={chosen.includes(l.kind)}
+                    onChange={(e) => setChosen((c) => (e.target.checked ? [...c, l.kind] : c.filter((k) => k !== l.kind)))}
+                  />
+                  <span className="flex-1">{l.label}</span>
+                  <span className="tabular-nums">{formatCurrency(l.amount)}</span>
+                </label>
+              ))}
+              <p className="text-xs text-th-muted">Approve or Reject applies to the ticked bills. Unticked bills stay waiting, so you can decide them separately.</p>
+            </fieldset>
+          )}
 
           {proofUrl && isPdf(proofUrl) ? (
             <a href={proofUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-lg border border-th-line bg-th-surface p-6 text-sm font-medium text-th-accent hover:underline">
@@ -120,15 +146,15 @@ export function ApprovePaymentButton({ paymentId, proofUrl, tenantName, amount }
                   className="flex-1"
                   variant="success"
                   onClick={() => handleAction("approve")}
-                  disabled={loading}
+                  disabled={loading || picked.length === 0}
                 >
                   <CheckCircle className="h-4 w-4 mr-1" />
-                  Approve
+                  {some ? `Approve ${formatCurrency(pickedTotal)}` : "Approve"}
                 </Button>
                 <Button
                   variant="destructive"
                   onClick={() => setShowReject(true)}
-                  disabled={loading}
+                  disabled={loading || picked.length === 0}
                 >
                   <XCircle className="h-4 w-4 mr-1" />
                   Reject

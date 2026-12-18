@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { ApprovePaymentButton } from "./approve-button";
 import Link from "next/link";
+import { paymentLines } from "@/lib/payment-bills";
 import { matchesTenant, searchWords } from "@/lib/tenant-search";
 
 export default async function PaymentsPage({
@@ -134,7 +135,7 @@ export default async function PaymentsPage({
                   {p.tenant.unit.property.name} – {p.tenant.unit.unitNumber}
                 </td>
                 <td className="px-4 py-3 text-th-muted">{p.month}</td>
-                <td className="px-4 py-3 text-th-ink font-medium">{formatCurrency(p.amount)}</td>
+                <td className="px-4 py-3 text-th-ink font-medium">{formatCurrency(p.amount)}<span className="block text-xs font-normal text-th-muted">{paymentLines(p).map((l) => l.label).join(", ")}</span></td>
                 <td className="px-4 py-3"><PaymentBadge status={p.status} /></td>
                 <td className="px-4 py-3 text-th-muted hidden lg:table-cell capitalize">{p.method ?? "—"}</td>
                 <td className="px-4 py-3">
@@ -144,6 +145,7 @@ export default async function PaymentsPage({
                       proofUrl={p.proofUrl}
                       tenantName={p.tenant.name}
                       amount={p.amount}
+                      lines={paymentLines(p)}
                     />
                   )}
                 </td>

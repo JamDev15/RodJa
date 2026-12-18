@@ -124,13 +124,16 @@ export default async function TenantDashboardPage() {
               <div key={b.ledgerId} className="rounded-lg bg-th-raised p-3 text-sm">
                 <p className="mb-1 flex justify-between font-medium text-th-ink"><span>{b.monthLabel}</span><span className={`text-xs font-normal ${b.dueDate < new Date() ? "text-th-danger" : "text-th-muted"}`}>Due {formatDate(b.dueDate)}</span></p>
                 {b.items.map((i) => (
-                  <p key={i.label} className="flex justify-between text-th-muted"><span>{i.label}</span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
+                  <p key={i.label} className="flex justify-between gap-2 text-th-muted"><span>{i.label} <span className="text-xs text-th-due">{i.waiting ? "waiting for approval" : "not paid"}</span></span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
+                ))}
+                {b.paid.map((i) => (
+                  <p key={`paid-${i.label}`} className="flex justify-between gap-2 text-th-faint"><span>{i.label} <span className="text-xs text-th-paid">✓ Paid</span></span><span className="tabular-nums">{formatCurrency(i.amount)}</span></p>
                 ))}
                 {b.invoiceUrl && <a href={b.invoiceUrl} className="mt-1 inline-block text-xs text-th-accent hover:underline">View invoice</a>}
               </div>
             ))}
           </div>
-          {waiting ? (
+          {waiting && !bills.some((b) => b.items.some((i) => !i.waiting)) ? (
             <p className="mt-4 text-center text-sm text-th-muted">Your payment is waiting for your landlord&apos;s approval.</p>
           ) : (
             <Link href="/tenant/pay" className="flex items-center justify-center gap-2 w-full mt-4 rounded-lg bg-th-brand py-2.5 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover transition-colors">

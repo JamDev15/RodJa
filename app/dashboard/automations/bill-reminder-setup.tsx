@@ -15,14 +15,14 @@ const BILLS = [
 const CHANNELS = [
   { key: "email", label: "Email" },
   { key: "sms", label: "SMS" },
-  { key: "in_app", label: "Tenant portal" },
+  { key: "in_app", label: "Tenant portal + room channel" },
 ] as const;
 
 /** One-step reminders for rent, electricity and water: before, on, and after the due date. */
 export function BillReminderSetup({ smsConfigured, builtInOn }: { smsConfigured: boolean; builtInOn: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [bills, setBills] = useState<string[]>(["rent"]);
+  const [bills, setBills] = useState<string[]>(["rent", "electric", "water"]);
   const [daysBefore, setDaysBefore] = useState("3");
   const [onDue, setOnDue] = useState(true);
   const [overdue, setOverdue] = useState(true);

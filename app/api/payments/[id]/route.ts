@@ -3,11 +3,14 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { BillingError } from "@/lib/collections/errors";
 import { formatZodError } from "@/lib/validations";
 import { billingPeriodLabel, issueDocument, receiptItemsFromPayment } from "@/lib/invoices";
 
 const paymentActionSchema = z.object({
   action: z.enum(["approve", "reject"]),
+  /** Decide only these bills of the payment; the rest stay waiting. */
+  kinds: z.array(z.enum(["rent", "electric", "water", "other"])).min(1, "Choose at least one bill").optional(),
   rejectedReason: z.string().trim().max(1000).optional().nullable(),
 });
 
@@ -22,13 +25,25 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const parsed = paymentActionSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
-  const { action, rejectedReason } = parsed.data;
+  const { action, rejectedReason, kinds } = parsed.data;
 
-  const payment = await prisma.payment.findFirst({
+  const found = await prisma.payment.findFirst({
     where: { id, tenant: { unit: { property: { accountId } } } },
     include: { tenant: { include: { unit: { include: { property: { include: { account: true } } } } } } },
   });
-  if (!payment) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!found) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  let payment = found;
+  if (kinds) {
+    const { splitPaymentForDecision } = await import("@/lib/tenant-payments");
+    try {
+      const part = await splitPaymentForDecision(found, kinds);
+      if (!part) return NextResponse.json({ error: "Someone else just updated this payment. Refresh the page to see it." }, { status: 409 });
+      payment = { ...found, ...part };
+    } catch (err) {
+      if (err instanceof BillingError) return NextResponse.json({ error: err.message }, { status: 400 });
+      throw err;
+    }
+  }
 
   // Only change it if nobody else did in the meantime (two staff approving at
   // once, or approve vs reject): the second click gets a clear message instead
@@ -47,10 +62,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   const updated = await prisma.payment.findUniqueOrThrow({ where: { id } });
 
-  // The tracker months this payment was for are now paid.
+  // The bills this payment was for are now paid; other bills of the month stay unpaid.
   if (action === "approve" && payment.status !== "approved") {
-    const { settleLedgers } = await import("@/lib/tenant-bills");
-    await settleLedgers(payment.tenantId, payment.ledgerIds).catch((err) => console.error("[payments] could not mark bills paid", err));
+    const { settlePayment } = await import("@/lib/tenant-bills");
+    await settlePayment(payment).catch((err) => console.error("[payments] could not mark bills paid", err));
   }
 
   // Approving a payment emails the tenant a receipt (unless the owner turned that off).

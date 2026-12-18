@@ -4,23 +4,35 @@
 
 import { prisma } from "@/lib/prisma";
 import { tenantPortalBilling } from "@/lib/tenant-bills";
+import type { Payment } from "@prisma/client";
+import { paymentLines, paymentRefs, type PayKind } from "@/lib/payment-bills";
 import { invalid } from "@/lib/collections/errors";
 import { sendEmail, emailLayout, escapeHtml, button, APP_URL } from "@/lib/email";
 import { notifyOwner } from "@/lib/owner-notifications";
 import { formatCurrency, getMonthLabel } from "@/lib/utils";
 
-export async function recordTenantPayment(tenantId: string, input: { method: string; proofUrl: string | null; notes?: string | null }, now = new Date()) {
+export async function recordTenantPayment(tenantId: string, input: { method: string; proofUrl: string | null; notes?: string | null; bills?: string[] | null }, now = new Date()) {
   const billing = await tenantPortalBilling(tenantId, now);
   if (!billing) return null;
-  const { bills, month, rentAmountToSubmit, dueDate } = billing;
+  const { month, rentAmountToSubmit, dueDate } = billing;
+  // The bills the tenant ticked ("<ledgerId>:<kind>"). Without a choice: every
+  // bill not already in a waiting payment, or all of them if all are waiting.
+  const all = billing.bills;
+  const fresh = all.some((b) => b.items.some((i) => !i.waiting));
+  const chosen = input.bills?.length ? new Set(input.bills) : null;
+  const bills = all
+    .map((b) => ({ ...b, items: b.items.filter((i) => (chosen ? chosen.has(`${b.ledgerId}:${i.kind}`) : !fresh || !i.waiting)) }))
+    .filter((b) => b.items.length > 0);
+  if (chosen && all.length > 0 && bills.length === 0) throw invalid("Those bills are no longer open. Refresh the page and choose again.");
+  const of = (kind?: PayKind) => Math.round(bills.flatMap((b) => b.items).filter((i) => !kind || i.kind === kind).reduce((s, i) => s + i.amount, 0) * 100) / 100;
   if (bills.length === 0 && rentAmountToSubmit <= 0) throw invalid("There are no bills available to pay right now.");
   const fromBills = bills.length > 0
     ? {
-        amount: Math.round(bills.reduce((s, b) => s + b.total, 0) * 100) / 100,
-        rentAmount: bills.reduce((s, b) => s + b.rent, 0) || null,
-        electricAmount: bills.reduce((s, b) => s + b.electric, 0) || null,
-        waterAmount: bills.reduce((s, b) => s + b.water, 0) || null,
-        ledgerIds: bills.map((b) => b.ledgerId),
+        amount: of(),
+        rentAmount: of("rent") || null,
+        electricAmount: of("electric") || null,
+        waterAmount: of("water") || null,
+        ledgerIds: bills.map((b) => ({ ledgerId: b.ledgerId, kinds: [...new Set(b.items.map((i) => i.kind))] })),
       }
     : { amount: rentAmountToSubmit };
   const data = { status: "submitted", proofUrl: input.proofUrl, method: input.method, notes: input.notes || null, ...fromBills };
@@ -166,3 +178,40 @@ export async function notifyOwnerOfPayment(paymentId: string | undefined | null)
   }
 }
 
+
+/**
+ * Owner approves or rejects some of the bills in a payment. The decided bills
+ * become their own payment record; the rest stay waiting with the same proof,
+ * so rent, electricity and water can each be decided on their own. With every
+ * bill chosen (or none named) nothing is split. Returns null if someone else
+ * changed the payment meanwhile.
+ */
+export async function splitPaymentForDecision(payment: Payment, kinds: PayKind[] | null): Promise<Payment | null> {
+  const lines = paymentLines(payment);
+  const chosen = kinds ? lines.filter((l) => kinds.includes(l.kind)) : lines;
+  if (chosen.length === 0) throw invalid("Choose at least one bill");
+  if (chosen.length === lines.length) return payment;
+  if (payment.status !== "submitted") throw invalid("Only a payment waiting for approval can be decided bill by bill");
+  const refs = paymentRefs(payment);
+  const part = (ls: typeof lines) => {
+    const of = (k: PayKind) => ls.find((l) => l.kind === k)?.amount ?? null;
+    const has = new Set(ls.map((l) => l.kind));
+    return {
+      amount: Math.round(ls.reduce((s, l) => s + l.amount, 0) * 100) / 100,
+      rentAmount: of("rent"), electricAmount: of("electric"), waterAmount: of("water"),
+      ledgerIds: refs.map((r) => ({ ledgerId: r.ledgerId, kinds: r.kinds.filter((k) => has.has(k)) })).filter((r) => r.kinds.length > 0),
+    };
+  };
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.payment.updateMany({ where: { id: payment.id, status: "submitted", updatedAt: payment.updatedAt }, data: part(chosen) });
+    if (claimed.count === 0) return null;
+    await tx.payment.create({
+      data: {
+        tenantId: payment.tenantId, month: payment.month, dueDate: payment.dueDate, status: "submitted",
+        proofUrl: payment.proofUrl, method: payment.method, notes: payment.notes, createdAt: payment.createdAt,
+        ...part(lines.filter((l) => !chosen.includes(l))),
+      },
+    });
+    return tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
+  });
+}
