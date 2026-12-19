@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   const existing = await prisma.tenant.findUnique({ where: { phone } });
   if (existing) {
     const message = existing.deletedAt
-      ? "This phone number belongs to a deleted tenant. Restore them from Tenants › Deleted tenants, or use a different number."
+      ? "This phone number belongs to a deleted tenant. Restore them from Tenants › Deleted, or use a different number."
       : "Phone number already registered";
     return NextResponse.json({ message }, { status: 400 });
   }

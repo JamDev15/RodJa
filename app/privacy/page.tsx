@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 9, 2026">
+    <LegalPage title="Privacy Policy" updated="December 19, 2026">
       <p>
         TenantHub (&quot;we&quot;) is a rental management app for landlords in the Philippines and their tenants. This policy explains what
         information the app handles, why, and the choices you have. It covers the website at tenant-hub.app and the TenantHub Android app,
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
       <h2>How long we keep it</h2>
       <p>
         We keep information while the landlord&apos;s account is active and as long as needed for the landlord&apos;s records and legal obligations.
-        Landlords can delete tenants and their records. When an account is deleted, its data is removed, except what we must keep by law
+        Landlords can delete tenants and their records; a final statement of account stays in the landlord&apos;s account until the landlord deletes it. When an account is deleted, its data is removed, except what we must keep by law
         (for example billing records).
       </p>
 

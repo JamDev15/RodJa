@@ -12,7 +12,7 @@ export function AdminPurgeButton({ ids, label, count }: { ids?: string[]; label:
       disabled={busy || count === 0}
       className="inline-flex items-center gap-1.5 rounded-lg border border-th-danger/40 bg-th-surface px-3 py-1.5 text-sm text-th-danger hover:bg-th-danger-soft disabled:opacity-50"
       onClick={async () => {
-        const typed = prompt(`Permanently delete ${count} deleted tenant${count === 1 ? "" : "s"}${ids ? "" : " in ALL accounts"}?\n\nTheir bills, payments, receipts, statements, contracts, repairs and messages are erased for good. Owners can't restore them, and the amounts disappear from their reports.\n\nType DELETE ALL to confirm:`);
+        const typed = prompt(`Permanently delete ${count} deleted tenant${count === 1 ? "" : "s"}${ids ? "" : " in ALL accounts"}?\n\nTheir bills, payments, receipts, statements, contracts, repairs and messages are erased for good (a final PDF and Excel statement stays in the owner's account). Owners can't restore them, and the amounts disappear from their reports.\n\nType DELETE ALL to confirm:`);
         if (typed === null) return;
         if (typed.trim() !== "DELETE ALL") { toast({ title: "Not confirmed, nothing was deleted", variant: "destructive" }); return; }
         setBusy(true);

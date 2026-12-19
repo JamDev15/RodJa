@@ -67,6 +67,41 @@ function run() {
       assert.equal((await prisma.unit.findUniqueOrThrow({ where: { id: unitId } })).status, "occupied", "Keep Me is still in the unit");
     });
 
+    test("a final statement is kept for the office only, and nothing is erased if it can't be saved", async () => {
+      const archive = await import("@/lib/tenant-archive");
+      const files = await import("@/lib/collections/files");
+      const list = await archive.savedStatements(accountId);
+      assert.equal(list.length, 1);
+      assert.match(list[0].name, /^Jamilah Quima - Rodja Unit 1 - /);
+      const pdf = await prisma.storedFile.findUniqueOrThrow({ where: { id: list[0].pdfId! } });
+      assert.equal(Buffer.from((await files.readFileBytes(pdf))!).subarray(0, 5).toString(), "%PDF-");
+      assert.equal(files.canReadFile(owner, pdf), true);
+      assert.equal(files.canReadFile(other, pdf), false);
+      assert.equal(files.canReadFile({ kind: "TENANT", id: keepId, role: "TENANT", accountId, tenantId: keepId }, pdf), false);
+      const { default: ExcelJS } = await import("exceljs");
+      const wb = new ExcelJS.Workbook();
+      const xlsx = await prisma.storedFile.findUniqueOrThrow({ where: { id: list[0].xlsxId! } });
+      await wb.xlsx.load(Buffer.from((await files.readFileBytes(xlsx))!) as never);
+      assert.ok(wb.worksheets.some((w) => w.name === "Monthly bill tracker"));
+
+      const ids = [list[0].pdfId!, list[0].xlsxId!];
+      await assert.rejects(archive.deleteSavedStatement(staff, ids), /Only the owner/);
+      await assert.rejects(archive.deleteSavedStatement(other, ids), /not found/i);
+      await archive.deleteSavedStatement(owner, ids);
+      assert.deepEqual(await archive.savedStatements(accountId), []);
+
+      // Storage down: the tenant and their records stay.
+      const t = await prisma.tenant.create({ data: { unitId, name: "Storage Down", phone: `0921${String(Date.now()).slice(-7)}`, moveInDate: new Date(), portalPin: "x", deletedAt: new Date(), isActive: false } });
+      await prisma.monthlyLedger.create({ data: { tenantId: t.id, month: "2026-12", rentAmount: 1 } });
+      const create = prisma.storedFile.create;
+      const broken = prisma.storedFile as unknown as { create: unknown };
+      broken.create = async () => { throw new Error("storage down"); };
+      try { await assert.rejects(trash.purgeTenant(owner, t.id), /wasn't deleted/); } finally { broken.create = create; }
+      assert.equal(await prisma.monthlyLedger.count({ where: { tenantId: t.id } }), 1);
+      await trash.purgeTenant(owner, t.id);
+      assert.equal((await archive.savedStatements(accountId)).length, 1);
+    });
+
     test("delete all: the owner's trash, and the admin's across accounts; active tenants are never touched", async () => {
       const mk = async (name: string, deleted: boolean, account = accountId) => {
         const prop = await prisma.property.findFirstOrThrow({ where: { accountId: account } }).catch(async () => prisma.property.create({ data: { accountId: account, name: "P2", address: "Cebu", type: "apartment" } }));

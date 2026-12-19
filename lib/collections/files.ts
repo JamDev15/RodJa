@@ -57,7 +57,8 @@ export type FilePurpose =
   | "CHANNEL_PHOTO"
   | "CHANNEL_ATTACHMENT"
   | "PAYMENT_QR"
-  | "METER_PHOTO";
+  | "METER_PHOTO"
+  | "TENANT_ARCHIVE";
 
 /** Purposes a tenant may read when the file belongs to their tenancy. IDs, inspection and checklist photos are office-only. */
 const TENANT_READABLE = new Set(["PAYMENT_PROOF", "VECO_RECEIPT", "LEASE_DOCUMENT", "MAINTENANCE_PHOTO", "MESSAGE_ATTACHMENT"]);
@@ -153,6 +154,17 @@ export async function canReadFileAsync(actor: Actor | null, file: { id?: string;
   if ((file.purpose !== "MAINTENANCE_PHOTO" && file.purpose !== "METER_PHOTO") || !file.propertyId) return false;
   const assigned = await prisma.caretakerProperty.findFirst({ where: { userId: actor.id, propertyId: file.propertyId }, select: { id: true } });
   return !!assigned;
+}
+
+/** Removes a stored file and its bytes. */
+export async function deleteStoredFile(id: string): Promise<void> {
+  const file = await prisma.storedFile.findUnique({ where: { id }, select: { storage: true, objectPath: true } });
+  if (!file) return;
+  if (file.storage === "SUPABASE_PRIVATE" && file.objectPath && SUPABASE_URL && SUPABASE_KEY) {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${file.objectPath}`, { method: "DELETE", headers: { Authorization: `Bearer ${SUPABASE_KEY}` } });
+    if (!res.ok && res.status !== 404 && res.status !== 400) throw new Error("Could not delete the file. Please try again.");
+  }
+  await prisma.storedFile.delete({ where: { id } });
 }
 
 export async function readFileBytes(file: { storage: string; objectPath: string | null; data: Uint8Array | null }): Promise<Uint8Array | null> {
