@@ -16,6 +16,8 @@ const CARETAKER_API_PREFIXES = ["/api/caretaker/"];
 // then checks the specific file against the caller (lib/collections/files.ts).
 const FILE_API_PREFIXES = ["/api/files/"];
 const ADMIN_API_PREFIXES = ["/api/admin"];
+// Onboarding tours: every signed-in person (owner, staff, caretaker, tenant).
+const ONBOARDING_API_PREFIXES = ["/api/onboarding"];
 // Group chats: tenants and landlord/staff reach the route, which then checks
 // channel membership (tenants) or the account (office) on every call (lib/channels.ts).
 const CHANNEL_API_PREFIXES = ["/api/channels"];
@@ -73,6 +75,11 @@ export async function proxy(request: NextRequest) {
     }
 
     if (startsWithAny(pathname, FILE_API_PREFIXES)) {
+      if (!session || !["TENANT", "LANDLORD", "STAFF", "CARETAKER"].includes(role)) return unauthorized();
+      return NextResponse.next();
+    }
+
+    if (startsWithAny(pathname, ONBOARDING_API_PREFIXES)) {
       if (!session || !["TENANT", "LANDLORD", "STAFF", "CARETAKER"].includes(role)) return unauthorized();
       return NextResponse.next();
     }

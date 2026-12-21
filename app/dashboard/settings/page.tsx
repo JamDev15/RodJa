@@ -7,6 +7,7 @@ import { SettingsForm } from "./settings-form";
 import { AutoReceiptToggle } from "@/components/dashboard/auto-receipt-toggle";
 import { ChangePasswordForm } from "@/components/dashboard/change-password-form";
 import { HIDE_IN_APP } from "@/lib/android-app";
+import { RestartTourButton } from "@/components/onboarding/restart-tour-button";
 
 interface Tile {
   href: string;
@@ -51,6 +52,15 @@ export default async function SettingsPage() {
             </span>
           </Link>
         ))}
+      </div>
+
+      <div className="rounded-xl border border-th-line bg-th-surface p-4">
+        <h2 className="font-medium text-th-ink">Onboarding tour</h2>
+        <p className="mt-1 text-sm text-th-muted">A step-by-step walk through each part of the app and how to use it. Open it again any time.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <RestartTourButton tour="owner" label="Restart the app tour" />
+          {account?.advancedBilling && <RestartTourButton tour="advanced-billing" label="Restart the advanced billing tour" />}
+        </div>
       </div>
 
       <AutoReceiptToggle initial={account?.autoSendReceipts ?? true} initialOwnerCopies={account?.emailOwnerCopies ?? true} initialPaidAfterUse={account?.rentPaidAfterUse ?? false} />
