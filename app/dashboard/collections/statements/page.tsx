@@ -11,7 +11,7 @@ import { settlementStatus } from "@/lib/collections/statement-math";
 import { fromDbDate } from "@/lib/collections/calendar";
 import { prisma } from "@/lib/prisma";
 import { cycleGroupLabel, rulesFor, singleCycleSchedule } from "@/lib/collections/advanced";
-import { draftProblems } from "@/lib/collections/statements";
+import { draftProblems, tenanciesForPeriod } from "@/lib/collections/statements";
 
 export default async function StatementsPage({ searchParams }: { searchParams: Promise<{ propertyId?: string; period?: string }> }) {
   const sp = await searchParams;
@@ -39,6 +39,8 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
     include: { tenant: { select: { name: true, unit: { select: { unitNumber: true } } } }, charges: { select: { amountCentavos: true, status: true } } },
     orderBy: { tenant: { unit: { unitNumber: "asc" } } },
   });
+  // Assigned-cycle billing: tenants with no billing day are never guessed — list them so the office can assign one.
+  const needsDay = s && rules.assignedCycleBilling ? (await tenanciesForPeriod(propertyId, s, profile.timezone)).filter((t) => !t.billingCycleKey) : [];
   const drafts = statements.filter((st) => st.status === "DRAFT");
   const unapproved = drafts.filter((st) => !st.approvedAt);
   const rows = await Promise.all(
@@ -98,6 +100,21 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
       </div>
       <p className="text-xs text-th-faint">Preparing drafts again only adds anything missing — it never duplicates a charge. Issued statements are never changed.</p>
       {rules.autoReleaseDrafts && <p className="text-xs text-th-faint">Drafts are released to tenants on the release date whether or not they were approved; each statement records which happened. Approving together skips drafts that need an individual look.</p>}
+
+      {needsDay.length > 0 && (
+        <div className="rounded-xl border border-th-due/40 bg-th-due-soft p-4 text-sm">
+          <p className="font-semibold text-th-ink">{needsDay.length} tenant{needsDay.length === 1 ? " needs" : "s need"} a billing day — not billed</p>
+          <p className="mt-1 text-th-muted">Choose the 15th or 30th on each tenant&apos;s Collections page. They get no statement until then.</p>
+          <ul className="mt-2 space-y-1">
+            {needsDay.map((t) => (
+              <li key={t.id}>
+                <Link href={`/dashboard/collections/tenants/${t.id}`} className="text-th-accent hover:underline">{t.name}</Link>
+                <span className="ml-2 text-th-faint">Room {t.unit.unitNumber}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <Section title={`${statements.length} statement${statements.length === 1 ? "" : "s"}`}>
         <div className="overflow-x-auto rounded-xl border border-th-line">

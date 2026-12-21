@@ -42,7 +42,7 @@ export interface TenantGenerationResult {
 }
 
 /** Tenancies that overlap the cycle's service period. */
-async function tenanciesForPeriod(propertyId: string, s: CycleSchedule, timezone: string) {
+export async function tenanciesForPeriod(propertyId: string, s: CycleSchedule, timezone: string) {
   const tenants = await prisma.tenant.findMany({
     where: { unit: { propertyId } },
     include: { unit: { include: { roomBilling: true, recurringCharges: true } } },
