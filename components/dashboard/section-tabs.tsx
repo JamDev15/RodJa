@@ -38,7 +38,7 @@ export async function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active
 
 export const PAYMENT_TABS: SectionTab[] = [
   { href: "/dashboard/payments", label: "Monthly payments", hint: "Rent paid each month, proofs, receipts" },
-  { href: "/dashboard/collections", label: "Statements & billing", hint: "1st/16th statements, water, electric", feature: "collections" },
+  { href: "/dashboard/collections", label: "Statements & billing", hint: "Statements, water, electric", feature: "collections" },
 ];
 
 export const AUTOMATION_TABS: SectionTab[] = [

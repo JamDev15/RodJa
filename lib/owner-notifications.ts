@@ -76,18 +76,22 @@ export async function notifyOwnerOfStatementPayment(paymentId: string): Promise<
     const t = p.tenant;
     const amount = `₱${(p.amountCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
     const where = `${t.unit.property.name} · Unit ${t.unit.unitNumber}`;
+    const credited = p.status === "APPROVED";
     await notifyOwner({
       accountId: p.accountId,
       tenantId: t.id,
-      subject: `${t.name} sent a payment of ${amount} – please review`,
-      heading: "Payment waiting for approval",
+      subject: credited ? `${t.name} paid ${amount} – credited, bank check pending` : `${t.name} sent a payment of ${amount} – please review`,
+      heading: credited ? "Payment credited — check the bank" : "Payment waiting for approval",
       paragraphs: [
         `<strong>${escapeHtml(t.name)}</strong> (${escapeHtml(where)}) sent a payment of <strong>${amount}</strong>${p.method ? ` via ${escapeHtml(p.method)}` : ""}.`,
-        p.proofFileId ? "Their proof of payment is attached to it; open it to check before approving." : "No proof of payment was attached.",
+        credited
+          ? "It was credited to their balance automatically. Confirm it in the bank and record the bank check on their Collections page."
+          : p.proofFileId ? "Their proof of payment is attached to it; open it to check before approving." : "No proof of payment was attached.",
+        ...(!credited && p.reviewFlag ? [`Held for review: ${escapeHtml(p.reviewFlag)}`] : []),
       ],
       path: "/dashboard/collections",
-      buttonLabel: "Review payment",
-      pushTitle: "Payment waiting for approval",
+      buttonLabel: credited ? "Open payment" : "Review payment",
+      pushTitle: credited ? "Payment credited" : "Payment waiting for approval",
       pushBody: `${t.name} sent ${amount}`,
     });
   } catch (err) {
