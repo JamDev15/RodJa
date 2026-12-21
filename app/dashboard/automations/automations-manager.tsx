@@ -212,8 +212,8 @@ export function AutomationsManager({ automations, smsConfigured, tenants = [] }:
 
       {!smsConfigured && (
         <p className="rounded-lg border border-th-due/20 bg-th-due-soft px-3 py-2 text-xs text-th-due">
-          SMS sending isn&apos;t switched on for this server yet, so SMS steps will show as failed in Message History.
-          Email, portal, and push work now.
+          SMS isn&apos;t set up for your account yet, so SMS steps will show as failed in Message History.
+          Connect your Semaphore account in <a href="/dashboard/settings/sms" className="underline">Settings › SMS</a>. Email, portal, and push work now.
         </p>
       )}
 

@@ -2,7 +2,7 @@ import { asBillType } from "@/lib/automation-meta";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isSmsConfigured } from "@/lib/sms";
+import { isSmsConfiguredFor } from "@/lib/sms";
 import { BillReminderSetup } from "./bill-reminder-setup";
 import { AutomationsManager, type AutomationRow } from "./automations-manager";
 
@@ -44,6 +44,8 @@ export default async function AutomationsPage() {
     sentCount: a._count.runs,
   }));
 
+  const smsConfigured = await isSmsConfiguredFor(accountId);
+
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
@@ -56,8 +58,8 @@ export default async function AutomationsPage() {
           <Link href="/dashboard/workflows" className="text-th-accent hover:text-th-accent">Workflows</Link>.
         </p>
       </div>
-      <BillReminderSetup smsConfigured={isSmsConfigured()} builtInOn={builtInOn} />
-      <AutomationsManager automations={rows} smsConfigured={isSmsConfigured()} tenants={tenants} />
+      <BillReminderSetup smsConfigured={smsConfigured} builtInOn={builtInOn} />
+      <AutomationsManager automations={rows} smsConfigured={smsConfigured} tenants={tenants} />
     </div>
   );
 }

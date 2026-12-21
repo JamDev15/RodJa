@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CreditCard, History, MessageSquareText, QrCode, ToggleRight, type LucideIcon } from "lucide-react";
+import { CreditCard, History, MessageSquareText, QrCode, Smartphone, ToggleRight, type LucideIcon } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { disabledFeatures, type FeatureKey } from "@/lib/features";
@@ -22,6 +22,7 @@ interface Tile {
 const TILES: Tile[] = [
   { href: "/dashboard/billing", title: "Billing & plan", text: "Your TenantHub plan, renewals and receipts", icon: CreditCard, hideInApp: true },
   { href: "/dashboard/settings/payment-methods", title: "Payment methods", text: "GCash, Maya and bank QR codes tenants pay to", icon: QrCode },
+  { href: "/dashboard/settings/sms", title: "SMS", text: "Connect your own Semaphore account for tenant texts", icon: Smartphone },
   { href: "/dashboard/messages", title: "Message history", text: "Every email, SMS and notice sent to tenants and you", icon: MessageSquareText, feature: "messages" },
   { href: "/dashboard/settings/activity", title: "Activity history", text: "Who added, changed or removed what; download it", icon: History },
   { href: "/dashboard/settings/features", title: "Features", text: "Switch menu items like Listings or Channels on or off", icon: ToggleRight },

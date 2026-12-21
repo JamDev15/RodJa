@@ -65,7 +65,7 @@ export function ReminderConfig({ config, accountId }: Props) {
         {[
           { key: "inAppEnabled" as const, icon: Bell, label: "In-App Notifications", desc: "Tenants see reminders in their portal" },
           { key: "emailEnabled" as const, icon: Mail, label: "Email Reminders", desc: "Send email reminders to tenants with email addresses" },
-          { key: "smsEnabled" as const, icon: Smartphone, label: "SMS Reminders (Semaphore PH)", desc: "Send SMS via Semaphore. Requires API key in settings." },
+          { key: "smsEnabled" as const, icon: Smartphone, label: "SMS Reminders (Semaphore PH)", desc: "Send SMS via Semaphore. Connect your Semaphore account in Settings › SMS." },
         ].map(({ key, icon: Icon, label, desc }) => (
           <div key={key} className="flex items-center justify-between py-3 border-b border-th-line last:border-0">
             <div className="flex items-center gap-3">

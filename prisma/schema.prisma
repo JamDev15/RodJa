@@ -35,6 +35,22 @@ model SuperAdmin {
 // by the platform admin only after Semaphore approves that name; without a
 // row, texts use the platform default (SEMAPHORE_SENDER_NAME / "TENANTHUB").
 // A separate table, not an Account column, so Account queries never depend on it.
+// A landlord's own Semaphore account. When set, that landlord's texts go out
+// through their own key and credits instead of the platform's, so each account
+// can text tenants on its own. The key is stored encrypted (lib/secret-box.ts).
+model SmsGateway {
+  accountId    String   @id
+  account      Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  apiKeyCipher String
+  apiKeyLast4  String
+  senderName   String?
+  lastTestAt   DateTime?
+  lastTestOk   Boolean?
+  lastTestNote String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
 model SmsSenderName {
   accountId String   @id
   account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -105,6 +121,7 @@ model Account {
   ownerWorkflows        OwnerWorkflow[]
   billingProfiles       BillingProfile[]
   smsSender             SmsSenderName?
+  smsGateway            SmsGateway?
 }
 
 model User {
