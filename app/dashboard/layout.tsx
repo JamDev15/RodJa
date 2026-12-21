@@ -10,6 +10,8 @@ import { disabledFeatures, FEATURES } from "@/lib/features";
 import { currentActor } from "@/lib/collections/actor";
 import { channelUnreadCount } from "@/lib/channels";
 import { ownerAttention } from "@/lib/owner-notifications";
+import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
+import { pendingOfficeTours } from "@/lib/onboarding/state";
 
 // Private app area — keep it out of search results.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -47,6 +49,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     badges["/dashboard/operations"] = a.repairs;
   }
   if (!off.has("channels")) badges["/dashboard/channels"] = await channelUnreadCount(await currentActor());
+  // First sign-in tour (and the advanced billing tour); restartable from Settings.
+  const tours = await pendingOfficeTours(user);
 
   return (
     <div className="flex h-dvh bg-th-canvas overflow-x-hidden">
@@ -57,6 +61,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
       </main>
       {isPro && <AssistantWidget />}
+      <OnboardingTour tours={tours} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { MessageCircle } from "lucide-react";
 import { HelpForm } from "@/components/dashboard/help-form";
+import { RestartTourButton } from "@/components/onboarding/restart-tour-button";
 
 export default async function HelpPage() {
   const session = await auth();
@@ -30,6 +31,11 @@ export default async function HelpPage() {
           </p>
         </div>
       )}
+
+      <div className="rounded-xl border border-th-line bg-th-surface p-4">
+        <p className="text-sm text-th-ink">New here, or forgot how something works?</p>
+        <div className="mt-2"><RestartTourButton tour="owner" label="Take the app tour again" variant="link" /></div>
+      </div>
 
       <HelpForm />
     </div>

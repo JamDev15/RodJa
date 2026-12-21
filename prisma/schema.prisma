@@ -1735,3 +1735,21 @@ model PaymentMethod {
 
   @@index([accountId, sortOrder])
 }
+
+// Which guided tours a person has finished (or skipped). One row per person
+// per tour; deleting/clearing the row shows the tour again ("Restart" in
+// Settings). subject is "L:<accountId>" (owner), "S:<userId>" (staff),
+// "C:<userId>" (caretaker), "T:<tenantId>" or "O:<occupantId>" (household
+// member). No foreign keys, so deleting a person never trips on this table.
+model OnboardingProgress {
+  id          String    @id @default(cuid())
+  accountId   String
+  subject     String
+  tour        String
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([subject, tour])
+  @@index([accountId])
+}

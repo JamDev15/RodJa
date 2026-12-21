@@ -115,6 +115,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     prisma.user.deleteMany({ where: { accountId: id } }),
     prisma.reminderConfig.deleteMany({ where: { accountId: id } }),
     prisma.loginToken.deleteMany({ where: { accountId: id } }),
+    prisma.onboardingProgress.deleteMany({ where: { accountId: id } }),
     prisma.account.delete({ where: { id } }),
   ]);
 

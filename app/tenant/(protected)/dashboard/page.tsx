@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { RestartTourButton } from "@/components/onboarding/restart-tour-button";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getMonthLabel } from "@/lib/utils";
 import { tenantPortalBilling, latestTrackerMonth } from "@/lib/tenant-bills";
@@ -215,6 +216,9 @@ export default async function TenantDashboardPage() {
           <Phone className="h-4 w-4" />
           Landlord: {account.ownerName} · {account.phone ?? account.email}
         </div>
+      </div>
+      <div className="pt-2 text-center">
+        <RestartTourButton tour="tenant" label="Show me around" variant="link" />
       </div>
     </div>
   );

@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { currentActor } from "@/lib/collections/actor";
 import { channelUnreadCount } from "@/lib/channels";
 import { disabledFeatures } from "@/lib/features";
+import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
+import { pendingTenantTours } from "@/lib/onboarding/state";
 
 // Private app area — keep it out of search results.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -27,6 +29,7 @@ export default async function TenantProtectedLayout({ children }: { children: Re
   // added to one, and private messages to the office.
   const chatEnabled = !(await disabledFeatures(user.accountId)).has("channels");
   const chatUnread = chatEnabled ? await channelUnreadCount(await currentActor()) : 0;
+  const tours = await pendingTenantTours(user, { billingEnabled: !!billing, chatEnabled });
 
   return (
     <div className="min-h-screen bg-th-canvas">
@@ -34,6 +37,7 @@ export default async function TenantProtectedLayout({ children }: { children: Re
       <main className="max-w-lg mx-auto px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
         {children}
       </main>
+      <OnboardingTour tours={tours} placement="tenant" />
     </div>
   );
 }
