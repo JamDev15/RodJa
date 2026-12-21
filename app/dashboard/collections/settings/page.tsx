@@ -10,7 +10,7 @@ import { adminPageContext } from "@/lib/collections/page-context";
 import { getProfile, scheduleOf } from "@/lib/collections/profile";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import { rulesFor } from "@/lib/collections/advanced";
+import { accountHasAdvancedBilling, rulesFor } from "@/lib/collections/advanced";
 import { waterTiersToText } from "@/lib/collections/advanced-rules";
 
 const FREQ: Record<string, string> = { EVERY_CYCLE: "every cycle", MONTHLY: "monthly", EVERY_N_MONTHS: "every few months" };
@@ -21,6 +21,8 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
   if (!propertyId) redirect("/dashboard/collections");
   const profile = await getProfile(propertyId);
   if (!profile) redirect(`/dashboard/collections?propertyId=${propertyId}`);
+  // Setup is only for accounts with advanced billing turned on.
+  if (!(await accountHasAdvancedBilling(actor.accountId))) redirect(`/dashboard/collections?propertyId=${propertyId}`);
   const today = todayIn(profile.timezone);
   const cycles = scheduleOf(profile).cycles;
   const units = await prisma.unit.findMany({

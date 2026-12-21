@@ -159,7 +159,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       intro: "Charts of what you collected, what's still owed and how full your rooms are, month by month.",
       how: ["Open a chart to see the tenants and payments behind each number."],
     },
-    owner && on("collections") && {
+    owner && on("collections") && ctx.advancedBilling && {
       id: "team", title: "Give your caretaker a login", href: "/dashboard/collections/settings", icon: "team",
       intro: "Your caretaker can have their own simple login to read water meters and see repair work orders — without seeing any money.",
       how: [
