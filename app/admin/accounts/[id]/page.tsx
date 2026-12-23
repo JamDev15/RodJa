@@ -30,6 +30,9 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
     .findUnique({ where: { accountId: id }, select: { name: true } })
     .then((r) => r?.name ?? null)
     .catch(() => null);
+  const ownGateway = await prisma.smsGateway
+    .findUnique({ where: { accountId: id }, select: { apiKeyLast4: true, senderName: true } })
+    .catch(() => null);
   const lastPaid = bills.find((b) => b.status === "paid");
   const paidUntil = lastPaid ? addMonths(lastPaid.dueDate, 1) : null;
 
@@ -67,6 +70,12 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
         </section>
       </div>
 
+      {ownGateway ? (
+        <p className="rounded-xl border border-th-line bg-th-surface p-4 text-sm text-th-muted">
+          This landlord texts through their own Semaphore account (key ending {ownGateway.apiKeyLast4}
+          {ownGateway.senderName ? `, sender ${ownGateway.senderName}` : ", their default sender"}). The sender name below only applies if they disconnect it.
+        </p>
+      ) : null}
       <SmsSenderForm accountId={account.id} current={smsSender} fallback={defaultSenderName()} />
 
       <section className="space-y-2">
