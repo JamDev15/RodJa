@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "TenantHub — rental management app for Philippine landlords. Free 3-day trial, then from ₱1,500/month.";
+import { STARTER, peso } from "@/lib/pricing";
+
+export const alt = `TenantHub — rental management app for Philippine landlords. Free 3-day trial, then from ${peso(STARTER.price)}/month.`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -43,7 +45,7 @@ export default function OpengraphImage() {
           <div style={{ display: "flex", padding: "14px 28px", borderRadius: 14, background: "#2563eb", fontSize: 30, fontWeight: 700 }}>
             Free 3-day trial
           </div>
-          <div style={{ display: "flex", fontSize: 30, color: "#e2e8f0" }}>then from PHP 1,500/month · tenant-hub.app</div>
+          <div style={{ display: "flex", fontSize: 30, color: "#e2e8f0" }}>then from PHP {STARTER.price}/month · tenant-hub.app</div>
         </div>
       </div>
     ),

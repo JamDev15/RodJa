@@ -2,16 +2,17 @@
 // today; keep copy currency/locale-driven so adding markets later is a
 // matter of adding locales, not rewriting pages.
 
+import { CUSTOM_FROM, PLANS, STARTER, peso } from "@/lib/pricing";
+
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://www.tenant-hub.app").replace(/\/$/, "");
 export const SITE_NAME = "TenantHub";
-/** Starting price (Basic). See lib/pricing.ts for both plans. */
-export const PRICE_PHP = 1500;
-export const PRO_PRICE_PHP = 3500;
+/** Starting price. See lib/pricing.ts for every plan. */
+export const PRICE_PHP = STARTER.price;
 export const TRIAL_DAYS_LABEL = "3-day";
 
 export const DEFAULT_TITLE = "TenantHub – Rental Management App for Landlords in the Philippines";
 export const DEFAULT_DESCRIPTION =
-  "Track rent, collect via GCash or Maya, send automatic reminders, e-sign lease contracts, and issue receipts — all in one app for Philippine landlords, apartments, and boarding houses. Free 3-day trial, then from ₱1,500/month.";
+  `Track rent, collect via GCash or Maya, send automatic reminders, e-sign lease contracts, and issue receipts — all in one app for Philippine landlords, apartments, and boarding houses. Free 3-day trial, then from ${peso(PRICE_PHP)}/month.`;
 
 export const KEYWORDS = [
   "rental management app Philippines",
@@ -42,7 +43,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: "How much does TenantHub cost?",
-    a: "TenantHub has two plans with every feature included: Basic at ₱1,500 per month for up to 50 tenants, and Pro at ₱3,500 per month for 51 tenants and up, with no limit. Properties and units are unlimited on both. Every new account starts with a free 3-day trial with full access — no payment needed to start.",
+    a: `TenantHub starts at ${peso(PRICE_PHP)} per month, and the price depends on how many tenants you have: ${PLANS.map((p) => `${p.name} is ${peso(p.price)} (${p.who.toLowerCase()})`).join(", ")}. Every plan has every feature, with unlimited properties and units. Custom plans for large properties or special billing needs start at ${peso(CUSTOM_FROM)} per month. Every new account starts with a free 3-day trial — no payment needed to start.`,
   },
   {
     q: "What happens when the 3-day free trial ends?",
@@ -111,31 +112,16 @@ export function softwareJsonLd() {
     operatingSystem: "Web, Android, iOS",
     inLanguage: "en-PH",
     publisher: { "@id": `${SITE_URL}/#organization` },
-    offers: [{
+    offers: PLANS.map((p) => ({
       "@type": "Offer",
-      name: "Basic (up to 50 tenants)",
-      price: String(PRICE_PHP),
+      name: `${p.name} (${p.who.toLowerCase()})`,
+      price: String(p.price),
       priceCurrency: "PHP",
       category: "subscription",
       availability: "https://schema.org/InStock",
       eligibleRegion: { "@type": "Country", name: "PH" },
-      priceSpecification: {
-        "@type": "UnitPriceSpecification",
-        price: PRICE_PHP,
-        priceCurrency: "PHP",
-        billingDuration: "P1M",
-        unitText: "MONTH",
-      },
-    }, {
-      "@type": "Offer",
-      name: "Pro (51 tenants and up)",
-      price: String(PRO_PRICE_PHP),
-      priceCurrency: "PHP",
-      category: "subscription",
-      availability: "https://schema.org/InStock",
-      eligibleRegion: { "@type": "Country", name: "PH" },
-      priceSpecification: { "@type": "UnitPriceSpecification", price: PRO_PRICE_PHP, priceCurrency: "PHP", billingDuration: "P1M", unitText: "MONTH" },
-    }],
+      priceSpecification: { "@type": "UnitPriceSpecification", price: p.price, priceCurrency: "PHP", billingDuration: "P1M", unitText: "MONTH" },
+    })),
     featureList: [
       "Rent and utility bill tracking per tenant",
       "Automatic rent reminders by email, SMS, and push",

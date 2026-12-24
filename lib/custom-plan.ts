@@ -91,6 +91,16 @@ export async function saveCustomPlan(accountId: string, input: CustomPlanInput, 
   return { ok: true };
 }
 
+/** Changes the monthly part of an unpaid bill, keeping any setup fee that's on it. */
+export async function setBillMonthly(tx: Prisma.TransactionClient, row: Plan | null, bill: BillingRecord, monthly: number): Promise<void> {
+  const fee = setupFeeOn(row, bill)?.setupFee ?? 0;
+  await tx.billingRecord.update({ where: { id: bill.id }, data: { amount: money(monthly + fee) } });
+  const custom = customDetails(row);
+  if (row && custom && fee > 0) {
+    await tx.plan.update({ where: { id: row.id }, data: { features: featuresWith({ ...custom, bills: { ...custom.bills, [bill.id]: { setupFee: fee, monthly } } }) } });
+  }
+}
+
 /** Back to the plan they had before. A setup fee still on the open bill stays, since that work was agreed. */
 export async function endCustomPlan(accountId: string): Promise<CustomPlanResult> {
   const account = await prisma.account.findUnique({ where: { id: accountId }, include: { plan: true } });
@@ -107,11 +117,8 @@ export async function endCustomPlan(accountId: string): Promise<CustomPlanResult
 
   await prisma.$transaction(async (tx) => {
     if (latest && latest.status !== "paid") {
-      const fee = setupFeeOn(account.plan, latest)?.setupFee ?? 0;
-      await tx.billingRecord.update({ where: { id: latest.id }, data: { amount: money(next.price + fee), targetPlanId: null } });
-      const bills = { ...custom.bills };
-      if (fee > 0) bills[latest.id] = { setupFee: fee, monthly: next.price };
-      await tx.plan.update({ where: { id: account.planId }, data: { features: featuresWith({ ...custom, bills }) } });
+      await setBillMonthly(tx, account.plan, latest, next.price);
+      await tx.billingRecord.update({ where: { id: latest.id }, data: { targetPlanId: null } });
     }
     await tx.account.update({ where: { id: accountId }, data: { planId: next.id } });
   });

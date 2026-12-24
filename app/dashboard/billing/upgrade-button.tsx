@@ -17,7 +17,7 @@ export function UpgradeButton({ planId, label }: { planId: string; label: string
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
-      toast({ title: "Now pay to activate this plan below", variant: "success" });
+      toast({ title: data.applied ? "Plan changed" : "Now pay to activate this plan below", variant: "success" });
       window.location.reload();
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });

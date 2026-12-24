@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BrandMark } from "./brand";
 import { HIDE_IN_APP } from "@/lib/android-app";
+import { STARTER, peso } from "@/lib/pricing";
 
 const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?: boolean }[] }[] = [
   {
@@ -59,7 +60,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl border-t border-th-line">
         <div className="flex flex-col justify-between gap-2 py-6 text-[12px] text-th-faint sm:flex-row">
           <p>© {new Date().getFullYear()} TenantHub. Made in the Philippines.</p>
-          <p className={HIDE_IN_APP}>Basic ₱1,500/month (up to 50 tenants) · Pro ₱3,500/month (51 and up), after a 3-day free trial. Prices in Philippine pesos.</p>
+          <p className={HIDE_IN_APP}>Plans from {peso(STARTER.price)}/month, after a 3-day free trial. Prices in Philippine pesos.</p>
         </div>
       </div>
     </footer>
