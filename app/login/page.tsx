@@ -5,6 +5,7 @@ import { signIn, getSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell, Notice, thLabel, thLink, thPrimary } from "@/components/public/ui";
+import { SignInTabs } from "@/components/public/sign-in-tabs";
 import { HIDE_IN_APP } from "@/lib/android-app";
 
 function RegisteredBanner() {
@@ -16,6 +17,21 @@ function RegisteredBanner() {
 }
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginForm admin={false} />}>
+      <LoginFromUrl />
+    </Suspense>
+  );
+}
+
+function LoginFromUrl() {
+  const admin = useSearchParams().get("as") === "admin";
+  // The key clears a half-typed form and any error when switching.
+  return <LoginForm key={admin ? "admin" : "landlord"} admin={admin} />;
+}
+
+/** Landlords, staff, caretakers and the platform admin share one sign-in; the account decides where they land. */
+function LoginForm({ admin }: { admin: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -73,18 +89,19 @@ export default function LoginPage() {
   return (
     <AuthShell
       title={mode === "login" ? <>Welcome <em>back.</em></> : <>Reset your <em>password.</em></>}
-      subtitle={mode === "login" ? "Sign in to manage your properties and tenants." : "We'll email you a new temporary password."}
+      subtitle={mode === "login" ? admin ? "For the TenantHub team only." : "Sign in to manage your properties and tenants." : "We'll email you a new temporary password."}
       footer={
-        <>
-          <p>
-            New to TenantHub? <Link href="/signup" className={thLink}>Start a free trial</Link>
-          </p>
-          <p className="text-[13px]">
-            Renting from someone? <Link href="/tenant/login" className={thLink}>Open the tenant portal</Link>
-          </p>
-        </>
+        admin ? undefined : (
+          <>
+            <p>
+              New to TenantHub? <Link href="/signup" className={thLink}>Start a free trial</Link>
+            </p>
+            <p className="text-[13px]">Staff and caretakers sign in here too.</p>
+          </>
+        )
       }
     >
+      {mode === "login" && <SignInTabs current={admin ? "admin" : "landlord"} />}
       {mode === "login" ? (
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
@@ -95,13 +112,14 @@ export default function LoginPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label htmlFor="password" className={thLabel}>Password</label>
-              <button
+              {/* Password reset by email covers landlord and staff accounts only. */}
+              {!admin && <button
                 type="button"
                 onClick={() => { setMode("forgot"); setError(""); setForgotMessage(""); }}
                 className={`text-[13px] ${thLink}`}
               >
                 Forgot password?
-              </button>
+              </button>}
             </div>
             <PasswordInput id="password" autoComplete="current-password" className="th-input" placeholder="Your password"
               value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
@@ -114,9 +132,9 @@ export default function LoginPage() {
           {error && (
             <Notice tone="error">
               {error}
-              <span className={`mt-1 block text-[13px] text-th-muted ${HIDE_IN_APP}`}>
+              {!admin && <span className={`mt-1 block text-[13px] text-th-muted ${HIDE_IN_APP}`}>
                 Trial ended or account paused? <Link href="/renew" className={thLink}>Reactivate your account</Link>
-              </span>
+              </span>}
             </Notice>
           )}
           <button type="submit" className={thPrimary} disabled={loading}>
