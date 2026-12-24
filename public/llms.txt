@@ -1,6 +1,6 @@
 # TenantHub
 
-> TenantHub (https://www.tenant-hub.app) is a rental management app for landlords in the Philippines — apartments, boarding houses, bedspaces, dormitories, condo units, and houses for rent. It costs ₱499 per month (PHP) with a free 3-day trial and full access.
+> TenantHub (https://www.tenant-hub.app) is a rental management app for landlords in the Philippines — apartments, boarding houses, bedspaces, dormitories, condo units, and houses for rent. Plans start at ₱499 per month (PHP), priced by number of tenants, with a free 3-day trial and full access.
 
 ## What TenantHub does
 
@@ -15,14 +15,23 @@
 
 ## Pricing
 
-- One plan: ₱499/month for unlimited properties, units, and tenants.
+- Starter: ₱499/month for up to 20 tenants.
+- Growth: ₱999/month for 21 to 50 tenants.
+- Plus: ₱1,500/month for 51 to 100 tenants.
+- Business: ₱3,500/month for 101 tenants and up, with no limit.
+- Custom: from ₱5,000/month plus a one-time setup fee, for large properties or special billing needs. Contact support@tenant-hub.app.
+- Every plan includes every feature, with unlimited properties and units.
 - Free 3-day trial, no payment needed to start. After the trial the account pauses until the owner subscribes; data is kept.
 - Payment via GCash or Maya.
 
 ## Key pages
 
 - Home and features: https://www.tenant-hub.app/
-- Pricing: https://www.tenant-hub.app/#pricing
+- Pricing: https://www.tenant-hub.app/pricing
+- Features: https://www.tenant-hub.app/features
+- Free landlord tools: https://www.tenant-hub.app/tools
+- Blog for landlords: https://www.tenant-hub.app/blog
+- About: https://www.tenant-hub.app/about
 - FAQ: https://www.tenant-hub.app/#faq
 - Start a free trial: https://www.tenant-hub.app/signup
 - Rentals available now: https://www.tenant-hub.app/listings

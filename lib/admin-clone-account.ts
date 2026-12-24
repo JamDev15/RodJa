@@ -11,6 +11,7 @@
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { customDetails } from "@/lib/custom-plan-details";
 
 export interface CloneAccountInput {
   name: string;
@@ -34,6 +35,7 @@ export async function cloneAccountFeatures(sourceAccountId: string, input: Clone
   const source = await prisma.account.findUnique({
     where: { id: sourceAccountId },
     include: {
+      plan: true,
       featureSettings: true,
       properties: { include: { units: { where: { removedAt: null }, orderBy: { unitNumber: "asc" } }, billingProfile: true } },
     },
@@ -67,6 +69,15 @@ export async function cloneAccountFeatures(sourceAccountId: string, input: Clone
         leadNotes: `Created by the platform admin with the same features as ${source.name}.`,
       },
     });
+    // A custom plan belongs to one account, so the new one gets its own copy
+    // (same price and limits, without the note or the setup fee).
+    const custom = customDetails(source.plan);
+    if (custom) {
+      const { name, price, maxUnits, maxTenants, maxProperties } = source.plan;
+      const features = { ...(source.plan.features as Prisma.JsonObject), custom: { ...custom, accountId: account.id, note: null, bills: {} } } as unknown as Prisma.InputJsonValue;
+      const plan = await tx.plan.create({ data: { name, price, maxUnits, maxTenants, maxProperties, isActive: false, features } });
+      await tx.account.update({ where: { id: account.id }, data: { planId: plan.id } });
+    }
     if (source.featureSettings.length) {
       await tx.accountFeature.createMany({ data: source.featureSettings.map((f) => ({ accountId: account.id, feature: f.feature, enabled: f.enabled })) });
     }

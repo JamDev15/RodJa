@@ -5,6 +5,7 @@ import { signIn, getSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell, Notice, thLabel, thLink, thPrimary } from "@/components/public/ui";
+import { SignInTabs } from "@/components/public/sign-in-tabs";
 import { HIDE_IN_APP } from "@/lib/android-app";
 
 function RegisteredBanner() {
@@ -15,6 +16,7 @@ function RegisteredBanner() {
   );
 }
 
+/** Landlords, staff, caretakers and the platform admin share this sign-in; the account decides where they land. */
 export default function LoginPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -79,12 +81,11 @@ export default function LoginPage() {
           <p>
             New to TenantHub? <Link href="/signup" className={thLink}>Start a free trial</Link>
           </p>
-          <p className="text-[13px]">
-            Renting from someone? <Link href="/tenant/login" className={thLink}>Open the tenant portal</Link>
-          </p>
+          <p className="text-[13px]">Staff and caretakers sign in here too.</p>
         </>
       }
     >
+      {mode === "login" && <SignInTabs current="landlord" />}
       {mode === "login" ? (
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">

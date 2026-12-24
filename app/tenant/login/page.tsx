@@ -1,7 +1,7 @@
 "use client";
 import { PasswordInput } from "@/components/ui/password-input";
-import { AuthShell, Notice, thLabel, thLink, thPrimary } from "@/components/public/ui";
-import Link from "next/link";
+import { AuthShell, Notice, thLabel, thPrimary } from "@/components/public/ui";
+import { SignInTabs } from "@/components/public/sign-in-tabs";
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -37,14 +37,10 @@ export default function TenantLoginPage() {
       title={<>Tenant <em>portal.</em></>}
       subtitle="Sign in with the phone number and PIN your landlord gave you."
       footer={
-        <>
-          <p>Forgot your PIN? Ask your landlord to reset it.</p>
-          <p className="text-[13px]">
-            Are you the owner? <Link href="/login" className={thLink}>Owner sign in</Link>
-          </p>
-        </>
+        <p>Forgot your PIN? Ask your landlord to reset it.</p>
       }
     >
+      <SignInTabs current="tenant" />
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
           <label htmlFor="phone" className={thLabel}>Phone number</label>

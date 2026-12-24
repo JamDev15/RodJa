@@ -34,7 +34,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // Read from disk when a Word contract is converted to PDF (lib/word-to-pdf.ts).
-  outputFileTracingIncludes: { "/api/contracts/upload": ["./lib/word-fonts/**/*"] },
+  // Blog posts are read from disk again when a page refreshes, to show ones whose date has come.
+  outputFileTracingIncludes: { "/blog": ["./content/blog/**/*"], "/blog/[slug]": ["./content/blog/**/*"], "/sitemap.xml": ["./content/blog/**/*"], "/api/contracts/upload": ["./lib/word-fonts/**/*"] },
   async headers() {
     return [
       {

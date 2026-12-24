@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { BrandMark } from "./brand";
 import { HIDE_IN_APP } from "@/lib/android-app";
+import { STARTER, peso } from "@/lib/pricing";
 
 const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?: boolean }[] }[] = [
   {
     title: "Product",
     links: [
-      { href: "/#features", label: "Features" },
-      { href: "/#pricing", label: "Pricing", hideInApp: true },
+      { href: "/features", label: "Features" },
+      { href: "/pricing", label: "Pricing", hideInApp: true },
+      { href: "/tools", label: "Free tools" },
       { href: "/#faq", label: "Questions" },
       { href: "/signup", label: "Start a free trial" },
     ],
@@ -17,6 +19,14 @@ const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?
     links: [
       { href: "/tenant/login", label: "Tenant portal" },
       { href: "/listings", label: "Rentals available now" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/blog", label: "Blog" },
+      { href: "mailto:support@tenant-hub.app", label: "Email us" },
     ],
   },
   {
@@ -33,7 +43,7 @@ const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?
 export function SiteFooter() {
   return (
     <footer className="border-t border-th-line bg-th-surface px-4 sm:px-6">
-      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 py-14 sm:grid-cols-2 md:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div className="max-w-xs">
           <div className="flex items-center gap-2.5">
             <BrandMark className="h-7 w-7" />
@@ -59,7 +69,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl border-t border-th-line">
         <div className="flex flex-col justify-between gap-2 py-6 text-[12px] text-th-faint sm:flex-row">
           <p>© {new Date().getFullYear()} TenantHub. Made in the Philippines.</p>
-          <p className={HIDE_IN_APP}>Basic ₱1,500/month (up to 50 tenants) · Pro ₱3,500/month (51 and up), after a 3-day free trial. Prices in Philippine pesos.</p>
+          <p className={HIDE_IN_APP}>Plans from {peso(STARTER.price)}/month, after a 3-day free trial. Prices in Philippine pesos.</p>
         </div>
       </div>
     </footer>

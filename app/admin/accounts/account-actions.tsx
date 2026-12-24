@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
+import { CustomPlanDialog } from "./custom-plan-dialog";
 import {
   Dialog,
   DialogContent,
@@ -156,6 +157,8 @@ export function AccountActions({ accountId, accountName, accountEmail, isActive,
       >
         {advancedBilling ? "Turn off advanced billing" : "Turn on advanced billing"}
       </Button>
+
+      <CustomPlanDialog accountId={accountId} accountName={accountName} />
 
       <Dialog open={cloneOpen} onOpenChange={setCloneOpen}>
         <DialogTrigger asChild>

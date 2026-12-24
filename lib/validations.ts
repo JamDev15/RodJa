@@ -5,7 +5,7 @@ export const forgotPasswordSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(255),
 });
 
-// Every signup starts a 3-day free trial on the Basic plan (₱1,500/month) —
+// Every signup starts a 3-day free trial on the Starter plan (₱499/month) —
 // no plan picker, no payment up front.
 export const signupSchema = z.object({
   ownerName: z.string().trim().min(2, "Please enter your full name").max(200),
@@ -184,6 +184,16 @@ export const adminAccountDeleteSchema = z.object({
 
 export const adminPlanUpdateSchema = z.object({
   isActive: z.boolean(),
+});
+
+const optionalCount = (min: number) => z.number().int().min(min).max(1_000_000).nullable();
+export const adminCustomPlanSchema = z.object({
+  price: z.number().positive().max(1_000_000),
+  setupFee: z.number().min(0).max(1_000_000),
+  maxTenants: optionalCount(1),
+  monthlyTexts: optionalCount(0),
+  note: z.string().trim().max(1000).transform((s) => s || null),
+  updateOpenBill: z.boolean(),
 });
 
 export const adminListingReviewSchema = z.object({

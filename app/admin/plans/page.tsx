@@ -2,6 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import { PlanActions } from "./plan-actions";
+import { CustomPriceGuide } from "./custom-price-guide";
+import { isStandardPlan } from "@/lib/pricing";
+import { ensureStandardPlans } from "@/lib/plans";
+import Link from "next/link";
+import { customDetails } from "@/lib/custom-plan-details";
 
 const FEATURE_LABELS: Record<string, string> = {
   smsReminders: "SMS Reminders",
@@ -18,10 +23,15 @@ function formatLimit(n: number): string {
 }
 
 export default async function AdminPlansPage() {
-  const plans = await prisma.plan.findMany({
+  await ensureStandardPlans();
+  const allPlans = await prisma.plan.findMany({
     orderBy: { price: "asc" },
-    include: { _count: { select: { accounts: true } } },
+    include: { _count: { select: { accounts: true } }, accounts: { select: { id: true, name: true }, take: 1 } },
   });
+  // Custom plans belong to one landlord each and are never on sale, so they get their own list.
+  // Earlier plans show only while someone is still on them.
+  const plans = allPlans.filter((p) => !customDetails(p) && (isStandardPlan(p.id) || p._count.accounts > 0));
+  const customPlans = allPlans.filter((p) => customDetails(p) && p.accounts.length > 0);
 
   return (
     <div className="space-y-6">
@@ -42,8 +52,8 @@ export default async function AdminPlansPage() {
                     {plan.price === 0 ? "Free" : `${formatCurrency(plan.price)}/mo`}
                   </p>
                 </div>
-                <Badge variant={plan.isActive ? "success" : "secondary"}>
-                  {plan.isActive ? "Active" : "Inactive"}
+                <Badge variant={isStandardPlan(plan.id) && plan.isActive ? "success" : "secondary"}>
+                  {!isStandardPlan(plan.id) ? "Earlier plan" : plan.isActive ? "On sale" : "Not on sale"}
                 </Badge>
               </div>
 
@@ -76,7 +86,7 @@ export default async function AdminPlansPage() {
                 <p className="text-sm text-th-muted">
                   <span className="text-th-ink font-semibold">{plan._count.accounts}</span> account{plan._count.accounts === 1 ? "" : "s"} on this plan
                 </p>
-                <PlanActions planId={plan.id} isActive={plan.isActive} />
+                {isStandardPlan(plan.id) && <PlanActions planId={plan.id} isActive={plan.isActive} />}
               </div>
             </div>
           );
@@ -85,6 +95,25 @@ export default async function AdminPlansPage() {
           <p className="text-th-faint text-sm">No plans yet — they're created automatically on first signup.</p>
         )}
       </div>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-th-ink">Custom plans</h2>
+          <p className="mt-1 text-sm text-th-muted">Landlords with their own price. Set one with the Custom plan button in <Link href="/admin/accounts" className="text-th-accent hover:underline">Accounts</Link>.</p>
+        </div>
+        {customPlans.length > 0 && (
+          <ul className="divide-y divide-th-line rounded-xl border border-th-line bg-th-surface">
+            {customPlans.map((p) => (
+              <li key={p.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                <Link href={`/admin/accounts/${p.accounts[0].id}`} className="font-medium text-th-ink hover:text-th-violet">{p.accounts[0].name}</Link>
+                <span className="text-th-muted"><span className="font-semibold text-th-ink">{formatCurrency(p.price)}/mo</span> · {p.maxTenants < 0 ? "no tenant limit" : `up to ${p.maxTenants} tenants`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <CustomPriceGuide />
     </div>
   );
 }

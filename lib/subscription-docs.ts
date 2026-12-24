@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { Account, BillingRecord, Plan } from "@prisma/client";
 import { buildInvoicePdf } from "@/lib/pdf";
 import type { EmailAttachment } from "@/lib/email";
+import { setupFeeOn } from "@/lib/custom-plan-details";
 
 export type SubscriptionDocType = "invoice" | "receipt";
 type RecordWithAccount = BillingRecord & { account: Account & { plan?: Plan } };
@@ -40,6 +41,9 @@ export async function subscriptionPdf(record: RecordWithAccount, type: Subscript
   const contact = settings?.notificationEmail ?? (process.env.EMAIL_FROM?.match(/<([^>]+)>/)?.[1] ?? process.env.EMAIL_FROM ?? "support@tenant-hub.app");
   const plan = record.account.plan ?? (await prisma.plan.findUnique({ where: { id: record.targetPlanId ?? record.account.planId } }));
   const planName = plan?.name ?? "Pro";
+  // Looked up by account, so the fee still shows after a custom plan has ended.
+  const customPlan = await prisma.plan.findFirst({ where: { features: { path: ["custom", "accountId"], equals: record.accountId } } });
+  const withFee = setupFeeOn(customPlan, record);
 
   const buffer = await buildInvoicePdf({
     type,
@@ -47,7 +51,10 @@ export async function subscriptionPdf(record: RecordWithAccount, type: Subscript
     issuedAt: type === "receipt" ? record.paidAt ?? new Date() : record.createdAt,
     dueDate: type === "invoice" ? record.dueDate : null,
     periodLabel: record.period,
-    items: [{ label: `TenantHub ${planName} subscription — ${record.period}`, amount: record.amount }],
+    items: [
+      { label: `TenantHub ${planName} subscription — ${record.period}`, amount: withFee ? withFee.monthly : record.amount },
+      ...(withFee ? [{ label: "One-time setup fee", amount: withFee.setupFee }] : []),
+    ],
     total: record.amount,
     notes: type === "receipt" && record.referenceNumber ? `Paid via GCash/Maya · Reference no. ${record.referenceNumber}` : null,
     businessName: "TenantHub",
