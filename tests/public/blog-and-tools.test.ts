@@ -7,7 +7,7 @@ test("every blog post has a valid header, its own date, and working internal lin
   const posts = await allPosts();
   assert.ok(posts.length > 0);
   assert.equal(new Set(posts.map((p) => p.date)).size, posts.length, "one post per date");
-  const known = new Set([...TOOLS.map((t) => `/tools/${t.slug}`), ...posts.map((p) => `/blog/${p.slug}`), "/tools", "/blog", "/features", "/pricing", "/about", "/signup"]);
+  const known = new Set([...TOOLS.map((t) => `/tools/${t.slug}`), ...posts.map((p) => `/blog/${p.slug}`), "/tools", "/blog", "/features", "/boarding-house-management", "/apartment-management", "/pricing", "/about", "/signup"]);
   for (const p of posts) {
     assert.match(p.slug, /^[a-z0-9-]+$/);
     assert.ok(p.description.length <= 170, `${p.slug}: description is ${p.description.length} characters`);

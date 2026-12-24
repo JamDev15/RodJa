@@ -29,6 +29,8 @@
 - Home and features: https://www.tenant-hub.app/
 - Pricing: https://www.tenant-hub.app/pricing
 - Features: https://www.tenant-hub.app/features
+- Boarding house and dorm management: https://www.tenant-hub.app/boarding-house-management
+- Apartment management: https://www.tenant-hub.app/apartment-management
 - Free landlord tools: https://www.tenant-hub.app/tools
 - Blog for landlords: https://www.tenant-hub.app/blog
 - About: https://www.tenant-hub.app/about

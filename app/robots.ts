@@ -9,8 +9,8 @@ const AI_CRAWLERS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Cl
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: PRIVATE },
-      { userAgent: AI_CRAWLERS, allow: ["/", "/llms.txt"], disallow: PRIVATE },
+      { userAgent: "*", allow: ["/", "/tenant/login"], disallow: PRIVATE },
+      { userAgent: AI_CRAWLERS, allow: ["/", "/tenant/login", "/llms.txt"], disallow: PRIVATE },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,

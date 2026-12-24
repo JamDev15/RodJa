@@ -81,13 +81,11 @@ export default function LandingPage() {
         <section className="px-4 pb-16 pt-12 sm:px-6 sm:pt-20">
           <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 lg:grid-cols-[1fr_1.08fr] lg:gap-12">
             <div>
-              <p className="th-eyebrow flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-th-accent" />Built for Philippine landlords</p>
-              <h1 className="th-display mt-5 text-[40px] leading-[1.02] text-th-ink min-[400px]:text-[46px] sm:text-[64px]">
-                Every peso, accounted for.
-                <br />
-                <em>Every tenant, reminded.</em>
+              <h1 className="th-display text-[40px] leading-[1.04] text-th-ink min-[400px]:text-[44px] sm:text-[60px]">
+                Rental management app for <em>Philippine landlords</em>
               </h1>
-              <p className="mt-6 max-w-md text-[17px] leading-relaxed text-th-muted">
+              <p className="mt-6 text-[19px] font-semibold leading-snug text-th-ink">Every peso, accounted for. Every tenant, reminded.</p>
+              <p className="mt-3 max-w-md text-[17px] leading-relaxed text-th-muted">
                 Track rent and bills, send reminders by SMS and email, sign leases online, and send receipts the moment a GCash payment lands.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">

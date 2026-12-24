@@ -5,6 +5,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Building2, MapPin, Phone, ArrowLeft } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { propertyTypeLabel } from "@/lib/property-type";
 import { UnitStatusBadge } from "@/components/dashboard/payment-badge";
 import { SITE_URL, jsonLdString } from "@/lib/seo";
 
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
   const vacant = property.units.filter((u) => u.status === "vacant");
   const minRent = vacant.length ? Math.min(...vacant.map((u) => u.rentAmount)) : null;
-  const typeLabel = property.type ? property.type.charAt(0).toUpperCase() + property.type.slice(1) : "Rental";
+  const typeLabel = propertyTypeLabel(property.type);
   const title = `${property.name} – ${typeLabel} for rent in ${property.address}`.slice(0, 120);
   const description = [
     vacant.length ? `${vacant.length} unit${vacant.length === 1 ? "" : "s"} available` : "Currently fully occupied",
@@ -87,7 +88,7 @@ export default async function PublicListingDetailPage({ params }: { params: Prom
 
       <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
         <h1 className="text-2xl md:text-3xl font-bold text-th-ink">{property.name}</h1>
-        <span className="rounded-full border border-th-line bg-th-surface px-3 py-1 text-xs text-th-ink/80 capitalize">{property.type}</span>
+        <span className="rounded-full border border-th-line bg-th-surface px-3 py-1 text-xs text-th-ink/80">{propertyTypeLabel(property.type)}</span>
       </div>
       <p className="flex items-center gap-1.5 text-th-muted mb-8">
         <MapPin className="h-4 w-4 shrink-0" /> {property.address}
