@@ -9,6 +9,8 @@ const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?
     links: [
       { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing", hideInApp: true },
+      { href: "/boarding-house-management", label: "For boarding houses" },
+      { href: "/apartment-management", label: "For apartments" },
       { href: "/tools", label: "Free tools" },
       { href: "/#faq", label: "Questions" },
       { href: "/signup", label: "Start a free trial" },
