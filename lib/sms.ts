@@ -154,16 +154,11 @@ export async function sendSMS(to: string, message: string, log?: LogContext): Pr
   let error: string | null = null;
 
   if (!route.apiKey) {
-    error = log?.accountId
-      ? "SMS isn't set up: connect your Semaphore account in Settings › SMS"
-      : "SMS is not configured on this server";
+    error = "SMS is not configured on this server";
   } else {
     const res = await sendViaSemaphore(route.apiKey, to, message, route.sender);
     ok = res.ok;
     error = res.error;
-    if (!ok && error && route.via === "platform" && log?.accountId && /not yet been approved|top-up|insufficient|credit/i.test(error)) {
-      error += " — connect your own Semaphore account in Settings › SMS to send from your account";
-    }
   }
 
   if (log) {
