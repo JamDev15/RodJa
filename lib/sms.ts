@@ -6,7 +6,7 @@ import { openSecret } from "@/lib/secret-box";
 export const SENDER_NAME_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9 ]{1,9})[A-Za-z0-9]$/;
 
 export function defaultSenderName(): string {
-  return process.env.SEMAPHORE_SENDER_NAME || "TENANTHUB";
+  return process.env.SEMAPHORE_SENDER_NAME || "TENANTHUBPH";
 }
 
 const SEMAPHORE = "https://api.semaphore.co/api/v4";
