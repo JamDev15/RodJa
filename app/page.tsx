@@ -4,7 +4,9 @@ import { ArrowUpRight, Check, Bell, FileSignature, ReceiptText } from "lucide-re
 import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { HeroBoard } from "@/components/public/hero-board";
-import { CUSTOM_FROM, PLANS, TRIAL_DAYS, peso } from "@/lib/pricing";
+import { TRIAL_DAYS } from "@/lib/pricing";
+import { PricingPlans } from "@/components/public/pricing-plans";
+import { FaqList } from "@/components/public/faq-list";
 import { HIDE_IN_APP } from "@/lib/android-app";
 import {
   DEFAULT_DESCRIPTION, DEFAULT_TITLE, FAQ, PRICE_PHP,
@@ -33,15 +35,6 @@ const INCLUDED = [
   { tag: "Workflows", title: "Follow-ups that run themselves", body: "Invoice, wait, nudge, alert you. Stops the moment the tenant pays." },
   { tag: "Tenant portal", title: "A home for your tenants", body: "Balances, payment upload, contracts, receipts, and repair requests in one place." },
   { tag: "Listings", title: "Fill vacancies faster", body: "A shareable page for empty units, ready to post in Facebook groups." },
-];
-
-const PLAN = [
-  "Unlimited properties and units",
-  "Reminders by email, SMS, and push",
-  "Invoices and automatic receipts",
-  "E-signed lease contracts",
-  "Workflows and message history",
-  "Tenant portal, listings, and chat assistant",
 ];
 
 function Ledger() {
@@ -238,43 +231,7 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {PLANS.map((plan) => (
-                <div key={plan.id} className="th-shadow flex flex-col rounded-3xl border border-th-line bg-th-surface p-7">
-                  <p className="th-eyebrow">{plan.who}</p>
-                  <h3 className="th-display mt-2 text-[26px] text-th-ink">{plan.name}</h3>
-                  <p className="mt-5">
-                    <span className="th-display tabular text-[44px] leading-none text-th-ink">{peso(plan.price)}</span>
-                    <span className="mt-1 block text-[13px] text-th-muted">per month</span>
-                  </p>
-                  <Link href="/signup" className={`${pill} mt-7 w-full bg-th-brand text-th-on-brand hover:bg-th-brand-hover`} aria-label={`Start your free trial, ${plan.name} plan`}>
-                    Start free
-                  </Link>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 rounded-3xl border border-th-line bg-th-surface p-7 sm:p-8">
-              <h3 className="text-[15px] font-semibold text-th-ink">Included in every plan</h3>
-              <ul className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {PLAN.map((l) => (
-                  <li key={l} className="flex items-start gap-2.5 text-[14px] text-th-ink">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-th-paid" strokeWidth={2.5} />{l}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="mt-4 flex flex-col gap-5 rounded-3xl border border-th-line bg-th-tint p-7 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-              <div>
-                <h3 className="th-display text-[26px] text-th-ink">Custom, from {peso(CUSTOM_FROM)} per month</h3>
-                <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-th-muted">For large properties or special billing needs. We set it up with you. A one-time setup fee applies.</p>
-              </div>
-              <a href="mailto:support@tenant-hub.app?subject=TenantHub%20custom%20plan" className={`${pill} shrink-0 border border-th-brand text-th-ink hover:bg-th-raised`}>Talk to us</a>
-            </div>
-            <p className="mt-6 text-center text-[14px] text-th-muted">
-              First {TRIAL_DAYS} days free on every plan — no card or GCash needed to start.
-            </p>
+            <div className="mt-12"><PricingPlans /></div>
           </div>
           <p className="mx-auto mt-10 max-w-2xl text-center text-[13px] leading-relaxed text-th-faint">
             When the trial ends your account pauses until you subscribe. Nothing is deleted — your properties, tenants, and records stay saved.
@@ -326,20 +283,7 @@ export default function LandingPage() {
                 Still unsure? Tick “call me” when you sign up and we'll set up your first property with you.
               </p>
             </div>
-            <div className="divide-y divide-th-line border-y border-th-line">
-              {FAQ.map((f) => (
-                <details key={f.q} className={`group py-5 ${/₱|subscribe/i.test(f.a) ? HIDE_IN_APP : ""}`}>
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 [&::-webkit-details-marker]:hidden">
-                    <h3 className="text-[15px] font-semibold text-th-ink">{f.q}</h3>
-                    <span aria-hidden className="relative h-3.5 w-3.5 shrink-0 text-th-muted">
-                      <span className="absolute left-0 top-1/2 h-[1.5px] w-3.5 -translate-y-1/2 bg-current" />
-                      <span className="absolute left-1/2 top-0 h-3.5 w-[1.5px] -translate-x-1/2 bg-current transition-transform group-open:scale-y-0" />
-                    </span>
-                  </summary>
-                  <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-th-muted">{f.a}</p>
-                </details>
-              ))}
-            </div>
+            <FaqList items={FAQ} />
           </div>
         </section>
 

@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { BrandLink } from "./brand";
+import { MobileMenu } from "./mobile-menu";
 import { ThemeToggle } from "./theme-toggle";
 import { HIDE_IN_APP } from "@/lib/android-app";
 
 const LINKS: { href: string; label: string; hideInApp?: boolean }[] = [
-  { href: "/#features", label: "Features" },
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#pricing", label: "Pricing", hideInApp: true },
-  { href: "/#faq", label: "Questions" },
+  { href: "/features", label: "Features" },
+  { href: "/pricing", label: "Pricing", hideInApp: true },
+  { href: "/tools", label: "Tools" },
+  { href: "/blog", label: "Blog" },
+  { href: "/about", label: "About" },
   { href: "/listings", label: "Rentals" },
 ];
 
@@ -36,6 +38,7 @@ export function SiteHeader({ minimal = false }: { minimal?: boolean }) {
             <span className="hidden sm:inline">Start free trial</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
+          {!minimal && <MobileMenu links={LINKS} />}
         </div>
       </div>
     </header>

@@ -240,3 +240,11 @@ body { overflow-wrap: break-word; }
 .th-only-in-app { display: none !important; }
 html[data-th-app="android"] .th-hide-in-app { display: none !important; }
 html[data-th-app="android"] .th-only-in-app { display: block !important; }
+
+/* Free receipt tool: print the receipt only, in ink on white. */
+@media print {
+  body:has(.th-print) *:not(:has(.th-print)):not(.th-print):not(.th-print *) { display: none !important; }
+  body:has(.th-print) *:has(.th-print) { display: block !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: #fff !important; }
+  .th-print, .th-print * { color: #111 !important; }
+  .th-print { max-width: 600px; border: 0 !important; background: #fff !important; box-shadow: none !important; }
+}

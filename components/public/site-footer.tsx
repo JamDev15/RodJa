@@ -7,8 +7,9 @@ const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?
   {
     title: "Product",
     links: [
-      { href: "/#features", label: "Features" },
-      { href: "/#pricing", label: "Pricing", hideInApp: true },
+      { href: "/features", label: "Features" },
+      { href: "/pricing", label: "Pricing", hideInApp: true },
+      { href: "/tools", label: "Free tools" },
       { href: "/#faq", label: "Questions" },
       { href: "/signup", label: "Start a free trial" },
     ],
@@ -18,6 +19,14 @@ const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?
     links: [
       { href: "/tenant/login", label: "Tenant portal" },
       { href: "/listings", label: "Rentals available now" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/blog", label: "Blog" },
+      { href: "mailto:support@tenant-hub.app", label: "Email us" },
     ],
   },
   {
@@ -34,7 +43,7 @@ const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?
 export function SiteFooter() {
   return (
     <footer className="border-t border-th-line bg-th-surface px-4 sm:px-6">
-      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 py-14 sm:grid-cols-2 md:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div className="max-w-xs">
           <div className="flex items-center gap-2.5">
             <BrandMark className="h-7 w-7" />

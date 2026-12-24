@@ -27,7 +27,11 @@
 ## Key pages
 
 - Home and features: https://www.tenant-hub.app/
-- Pricing: https://www.tenant-hub.app/#pricing
+- Pricing: https://www.tenant-hub.app/pricing
+- Features: https://www.tenant-hub.app/features
+- Free landlord tools: https://www.tenant-hub.app/tools
+- Blog for landlords: https://www.tenant-hub.app/blog
+- About: https://www.tenant-hub.app/about
 - FAQ: https://www.tenant-hub.app/#faq
 - Start a free trial: https://www.tenant-hub.app/signup
 - Rentals available now: https://www.tenant-hub.app/listings
