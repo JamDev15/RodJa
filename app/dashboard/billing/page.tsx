@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle } from "lucide-react";
 import { BillingPayForm } from "./billing-pay-form";
 import { UpgradeButton } from "./upgrade-button";
-import { BASIC, PRO, peso } from "@/lib/pricing";
+import { STARTER, isStandardPlan, peso } from "@/lib/pricing";
+import { ensureStandardPlans } from "@/lib/plans";
 import { customDetails, setupFeeOn } from "@/lib/custom-plan-details";
 
 const EVERY_FEATURE = [
@@ -16,21 +17,19 @@ const EVERY_FEATURE = [
   "Payment methods with QR codes",
   "Household logins, activity history, exports",
 ];
-const PLAN_FEATURES: Record<string, string[]> = {
-  [BASIC.name]: [`Up to ${BASIC.maxTenants} tenants`, ...EVERY_FEATURE],
-  [PRO.name]: [`${BASIC.maxTenants + 1} tenants and up, no limit`, ...EVERY_FEATURE],
-};
-
 export default async function BillingPage() {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
 
+  await ensureStandardPlans();
   const [account, plans] = await Promise.all([
     prisma.account.findUnique({
       where: { id: accountId },
       include: { plan: true, billingRecords: { orderBy: { createdAt: "desc" }, take: 6 } },
     }),
-    prisma.plan.findMany({ where: { isActive: true, price: { gt: 0 } }, orderBy: { price: "asc" } }),
+    prisma.plan
+      .findMany({ where: { isActive: true }, orderBy: { price: "asc" } })
+      .then((rows) => rows.filter((p) => isStandardPlan(p.id))),
   ]);
 
   const everPaid = account?.billingRecords.some((b) => b.status === "paid") ?? false;
@@ -60,8 +59,8 @@ export default async function BillingPage() {
       {trialDaysLeft !== null && (
         <div className={`rounded-xl border p-4 text-sm ${trialDaysLeft <= 0 ? "border-th-danger/30 bg-th-danger-soft text-th-danger" : "border-th-due/30 bg-th-due-soft text-th-due"}`}>
           {trialDaysLeft <= 0
-            ? `Your free trial has ended. Subscribe to ${account?.plan.name ?? "a plan"} (${peso(account?.plan.price ?? BASIC.price)}/month) below to keep using TenantHub.`
-            : `Your free trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} (${formatDate(account!.trialEndsAt!)}). Subscribe anytime for ${peso(account?.plan.price ?? BASIC.price)}/month — no interruption, nothing to set up again.`}
+            ? `Your free trial has ended. Subscribe to ${account?.plan.name ?? "a plan"} (${peso(account?.plan.price ?? STARTER.price)}/month) below to keep using TenantHub.`
+            : `Your free trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} (${formatDate(account!.trialEndsAt!)}). Subscribe anytime for ${peso(account?.plan.price ?? STARTER.price)}/month — no interruption, nothing to set up again.`}
         </div>
       )}
 
@@ -157,15 +156,20 @@ export default async function BillingPage() {
       )}
 
       {/* Plans */}
-      {!isCustom && currentBill?.status !== "submitted" && plans.some((p) => p.name === BASIC.name || p.name === PRO.name) && (
+      {!isCustom && !account?.lifetimeAccess && currentBill?.status !== "submitted" && plans.length > 0 && (
         <div>
           <h2 className="text-lg font-semibold text-th-ink mb-1">Plans</h2>
           <p className="text-sm text-th-muted mb-3">
-            Both plans include every feature; they differ only in how many tenants you have. You have {tenantCount} active tenant{tenantCount === 1 ? "" : "s"}.
-            {!plans.some((p) => p.id === account?.planId) && account?.plan.price ? ` You're on the earlier ${peso(account.plan.price)} plan, which you keep as long as you stay subscribed.` : ""}
+            Every plan includes every feature; they differ only in how many tenants you have. You have {tenantCount} active tenant{tenantCount === 1 ? "" : "s"}.
+            {!plans.some((p) => p.id === account?.planId) && account?.plan.price ? ` You're on the earlier ${peso(account.plan.price)} plan, which you keep until you switch.` : ""}
           </p>
+          <ul className="mb-4 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {EVERY_FEATURE.map((f) => (
+              <li key={f} className="flex items-center gap-1.5 text-xs text-th-muted"><CheckCircle className="h-3 w-3 shrink-0 text-th-paid" />{f}</li>
+            ))}
+          </ul>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {plans.filter((p) => p.name === BASIC.name || p.name === PRO.name).map((plan) => {
+            {plans.map((plan) => {
               const isCurrent = plan.id === account?.planId;
               const tooSmall = plan.maxTenants >= 0 && tenantCount > plan.maxTenants;
               return (
@@ -177,16 +181,9 @@ export default async function BillingPage() {
                   <p className="text-2xl font-bold text-th-ink mb-3">
                     {peso(plan.price)}<span className="text-sm font-normal text-th-muted">/mo</span>
                   </p>
-                  <ul className="space-y-1 mb-4">
-                    {(PLAN_FEATURES[plan.name] ?? []).map((f) => (
-                      <li key={f} className="flex items-center gap-1.5 text-xs text-th-muted">
-                        <CheckCircle className="h-3 w-3 text-th-paid shrink-0" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
+                  <p className="mb-4 text-sm text-th-muted">{plan.maxTenants < 0 ? "Any number of tenants" : `Up to ${plan.maxTenants} tenants`}</p>
                   {!isCurrent && !tooSmall && <UpgradeButton planId={plan.id} label={plan.price > (account?.plan.price ?? 0) ? `Upgrade to ${plan.name}` : `Switch to ${plan.name}`} />}
-                  {!isCurrent && tooSmall && <p className="text-xs text-th-faint">For up to {plan.maxTenants} tenants. You have {tenantCount}.</p>}
+                  {!isCurrent && tooSmall && <p className="text-xs text-th-faint">You have {tenantCount} tenants, so this plan is too small.</p>}
                 </div>
               );
             })}

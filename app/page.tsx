@@ -4,7 +4,7 @@ import { ArrowUpRight, Check, Bell, FileSignature, ReceiptText } from "lucide-re
 import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { HeroBoard } from "@/components/public/hero-board";
-import { BASIC, PRO, TRIAL_DAYS, peso } from "@/lib/pricing";
+import { CUSTOM_FROM, PLANS, TRIAL_DAYS, peso } from "@/lib/pricing";
 import { HIDE_IN_APP } from "@/lib/android-app";
 import {
   DEFAULT_DESCRIPTION, DEFAULT_TITLE, FAQ, PRICE_PHP,
@@ -226,9 +226,9 @@ export default function LandingPage() {
             <div className="max-w-2xl">
               <p className="th-eyebrow">Simple pricing</p>
               <h2 className="th-display mt-4 text-[38px] leading-[1.05] text-th-ink sm:text-[52px]">
-                Two plans.
+                Pay for your size.
                 <br />
-                <em>Every feature in both.</em>
+                <em>Get every feature.</em>
               </h2>
               <p className="mt-5 max-w-md text-[16px] leading-relaxed text-th-muted">
                 Pick by how many tenants you have. Properties and units are unlimited. Try everything free for {TRIAL_DAYS} days, then pay by GCash or Maya.
@@ -238,37 +238,42 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
-              {[
-                { plan: BASIC, who: `1 to ${BASIC.maxTenants} tenants`, featured: false },
-                { plan: PRO, who: `${BASIC.maxTenants + 1} tenants and up, no limit`, featured: true },
-              ].map(({ plan, who, featured }) => (
-                <div key={plan.name} className={`th-shadow rounded-3xl border bg-th-surface p-7 sm:p-8 ${featured ? "border-th-brand" : "border-th-line"}`}>
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="th-eyebrow">{who}</p>
-                      <p className="th-display mt-2 text-[26px] text-th-ink">{plan.name}</p>
-                    </div>
-                    <p className="text-right">
-                      <span className="th-display tabular text-[44px] leading-none text-th-ink">{peso(plan.price)}</span>
-                      <span className="block text-[12px] text-th-muted">per month</span>
-                    </p>
-                  </div>
-                  <ul className="mt-6 space-y-2.5">
-                    {[featured ? "Unlimited tenants" : `Up to ${BASIC.maxTenants} tenants`, ...PLAN].map((l) => (
-                      <li key={l} className="flex items-start gap-2.5 text-[14px] text-th-ink">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-th-paid" strokeWidth={2.5} />{l}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href="/signup" className={`${pill} mt-7 w-full bg-th-brand text-th-on-brand hover:bg-th-brand-hover`}>
-                    Start your free trial
+            <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {PLANS.map((plan) => (
+                <div key={plan.id} className="th-shadow flex flex-col rounded-3xl border border-th-line bg-th-surface p-7">
+                  <p className="th-eyebrow">{plan.who}</p>
+                  <h3 className="th-display mt-2 text-[26px] text-th-ink">{plan.name}</h3>
+                  <p className="mt-5">
+                    <span className="th-display tabular text-[44px] leading-none text-th-ink">{peso(plan.price)}</span>
+                    <span className="mt-1 block text-[13px] text-th-muted">per month</span>
+                  </p>
+                  <Link href="/signup" className={`${pill} mt-7 w-full bg-th-brand text-th-on-brand hover:bg-th-brand-hover`} aria-label={`Start your free trial, ${plan.name} plan`}>
+                    Start free
                   </Link>
                 </div>
               ))}
             </div>
+
+            <div className="mt-4 rounded-3xl border border-th-line bg-th-surface p-7 sm:p-8">
+              <h3 className="text-[15px] font-semibold text-th-ink">Included in every plan</h3>
+              <ul className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {PLAN.map((l) => (
+                  <li key={l} className="flex items-start gap-2.5 text-[14px] text-th-ink">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-th-paid" strokeWidth={2.5} />{l}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-5 rounded-3xl border border-th-line bg-th-tint p-7 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+              <div>
+                <h3 className="th-display text-[26px] text-th-ink">Custom, from {peso(CUSTOM_FROM)} per month</h3>
+                <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-th-muted">For large properties or special billing needs. We set it up with you. A one-time setup fee applies.</p>
+              </div>
+              <a href="mailto:support@tenant-hub.app?subject=TenantHub%20custom%20plan" className={`${pill} shrink-0 border border-th-brand text-th-ink hover:bg-th-raised`}>Talk to us</a>
+            </div>
             <p className="mt-6 text-center text-[14px] text-th-muted">
-              First {TRIAL_DAYS} days free on either plan — no card or GCash needed to start.
+              First {TRIAL_DAYS} days free on every plan — no card or GCash needed to start.
             </p>
           </div>
           <p className="mx-auto mt-10 max-w-2xl text-center text-[13px] leading-relaxed text-th-faint">

@@ -1,58 +1,58 @@
 import { prisma } from "@/lib/prisma";
-
-import { BASIC, PRO, TRIAL_DAYS as TRIAL, planForTenants } from "@/lib/pricing";
+import { PLANS, STARTER, TRIAL_DAYS as TRIAL, isStandardPlan, peso, planForTenants } from "@/lib/pricing";
 import { customDetails } from "@/lib/custom-plan-details";
 
 /**
- * TenantHub sells two plans, both with every feature and a 3-day free trial:
- * Basic (₱1,500/month, up to 50 tenants) and Pro (₱3,500/month, 51 and up).
- * Accounts that subscribed to the older ₱499 plan keep it (it's no longer
- * sold) and keep paying ₱499.
+ * TenantHub sells the plans in lib/pricing.ts, all with every feature and a
+ * 3-day free trial. Accounts on earlier plans (₱499 unlimited, Basic ₱1,500,
+ * Pro ₱3,500) keep that plan and price until they switch themselves.
  */
-export const SUBSCRIPTION_PRICE = BASIC.price;
 export const TRIAL_DAYS = TRIAL;
-export const PLAN_NAME = BASIC.name;
 
 export const ALL_FEATURES = { smsReminders: true, paymentProof: true, publicListings: true, maintenance: true, contracts: true, invoices: true, automations: true };
 
-const DEFAULT_PLANS = [
-  { name: "Free", price: 0, maxUnits: 3, maxTenants: 20, maxProperties: 1, features: { smsReminders: false, paymentProof: false, publicListings: false, maintenance: false } },
-  { name: BASIC.name, price: BASIC.price, maxUnits: -1, maxTenants: BASIC.maxTenants, maxProperties: -1, features: ALL_FEATURES },
-  { name: PRO.name, price: PRO.price, maxUnits: -1, maxTenants: PRO.maxTenants, maxProperties: -1, features: ALL_FEATURES },
-];
+/** Creates any missing standard plan rows. Fixed ids, so running it twice (or at once) is safe. */
+export async function ensureStandardPlans(): Promise<void> {
+  const ids = PLANS.map((p) => p.id);
+  if ((await prisma.plan.count({ where: { id: { in: ids } } })) === ids.length) return;
+  await prisma.plan.createMany({
+    data: PLANS.map(({ id, name, price, maxTenants }) => ({ id, name, price, maxTenants, maxUnits: -1, maxProperties: -1, features: ALL_FEATURES })),
+    skipDuplicates: true,
+  });
+}
 
-/** A sellable plan by name (Basic or Pro), creating the default rows on a fresh database. */
+/** A standard plan's row by name. */
 export async function getPlanByName(name: string) {
-  const find = () => prisma.plan.findFirst({ where: { name, isActive: true, price: { gt: 0 } }, orderBy: { createdAt: "desc" } });
-  let plan = await find();
-  if (!plan) {
-    await prisma.plan.createMany({ data: DEFAULT_PLANS.filter((p) => p.name === name), skipDuplicates: true });
-    plan = await find();
-  }
+  const plan = PLANS.find((p) => p.name === name);
   if (!plan) throw new Error(`Plan ${name} missing`);
-  return plan;
+  await ensureStandardPlans();
+  return prisma.plan.findUniqueOrThrow({ where: { id: plan.id } });
 }
 
-/** The plan new sign-ups start their trial on: Basic. */
+/** The plan new sign-ups start their trial on. */
 export async function getSubscriptionPlan() {
-  return getPlanByName(PLAN_NAME);
+  return getPlanByName(STARTER.name);
 }
+
+/** The earlier Basic plan (₱1,500, up to 50 tenants), which was sold with a limit. */
+const isEarlierBasic = (p: { name: string; price: number }) => p.name === "Basic" && p.price === 1500;
 
 /**
- * Basic allows up to 50 tenants. Returns null when one more tenant fits, or
- * a message asking to upgrade. Never blocks legacy or unlimited plans.
+ * Returns null when one more tenant fits, or a message asking to upgrade.
+ * Never blocks unlimited plans, or earlier plans that were sold without a limit.
  */
 export async function tenantLimitMessage(accountId: string): Promise<string | null> {
-  const account = await prisma.account.findUnique({ where: { id: accountId }, select: { lifetimeAccess: true, plan: { select: { maxTenants: true, name: true, price: true, features: true } } } });
-  const custom = customDetails(account?.plan);
-  // Only the new Basic plan and custom plans are capped; older plans keep the behavior they had.
-  if (!account || account.lifetimeAccess || account.plan.maxTenants < 0 || (account.plan.price !== BASIC.price && !custom)) return null;
+  const account = await prisma.account.findUnique({ where: { id: accountId }, select: { lifetimeAccess: true, plan: true } });
+  if (!account || account.lifetimeAccess || account.plan.maxTenants < 0) return null;
+  const { plan } = account;
+  const custom = customDetails(plan);
+  if (!custom && !isStandardPlan(plan.id) && !isEarlierBasic(plan)) return null;
   const count = await prisma.tenant.count({ where: { isActive: true, deletedAt: null, unit: { property: { accountId } } } });
-  if (count < account.plan.maxTenants) return null;
-  if (custom) return `Your custom plan includes up to ${account.plan.maxTenants} tenants. Email support@tenant-hub.app to raise the limit.`;
-  return `Your ${account.plan.name} plan includes up to ${account.plan.maxTenants} tenants. Upgrade to Pro (${PRO_LABEL}) in Settings › Billing & plan to add more.`;
+  if (count < plan.maxTenants) return null;
+  if (custom) return `Your custom plan includes up to ${plan.maxTenants} tenants. Email support@tenant-hub.app to raise the limit.`;
+  const next = planForTenants(count + 1);
+  return `Your ${plan.name} plan includes up to ${plan.maxTenants} tenants. Switch to ${next.name} (${peso(next.price)}/month) in Settings › Billing & plan to add more.`;
 }
-const PRO_LABEL = `₱${PRO.price.toLocaleString("en-PH")}/month, 51 tenants and up`;
 
 /** An account is "in trial" until it has made its first approved payment. */
 export async function hasEverPaid(accountId: string): Promise<boolean> {
@@ -60,7 +60,7 @@ export async function hasEverPaid(accountId: string): Promise<boolean> {
   return !!paid;
 }
 
-/** The plan an account should pay for: its own custom plan, else Basic up to 50 active tenants, Pro above. */
+/** The plan an account should pay for: its own custom plan, else the one that fits its active tenants. */
 export async function planForAccount(accountId: string) {
   const account = await prisma.account.findUnique({ where: { id: accountId }, select: { plan: true } });
   if (account && customDetails(account.plan)) return account.plan;

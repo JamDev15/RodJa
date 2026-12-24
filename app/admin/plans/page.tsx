@@ -2,7 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import { PlanActions } from "./plan-actions";
-import { ProposedPricing } from "./proposed-pricing";
+import { CustomPriceGuide } from "./custom-price-guide";
+import { isStandardPlan } from "@/lib/pricing";
+import { ensureStandardPlans } from "@/lib/plans";
 import Link from "next/link";
 import { customDetails } from "@/lib/custom-plan-details";
 
@@ -21,12 +23,14 @@ function formatLimit(n: number): string {
 }
 
 export default async function AdminPlansPage() {
+  await ensureStandardPlans();
   const allPlans = await prisma.plan.findMany({
     orderBy: { price: "asc" },
     include: { _count: { select: { accounts: true } }, accounts: { select: { id: true, name: true }, take: 1 } },
   });
   // Custom plans belong to one landlord each and are never on sale, so they get their own list.
-  const plans = allPlans.filter((p) => !customDetails(p));
+  // Earlier plans show only while someone is still on them.
+  const plans = allPlans.filter((p) => !customDetails(p) && (isStandardPlan(p.id) || p._count.accounts > 0));
   const customPlans = allPlans.filter((p) => customDetails(p) && p.accounts.length > 0);
 
   return (
@@ -48,8 +52,8 @@ export default async function AdminPlansPage() {
                     {plan.price === 0 ? "Free" : `${formatCurrency(plan.price)}/mo`}
                   </p>
                 </div>
-                <Badge variant={plan.isActive ? "success" : "secondary"}>
-                  {plan.isActive ? "Active" : "Inactive"}
+                <Badge variant={isStandardPlan(plan.id) && plan.isActive ? "success" : "secondary"}>
+                  {!isStandardPlan(plan.id) ? "Earlier plan" : plan.isActive ? "On sale" : "Not on sale"}
                 </Badge>
               </div>
 
@@ -82,7 +86,7 @@ export default async function AdminPlansPage() {
                 <p className="text-sm text-th-muted">
                   <span className="text-th-ink font-semibold">{plan._count.accounts}</span> account{plan._count.accounts === 1 ? "" : "s"} on this plan
                 </p>
-                <PlanActions planId={plan.id} isActive={plan.isActive} />
+                {isStandardPlan(plan.id) && <PlanActions planId={plan.id} isActive={plan.isActive} />}
               </div>
             </div>
           );
@@ -109,7 +113,7 @@ export default async function AdminPlansPage() {
         )}
       </section>
 
-      <ProposedPricing />
+      <CustomPriceGuide />
     </div>
   );
 }

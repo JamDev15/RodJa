@@ -33,7 +33,7 @@ function run() {
     prisma.billingRecord.create({ data: { accountId, status, dueDate: new Date(due), amount, period: "P", ...extra } });
   const bills = (accountId: string) => prisma.billingRecord.findMany({ where: { accountId }, orderBy: { dueDate: "asc" } });
   const planOf = async (id: string) => (await prisma.account.findUniqueOrThrow({ where: { id }, include: { plan: true } })).plan;
-  const basic = () => plans.getPlanByName("Basic");
+  const basic = () => plans.getPlanByName("Starter");
   const addTenants = async (accountId: string, count: number) => {
     const p = await prisma.property.create({ data: { accountId, name: "P", address: "Cebu", type: "apartment" } });
     const u = await prisma.unit.create({ data: { propertyId: p.id, unitNumber: "1", rentAmount: 1 } });
@@ -68,7 +68,7 @@ function run() {
       await prisma.billingRecord.update({ where: { id: next.id }, data: { status: "paid" } });
       await billing.runBillingSweep(new Date("2027-01-05T01:00:00Z"));
       assert.deepEqual((await bills(id)).map((b) => b.amount), [1500, 13000, 5000]);
-      assert.deepEqual((await bills(other)).map((b) => b.amount), [1500, 1500], "nobody else's bill changes");
+      assert.deepEqual((await bills(other)).map((b) => b.amount), [1500, 499], "nobody else's bill changes");
       assert.equal((await planOf(id)).isActive, false, "never on sale");
     });
 
@@ -106,12 +106,12 @@ function run() {
       assert.equal((await cp.endCustomPlan(id)).ok, false);
     });
 
-    test("ending it with too many tenants for Basic moves them to Pro", async () => {
+    test("ending it with too many tenants for the earlier plan moves them to one that fits", async () => {
       const id = await account((await basic()).id);
       await cp.saveCustomPlan(id, base, NOW);
       await addTenants(id, 51);
       await cp.endCustomPlan(id);
-      assert.equal((await planOf(id)).name, "Pro");
+      assert.equal((await planOf(id)).name, "Plus");
     });
 
     test("tenant limit applies, and renewals keep the custom price", async () => {
