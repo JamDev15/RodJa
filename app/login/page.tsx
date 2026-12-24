@@ -16,22 +16,8 @@ function RegisteredBanner() {
   );
 }
 
+/** Landlords, staff, caretakers and the platform admin share this sign-in; the account decides where they land. */
 export default function LoginPage() {
-  return (
-    <Suspense fallback={<LoginForm admin={false} />}>
-      <LoginFromUrl />
-    </Suspense>
-  );
-}
-
-function LoginFromUrl() {
-  const admin = useSearchParams().get("as") === "admin";
-  // The key clears a half-typed form and any error when switching.
-  return <LoginForm key={admin ? "admin" : "landlord"} admin={admin} />;
-}
-
-/** Landlords, staff, caretakers and the platform admin share one sign-in; the account decides where they land. */
-function LoginForm({ admin }: { admin: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -89,19 +75,17 @@ function LoginForm({ admin }: { admin: boolean }) {
   return (
     <AuthShell
       title={mode === "login" ? <>Welcome <em>back.</em></> : <>Reset your <em>password.</em></>}
-      subtitle={mode === "login" ? admin ? "For the TenantHub team only." : "Sign in to manage your properties and tenants." : "We'll email you a new temporary password."}
+      subtitle={mode === "login" ? "Sign in to manage your properties and tenants." : "We'll email you a new temporary password."}
       footer={
-        admin ? undefined : (
-          <>
-            <p>
-              New to TenantHub? <Link href="/signup" className={thLink}>Start a free trial</Link>
-            </p>
-            <p className="text-[13px]">Staff and caretakers sign in here too.</p>
-          </>
-        )
+        <>
+          <p>
+            New to TenantHub? <Link href="/signup" className={thLink}>Start a free trial</Link>
+          </p>
+          <p className="text-[13px]">Staff and caretakers sign in here too.</p>
+        </>
       }
     >
-      {mode === "login" && <SignInTabs current={admin ? "admin" : "landlord"} />}
+      {mode === "login" && <SignInTabs current="landlord" />}
       {mode === "login" ? (
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
@@ -112,14 +96,13 @@ function LoginForm({ admin }: { admin: boolean }) {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label htmlFor="password" className={thLabel}>Password</label>
-              {/* Password reset by email covers landlord and staff accounts only. */}
-              {!admin && <button
+              <button
                 type="button"
                 onClick={() => { setMode("forgot"); setError(""); setForgotMessage(""); }}
                 className={`text-[13px] ${thLink}`}
               >
                 Forgot password?
-              </button>}
+              </button>
             </div>
             <PasswordInput id="password" autoComplete="current-password" className="th-input" placeholder="Your password"
               value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
@@ -132,9 +115,9 @@ function LoginForm({ admin }: { admin: boolean }) {
           {error && (
             <Notice tone="error">
               {error}
-              {!admin && <span className={`mt-1 block text-[13px] text-th-muted ${HIDE_IN_APP}`}>
+              <span className={`mt-1 block text-[13px] text-th-muted ${HIDE_IN_APP}`}>
                 Trial ended or account paused? <Link href="/renew" className={thLink}>Reactivate your account</Link>
-              </span>}
+              </span>
             </Notice>
           )}
           <button type="submit" className={thPrimary} disabled={loading}>
