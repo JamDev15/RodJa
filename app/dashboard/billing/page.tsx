@@ -7,6 +7,7 @@ import { CheckCircle } from "lucide-react";
 import { BillingPayForm } from "./billing-pay-form";
 import { UpgradeButton } from "./upgrade-button";
 import { BASIC, PRO, peso } from "@/lib/pricing";
+import { customDetails, setupFeeOn } from "@/lib/custom-plan-details";
 
 const EVERY_FEATURE = [
   "Every feature: contracts, statements, channels, automations",
@@ -45,6 +46,8 @@ export default async function BillingPage() {
   const [propCount, unitCount, tenantCount] = stats;
 
   const currentBill = account?.billingRecords.find((b) => ["pending", "submitted", "overdue", "rejected"].includes(b.status));
+  const isCustom = !!customDetails(account?.plan);
+  const setup = currentBill ? setupFeeOn(account?.plan, currentBill) : null;
   const platformSettings = currentBill ? await prisma.platformSettings.findFirst() : null;
 
   return (
@@ -70,7 +73,7 @@ export default async function BillingPage() {
             <h2 className="text-2xl font-bold text-th-ink mt-1">{account?.plan.name}{inTrial ? " — Free trial" : ""}</h2>
           </div>
           <Badge variant="default" className="text-sm px-3 py-1">
-            {account?.plan.price === 0 ? "Free" : `₱${account?.plan.price}/mo`}
+            {account?.plan.price === 0 ? "Free" : `${peso(account?.plan.price ?? 0)}/mo`}
           </Badge>
         </div>
 
@@ -109,6 +112,7 @@ export default async function BillingPage() {
               <p className="text-sm text-th-muted mt-1">
                 {currentBill.period} · {formatCurrency(currentBill.amount)} · Due {formatDate(currentBill.dueDate)}
               </p>
+              {setup && <p className="text-sm text-th-muted">{formatCurrency(setup.monthly)} subscription + {formatCurrency(setup.setupFee)} one-time setup fee</p>}
               {currentBill.status === "submitted" && (
                 <p className="text-sm text-th-accent mt-1">Submitted — awaiting approval.</p>
               )}
@@ -153,7 +157,7 @@ export default async function BillingPage() {
       )}
 
       {/* Plans */}
-      {currentBill?.status !== "submitted" && plans.some((p) => p.name === BASIC.name || p.name === PRO.name) && (
+      {!isCustom && currentBill?.status !== "submitted" && plans.some((p) => p.name === BASIC.name || p.name === PRO.name) && (
         <div>
           <h2 className="text-lg font-semibold text-th-ink mb-1">Plans</h2>
           <p className="text-sm text-th-muted mb-3">

@@ -6,6 +6,7 @@ import { addMonths } from "@/lib/billing";
 import { AccountActions } from "../account-actions";
 import { SmsSenderForm } from "../sms-sender-form";
 import { defaultSenderName } from "@/lib/sms";
+import { customDetails, setupFeeOn } from "@/lib/custom-plan-details";
 
 /** Platform admin: one owner account — who they are, their plan and billing, properties and tenants. */
 export default async function AdminAccountPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,6 +34,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
   const ownGateway = await prisma.smsGateway
     .findUnique({ where: { accountId: id }, select: { apiKeyLast4: true, senderName: true } })
     .catch(() => null);
+  const custom = customDetails(account.plan);
   const lastPaid = bills.find((b) => b.status === "paid");
   const paidUntil = lastPaid ? addMonths(lastPaid.dueDate, 1) : null;
 
@@ -57,6 +59,8 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
           {row("Login email", account.email)}
           {row("Status", account.isActive ? "Active" : "Suspended")}
           {row("Plan", `${account.plan.name}${account.plan.price ? ` · ${formatCurrency(account.plan.price)}/month` : ""}`)}
+          {custom && row("Tenant limit", account.plan.maxTenants < 0 ? "No limit" : account.plan.maxTenants)}
+          {custom && row("Texts agreed a month", custom.monthlyTexts?.toLocaleString("en-PH") ?? "Not set")}
           {row("Paid until", account.lifetimeAccess ? "Lifetime" : paidUntil ? formatDate(paidUntil) : account.trialEndsAt ? `Trial to ${formatDate(account.trialEndsAt)}` : "—")}
           {row("Advanced billing rules", account.advancedBilling ? "On" : "Off")}
           {row("Joined", formatDate(account.createdAt))}
@@ -69,6 +73,13 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
           {row("Staff logins", account.users.length)}
         </section>
       </div>
+
+      {custom?.note && (
+        <section className="rounded-xl border border-th-line bg-th-surface p-4">
+          <h2 className="text-sm font-semibold text-th-ink">Custom plan note (private)</h2>
+          <p className="mt-1 whitespace-pre-wrap text-sm text-th-muted">{custom.note}</p>
+        </section>
+      )}
 
       {ownGateway ? (
         <p className="rounded-xl border border-th-line bg-th-surface p-4 text-sm text-th-muted">
@@ -105,7 +116,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
             {bills.map((b) => (
               <li key={b.id} className="flex flex-wrap justify-between gap-3 px-4 py-2 text-sm">
                 <span className="text-th-ink">{b.period}<span className="block text-xs text-th-muted">Due {formatDate(b.dueDate)}{b.referenceNumber ? ` · ${b.referenceNumber}` : ""}</span></span>
-                <span className="text-right"><span className="text-th-ink">{formatCurrency(b.amount)}</span><span className="block text-xs capitalize text-th-muted">{b.status}</span></span>
+                <span className="text-right"><span className="text-th-ink">{formatCurrency(b.amount)}</span>{setupFeeOn(account.plan, b) && <span className="block text-xs text-th-muted">includes {formatCurrency(setupFeeOn(account.plan, b)!.setupFee)} setup</span>}<span className="block text-xs capitalize text-th-muted">{b.status}</span></span>
               </li>
             ))}
           </ul>

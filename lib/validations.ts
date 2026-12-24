@@ -186,6 +186,16 @@ export const adminPlanUpdateSchema = z.object({
   isActive: z.boolean(),
 });
 
+const optionalCount = (min: number) => z.number().int().min(min).max(1_000_000).nullable();
+export const adminCustomPlanSchema = z.object({
+  price: z.number().positive().max(1_000_000),
+  setupFee: z.number().min(0).max(1_000_000),
+  maxTenants: optionalCount(1),
+  monthlyTexts: optionalCount(0),
+  note: z.string().trim().max(1000).transform((s) => s || null),
+  updateOpenBill: z.boolean(),
+});
+
 export const adminListingReviewSchema = z.object({
   action: z.enum(["approve", "reject"]),
 });

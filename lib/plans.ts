@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 
 import { BASIC, PRO, TRIAL_DAYS as TRIAL, planForTenants } from "@/lib/pricing";
+import { customDetails } from "@/lib/custom-plan-details";
 
 /**
  * TenantHub sells two plans, both with every feature and a 3-day free trial:
@@ -12,7 +13,7 @@ export const SUBSCRIPTION_PRICE = BASIC.price;
 export const TRIAL_DAYS = TRIAL;
 export const PLAN_NAME = BASIC.name;
 
-const ALL_FEATURES = { smsReminders: true, paymentProof: true, publicListings: true, maintenance: true, contracts: true, invoices: true, automations: true };
+export const ALL_FEATURES = { smsReminders: true, paymentProof: true, publicListings: true, maintenance: true, contracts: true, invoices: true, automations: true };
 
 const DEFAULT_PLANS = [
   { name: "Free", price: 0, maxUnits: 3, maxTenants: 20, maxProperties: 1, features: { smsReminders: false, paymentProof: false, publicListings: false, maintenance: false } },
@@ -42,11 +43,13 @@ export async function getSubscriptionPlan() {
  * a message asking to upgrade. Never blocks legacy or unlimited plans.
  */
 export async function tenantLimitMessage(accountId: string): Promise<string | null> {
-  const account = await prisma.account.findUnique({ where: { id: accountId }, select: { lifetimeAccess: true, plan: { select: { maxTenants: true, name: true, price: true } } } });
-  // Only the new Basic plan is capped; older plans keep the behavior they had.
-  if (!account || account.lifetimeAccess || account.plan.maxTenants < 0 || account.plan.price !== BASIC.price) return null;
+  const account = await prisma.account.findUnique({ where: { id: accountId }, select: { lifetimeAccess: true, plan: { select: { maxTenants: true, name: true, price: true, features: true } } } });
+  const custom = customDetails(account?.plan);
+  // Only the new Basic plan and custom plans are capped; older plans keep the behavior they had.
+  if (!account || account.lifetimeAccess || account.plan.maxTenants < 0 || (account.plan.price !== BASIC.price && !custom)) return null;
   const count = await prisma.tenant.count({ where: { isActive: true, deletedAt: null, unit: { property: { accountId } } } });
   if (count < account.plan.maxTenants) return null;
+  if (custom) return `Your custom plan includes up to ${account.plan.maxTenants} tenants. Email support@tenant-hub.app to raise the limit.`;
   return `Your ${account.plan.name} plan includes up to ${account.plan.maxTenants} tenants. Upgrade to Pro (${PRO_LABEL}) in Settings › Billing & plan to add more.`;
 }
 const PRO_LABEL = `₱${PRO.price.toLocaleString("en-PH")}/month, 51 tenants and up`;
@@ -57,8 +60,10 @@ export async function hasEverPaid(accountId: string): Promise<boolean> {
   return !!paid;
 }
 
-/** The plan an account should pay for: Basic up to 50 active tenants, Pro above. */
+/** The plan an account should pay for: its own custom plan, else Basic up to 50 active tenants, Pro above. */
 export async function planForAccount(accountId: string) {
+  const account = await prisma.account.findUnique({ where: { id: accountId }, select: { plan: true } });
+  if (account && customDetails(account.plan)) return account.plan;
   const count = await prisma.tenant.count({ where: { isActive: true, deletedAt: null, unit: { property: { accountId } } } });
   return getPlanByName(planForTenants(count).name);
 }

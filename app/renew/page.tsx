@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { verifySignedToken } from "@/lib/tokens";
 import { planForAccount } from "@/lib/plans";
 import { formatCurrency } from "@/lib/utils";
+import { setupFeeOn } from "@/lib/custom-plan-details";
 import { RenewForm, RenewLogin } from "./renew-forms";
 import { HIDE_IN_APP, ONLY_IN_APP } from "@/lib/android-app";
 
@@ -64,6 +65,8 @@ export default async function RenewPage({ searchParams }: { searchParams: Promis
 
   const latest = account.billingRecords[0];
   const amount = account.plan.price > 0 && latest && latest.status !== "paid" ? latest.amount : plan.price;
+  const setup = latest ? setupFeeOn(account.plan, latest) : null;
+  const price = setup ? `${formatCurrency(setup.monthly)}/month plus a one-time ${formatCurrency(setup.setupFee)} setup fee` : `${formatCurrency(amount)}/month`;
   const awaiting = latest?.status === "submitted";
   const trialEnded = reason === "trial_ended" || (!!account.trialEndsAt && account.trialEndsAt <= new Date() && latest?.status !== "paid");
 
@@ -75,7 +78,7 @@ export default async function RenewPage({ searchParams }: { searchParams: Promis
       subtitle={
         awaiting
           ? "We received your reference number. You'll get an email with a login link as soon as it's approved."
-          : <span className={HIDE_IN_APP}>{`Hi ${account.ownerName}. Subscribe for ${formatCurrency(amount)}/month to pick up where you left off — your properties, tenants, and records are all saved.`}</span>
+          : <span className={HIDE_IN_APP}>{`Hi ${account.ownerName}. Subscribe for ${price} to pick up where you left off — your properties, tenants, and records are all saved.`}</span>
       }
       footer={footer}
     >

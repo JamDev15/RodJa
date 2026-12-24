@@ -117,6 +117,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     prisma.loginToken.deleteMany({ where: { accountId: id } }),
     prisma.onboardingProgress.deleteMany({ where: { accountId: id } }),
     prisma.account.delete({ where: { id } }),
+    // Their custom plan, if they ever had one (it holds the admin's private note).
+    prisma.plan.deleteMany({ where: { features: { path: ["custom", "accountId"], equals: id } } }),
   ]);
 
   return NextResponse.json({ success: true });
