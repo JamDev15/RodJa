@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { activeItemId, BOTTOM_BAR, HOME, isMenuPage, NAV_FOOTER, visibleGroups, type NavIcon, type NavItem } from "@/lib/nav";
 import { ThemeToggle } from "@/components/public/theme-toggle";
 import { TextSizeToggle } from "@/components/public/text-size-toggle";
+import { PillNav } from "@/components/public/pill-nav";
 import { useSmartBack } from "@/components/smart-back";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -137,32 +138,16 @@ export function Sidebar({ accountName, off = [], badges: tabBadges = {} }: Sideb
         </div>
       </div>
 
-      {/* Phone: bottom bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-th-line bg-th-surface pb-safe lg:hidden" aria-label="Main pages">
-        <div className="mx-auto flex max-w-lg">
-          {bar.map((item) => {
-            const { id, label } = item;
-            const Icon = ICONS[item.icon];
-            const active = activeId === id;
-            return (
-              <Link key={id} href={item.href} aria-current={active ? "page" : undefined} className={cn("flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px]", active ? "font-semibold text-th-brand" : "text-th-muted")}>
-                <span className="relative">
-                  <Icon className="h-5 w-5" aria-hidden />
-                  {badges[id] ? <CountBadge id={id} count={badges[id]} className="absolute -right-3 -top-1.5" /> : null}
-                </span>
-                {label}
-              </Link>
-            );
-          })}
-          <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="main-menu" className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] text-th-muted">
-            <span className="relative">
-              <Menu className="h-5 w-5" aria-hidden />
-              {menuDot && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-th-danger" aria-hidden />}
-            </span>
-            Menu
-          </button>
-        </div>
-      </nav>
+      {/* Phone: floating oval bar */}
+      <PillNav
+        label="Main pages"
+        className="lg:hidden"
+        items={[
+          ...bar.map((i) => ({ key: i.id, label: i.label, icon: ICONS[i.icon], href: i.href, active: activeId === i.id, count: badges[i.id], countLabel: BADGE_TEXT[i.id] })),
+          // Lit when the page you're on is only reachable from the menu.
+          { key: "menu", label: "Menu", icon: Menu, onClick: () => setOpen(true), expanded: open, controls: "main-menu", dot: menuDot, active: !!activeId && !BOTTOM_BAR.includes(activeId) },
+        ]}
+      />
 
       {open && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={close} aria-hidden="true" />}
 

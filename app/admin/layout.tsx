@@ -17,7 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="flex h-dvh bg-th-canvas overflow-x-hidden">
       <AdminNav />
       <main className="flex-1 min-w-0 pt-appbar lg:pt-0 lg:ml-64 overflow-y-auto overflow-x-hidden">
-        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:p-8">{children}</div>
+        <div className="p-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.75rem+env(safe-area-inset-bottom))] lg:p-8">{children}</div>
       </main>
     </div>
   );

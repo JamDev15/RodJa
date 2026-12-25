@@ -122,7 +122,7 @@ export function AssistantWidget() {
     <>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 sm:right-6 lg:bottom-6 items-center justify-center rounded-full bg-th-brand text-th-on-brand shadow-lg shadow-th-brand/30 hover:bg-th-brand-hover transition-colors"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 sm:right-6 lg:bottom-6 items-center justify-center rounded-full bg-th-brand text-th-on-brand shadow-lg shadow-th-brand/30 hover:bg-th-brand-hover transition-colors"
         aria-label="Open assistant"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { CaretakerNav } from "@/components/caretaker-nav";
 import { SignOutButton } from "./sign-out";
 import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
 import { RestartTourButton } from "@/components/onboarding/restart-tour-button";
@@ -25,11 +25,8 @@ export default async function CaretakerLayout({ children }: { children: React.Re
           <SignOutButton />
         </span>
       </header>
-      <nav className="flex gap-1 border-b border-th-line bg-th-surface px-4 py-2 text-sm" aria-label="Caretaker">
-        <Link href="/caretaker" className="rounded-lg px-3 py-1.5 text-th-muted hover:bg-th-raised hover:text-th-ink">Meter readings</Link>
-        <Link href="/caretaker/work-orders" className="rounded-lg px-3 py-1.5 text-th-muted hover:bg-th-raised hover:text-th-ink">Work orders</Link>
-      </nav>
-      <main className="mx-auto max-w-lg px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">{children}</main>
+      <CaretakerNav />
+      <main className="mx-auto max-w-lg px-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] pt-6">{children}</main>
       {isCaretaker && <OnboardingTour tours={tours} placement="caretaker" />}
     </div>
   );
