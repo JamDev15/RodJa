@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
-  ArrowLeft, BarChart3, BellRing, Building2, ChevronDown, CreditCard, DoorOpen, Droplets, FileBarChart, FileSignature, Globe,
-  HelpCircle, Home, LayoutDashboard, LogOut, Menu, MessageSquare, MessagesSquare, Receipt, Settings, UserRoundX, Users, Wrench, X,
+  ArrowLeft, BarChart3, BellRing, Building2, ChevronDown, CreditCard, Droplets, FileBarChart, Globe,
+  HelpCircle, Home, LayoutDashboard, LogOut, Menu, MessagesSquare, Settings, Users, Wrench, X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,12 +15,12 @@ import { TextSizeToggle } from "@/components/public/text-size-toggle";
 import { useSmartBack } from "@/components/smart-back";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
-  home: LayoutDashboard, properties: Building2, tenants: Users, contracts: FileSignature, moves: DoorOpen, repairs: Wrench, listings: Globe,
-  payments: CreditCard, unpaid: UserRoundX, utilities: Droplets, expenses: Receipt, messages: MessageSquare, chats: MessagesSquare,
-  reminders: BellRing, analytics: BarChart3, reports: FileBarChart, settings: Settings, help: HelpCircle,
+  home: LayoutDashboard, properties: Building2, tenants: Users, maintenance: Wrench, listings: Globe, collection: CreditCard,
+  utilities: Droplets, communicate: MessagesSquare, reminders: BellRing, analytics: BarChart3, reports: FileBarChart,
+  settings: Settings, help: HelpCircle,
 };
 
-const BADGE_TEXT: Record<string, string> = { payments: "waiting for approval", repairs: "new repair requests" };
+const BADGE_TEXT: Record<string, string> = { collection: "payments waiting for approval", maintenance: "new repair requests" };
 
 // Groups the person folded away, remembered on this device.
 const FOLD_KEY = "th-menu-folded";
@@ -76,11 +76,11 @@ interface SidebarProps {
   accountName?: string;
   /** Features switched off in Settings › Features. */
   off?: string[];
-  /** Counts shown next to menu items, by item id (see lib/nav.ts). */
+  /** Counts by tab id (see lib/nav.ts); a menu item shows its tabs added up. */
   badges?: Record<string, number>;
 }
 
-export function Sidebar({ accountName, off = [], badges = {} }: SidebarProps) {
+export function Sidebar({ accountName, off = [], badges: tabBadges = {} }: SidebarProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const foldedRaw = useSyncExternalStore(subscribeFolded, readFolded, () => "");
@@ -88,13 +88,15 @@ export function Sidebar({ accountName, off = [], badges = {} }: SidebarProps) {
   const groups = visibleGroups(new Set(off));
   const all = [HOME, ...groups.flatMap((g) => g.items), ...NAV_FOOTER];
   const activeId = activeItemId(pathname, all);
+  const badges: Record<string, number> = Object.fromEntries(all.map((i) => [i.id, (i.tabs ?? []).reduce((n, t) => n + (tabBadges[t.id] ?? 0), 0)]));
+  const bar = BOTTOM_BAR.flatMap((id) => all.find((i) => i.id === id) ?? []);
   // Back only on pages inside a section (a tenant, a contract), never on the
   // main menu pages themselves.
   const showBack = !isMenuPage(pathname, all);
   const goBack = useSmartBack("/dashboard");
   const close = () => setOpen(false);
   // Counts not already on the bottom bar show as a dot on Menu.
-  const menuDot = Object.entries(badges).some(([id, n]) => n > 0 && !BOTTOM_BAR.some((b) => b.id === id));
+  const menuDot = Object.entries(badges).some(([id, n]) => n > 0 && !BOTTOM_BAR.includes(id));
 
   useEffect(() => {
     if (!open) return;
@@ -138,12 +140,12 @@ export function Sidebar({ accountName, off = [], badges = {} }: SidebarProps) {
       {/* Phone: bottom bar */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-th-line bg-th-surface pb-safe lg:hidden" aria-label="Main pages">
         <div className="mx-auto flex max-w-lg">
-          {BOTTOM_BAR.map(({ id, label }) => {
-            const item = all.find((i) => i.id === id)!;
+          {bar.map((item) => {
+            const { id, label } = item;
             const Icon = ICONS[item.icon];
             const active = activeId === id;
             return (
-              <Link key={id} href={item.href} aria-current={active ? "page" : undefined} className={cn("flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] min-[360px]:text-xs", active ? "font-semibold text-th-brand" : "text-th-muted")}>
+              <Link key={id} href={item.href} aria-current={active ? "page" : undefined} className={cn("flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px]", active ? "font-semibold text-th-brand" : "text-th-muted")}>
                 <span className="relative">
                   <Icon className="h-5 w-5" aria-hidden />
                   {badges[id] ? <CountBadge id={id} count={badges[id]} className="absolute -right-3 -top-1.5" /> : null}
@@ -152,7 +154,7 @@ export function Sidebar({ accountName, off = [], badges = {} }: SidebarProps) {
               </Link>
             );
           })}
-          <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="main-menu" className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] text-th-muted min-[360px]:text-xs">
+          <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="main-menu" className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] text-th-muted">
             <span className="relative">
               <Menu className="h-5 w-5" aria-hidden />
               {menuDot && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-th-danger" aria-hidden />}

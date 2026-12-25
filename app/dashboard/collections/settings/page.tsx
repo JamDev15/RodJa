@@ -64,7 +64,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-th-ink">Collections setup</h1>
+          <h1 className="text-2xl font-bold text-th-ink">Billing setup</h1>
           <p className="text-sm text-th-muted">Changes apply to statements generated from now on. Issued statements keep their amounts.</p>
           <p className="mt-1 text-sm text-th-muted">
             Only billing is set here. Reminders, when statements are emailed, and electricity-receipt reminders are in{" "}

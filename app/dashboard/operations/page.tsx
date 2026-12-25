@@ -18,7 +18,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-th-ink">Move-ins &amp; outs</h1>
+          <h1 className="text-2xl font-bold text-th-ink">Move-in / move-out</h1>
           <p className="text-sm text-th-muted">{name} · who is moving, leases ending and vacant rooms</p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />

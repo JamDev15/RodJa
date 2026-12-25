@@ -217,7 +217,7 @@ function Header({ properties, propertyId, name }: { properties: { id: string; na
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold text-th-ink">Collections</h1>
+        <h1 className="text-2xl font-bold text-th-ink">Statements &amp; billing</h1>
         <p className="text-sm text-th-muted">{name} · statements, payments and receipts</p>
       </div>
       <PropertyPicker properties={properties} value={propertyId} />

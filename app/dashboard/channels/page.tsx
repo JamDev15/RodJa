@@ -72,7 +72,7 @@ export default async function ChannelsPage() {
       )}
 
       <p className="text-xs text-th-faint">
-        For a private conversation with one tenant, use <Link href="/dashboard/operations/inbox" className="underline">Messages</Link>.
+        For a private conversation with one tenant, use <Link href="/dashboard/operations/inbox" className="underline">Communicate › Messages</Link>.
       </p>
     </div>
   );

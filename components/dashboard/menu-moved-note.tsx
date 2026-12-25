@@ -24,10 +24,12 @@ export function MenuMovedNote({ operations }: { operations: boolean }) {
   return (
     <div className="flex items-start gap-3 rounded-xl border border-th-line bg-th-surface p-4 text-sm">
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-th-ink">Your menu is now grouped</p>
+        <p className="font-semibold text-th-ink">Your menu is now shorter</p>
         <p className="mt-1 text-th-muted">
-          {operations && <>Everything that was inside Operations has its own place: Repairs and Move-ins &amp; outs are under Manage, Expenses is under Rent &amp; money, Messages is under Communicate, and Reports is under Insights. </>}
-          Channels is now called Group chats, and Automations is now called Reminders. Your records haven&apos;t changed.
+          Payments and Who hasn&apos;t paid are under Collection. Water, electric and expenses are under Utilities.
+          {operations && <> Move-ins, contracts and repairs are under Maintenance.</>}{" "}
+          Messages and group chats (before: Channels) are under Communicate.
+          Automations is now called Reminders. Your records haven&apos;t changed.
         </p>
       </div>
       <button

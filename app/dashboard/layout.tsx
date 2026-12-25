@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { SectionTabs } from "@/components/dashboard/section-tabs";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { AssistantWidget } from "@/components/dashboard/assistant-widget";
 import { getAccessState } from "@/lib/access";
@@ -42,7 +43,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const off = await disabledFeatures(user.accountId);
   const badges: Record<string, number> = {};
-  // Counts by menu item (lib/nav.ts): payments waiting for approval, new
+  // Counts by tab (lib/nav.ts); a menu item shows its tabs added up: payments waiting for approval, new
   // repair requests, unread private messages and group chats.
   if (user.accountId) {
     const a = await ownerAttention(user.accountId);
@@ -59,6 +60,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <Sidebar accountName={user?.accountName} off={[...off]} badges={badges} />
       <main className="flex-1 min-w-0 pt-appbar lg:pt-0 lg:ml-64 overflow-y-auto overflow-x-hidden">
         <div className="p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:p-8">
+          <SectionTabs off={[...off]} badges={badges} />
           {children}
         </div>
       </main>

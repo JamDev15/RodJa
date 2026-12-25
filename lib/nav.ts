@@ -2,28 +2,36 @@
  * The landlord menu: what's in it, how it's grouped, and which item is lit up
  * for a page. Pure data — no database or React — so it can be unit tested.
  *
- * Everyday pages sit one tap away under a plain-word heading. Pages that used
- * to be tabs inside "Operations" now have their own place here; their
- * addresses didn't change, so old links, emails and bookmarks still work.
+ * Related pages share one menu item and show as tabs at the top of the page
+ * (Collection, Utilities, Maintenance, Communicate, Reminders). Page addresses
+ * didn't change, so old links, emails and bookmarks still work.
  */
 import type { FeatureKey } from "@/lib/features";
 
 export type NavIcon =
-  | "home" | "properties" | "tenants" | "contracts" | "moves" | "repairs" | "listings"
-  | "payments" | "unpaid" | "utilities" | "expenses"
-  | "messages" | "chats" | "reminders" | "analytics" | "reports" | "settings" | "help";
+  | "home" | "properties" | "tenants" | "maintenance" | "listings" | "collection" | "utilities"
+  | "communicate" | "reminders" | "analytics" | "reports" | "settings" | "help";
+
+/** One page inside a menu item, shown as a tab at the top. */
+export interface NavTab {
+  id: string;
+  label: string;
+  href: string;
+  /** Hidden when this feature is switched off in Settings › Features. */
+  feature?: FeatureKey;
+  /** Other main pages that belong to this tab. */
+  also?: string[];
+}
 
 export interface NavItem {
   id: string;
   label: string;
+  /** Page it opens. With tabs, the first tab that's switched on is used. */
   href: string;
   icon: NavIcon;
-  /** Hidden when this feature is switched off in Settings › Features. */
   feature?: FeatureKey;
-  /** Other pages that belong to this item. */
   also?: string[];
-  /** Used in order when `feature` is off but one of these is still on. */
-  fallback?: { feature: FeatureKey; href: string }[];
+  tabs?: NavTab[];
 }
 
 export interface NavGroup {
@@ -40,36 +48,58 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "properties", label: "Properties", href: "/dashboard/properties", icon: "properties", also: ["/dashboard/units"] },
       { id: "tenants", label: "Tenants", href: "/dashboard/tenants", icon: "tenants" },
-      { id: "contracts", label: "Contracts", href: "/dashboard/contracts", icon: "contracts", feature: "contracts" },
-      { id: "moves", label: "Move-ins & outs", href: "/dashboard/operations", icon: "moves", feature: "operations" },
-      { id: "repairs", label: "Repairs", href: "/dashboard/operations/maintenance", icon: "repairs", feature: "operations" },
+      {
+        id: "maintenance", label: "Maintenance", href: "/dashboard/operations", icon: "maintenance",
+        tabs: [
+          { id: "moves", label: "Move-in / move-out", href: "/dashboard/operations", feature: "operations", also: ["/dashboard/operations/tenancies", "/dashboard/operations/checklists"] },
+          { id: "contracts", label: "Contracts", href: "/dashboard/contracts", feature: "contracts" },
+          { id: "repairs", label: "Repairs", href: "/dashboard/operations/maintenance", feature: "operations" },
+        ],
+      },
       { id: "listings", label: "Listings", href: "/dashboard/listings", icon: "listings", feature: "listings" },
     ],
   },
   {
-    id: "money", label: "Rent & money",
+    id: "money", label: "Money",
     items: [
-      { id: "payments", label: "Payments", href: "/dashboard/payments", icon: "payments", also: ["/dashboard/collections"] },
-      { id: "unpaid", label: "Who hasn't paid", href: "/dashboard/unpaid", icon: "unpaid" },
       {
-        id: "utilities", label: "Water & electric", href: "/dashboard/collections/water", icon: "utilities", feature: "collections",
-        also: ["/dashboard/collections/electric-bill", "/dashboard/collections/electricity", "/dashboard/collections/veco"],
+        id: "collection", label: "Collection", href: "/dashboard/unpaid", icon: "collection",
+        tabs: [
+          { id: "unpaid", label: "Who hasn't paid", href: "/dashboard/unpaid" },
+          { id: "payments", label: "Payments", href: "/dashboard/payments" },
+          { id: "statements", label: "Statements & billing", href: "/dashboard/collections", feature: "collections", also: ["/dashboard/collections/statements", "/dashboard/collections/settings"] },
+        ],
       },
       {
-        id: "expenses", label: "Expenses", href: "/dashboard/operations/expenses", icon: "expenses", feature: "operations",
-        also: ["/dashboard/operations/petty-cash", "/dashboard/operations/utilities"],
+        id: "utilities", label: "Utilities", href: "/dashboard/collections/water", icon: "utilities",
+        tabs: [
+          { id: "water", label: "Water", href: "/dashboard/collections/water", feature: "collections" },
+          { id: "electric", label: "Electric", href: "/dashboard/collections/electric-bill", feature: "collections", also: ["/dashboard/collections/electricity", "/dashboard/collections/veco"] },
+          { id: "expenses", label: "Expenses", href: "/dashboard/operations/expenses", feature: "operations" },
+          { id: "petty-cash", label: "Petty cash", href: "/dashboard/operations/petty-cash", feature: "operations" },
+          { id: "building-bills", label: "Building bills", href: "/dashboard/operations/utilities", feature: "operations" },
+        ],
       },
     ],
   },
   {
-    id: "communicate", label: "Communicate",
+    id: "contact", label: "Contact tenants",
     items: [
-      { id: "messages", label: "Messages", href: "/dashboard/operations/inbox", icon: "messages", feature: "operations", also: ["/dashboard/operations/announcements"] },
-      { id: "chats", label: "Group chats", href: "/dashboard/channels", icon: "chats", feature: "channels" },
       {
-        id: "reminders", label: "Reminders", href: "/dashboard/automations", icon: "reminders", feature: "automations",
-        also: ["/dashboard/workflows", "/dashboard/reminders"],
-        fallback: [{ feature: "workflows", href: "/dashboard/workflows" }, { feature: "reminders", href: "/dashboard/reminders" }],
+        id: "communicate", label: "Communicate", href: "/dashboard/operations/inbox", icon: "communicate",
+        tabs: [
+          { id: "messages", label: "Messages", href: "/dashboard/operations/inbox", feature: "operations" },
+          { id: "chats", label: "Group chats", href: "/dashboard/channels", feature: "channels" },
+          { id: "announcements", label: "Announcements", href: "/dashboard/operations/announcements", feature: "operations" },
+        ],
+      },
+      {
+        id: "reminders", label: "Reminders", href: "/dashboard/automations", icon: "reminders",
+        tabs: [
+          { id: "automations", label: "Single messages", href: "/dashboard/automations", feature: "automations" },
+          { id: "workflows", label: "Multi-step follow-ups", href: "/dashboard/workflows", feature: "workflows" },
+          { id: "built-in", label: "Built-in reminders", href: "/dashboard/reminders", feature: "reminders" },
+        ],
       },
     ],
   },
@@ -88,18 +118,14 @@ export const NAV_FOOTER: NavItem[] = [
   { id: "help", label: "Help", href: "/dashboard/help", icon: "help" },
 ];
 
-/** Bottom bar on phones. Core pages only, so it never changes shape. */
-export const BOTTOM_BAR: { id: string; label: string }[] = [
-  { id: "home", label: "Home" },
-  { id: "tenants", label: "Tenants" },
-  { id: "payments", label: "Payments" },
-  { id: "unpaid", label: "Unpaid" },
-];
+/** Bottom bar on phones, beside Menu. Items an account switched off are left out. */
+export const BOTTOM_BAR = ["home", "tenants", "collection", "communicate"];
 
 function resolve(item: NavItem, off: ReadonlySet<string>): NavItem | null {
-  if (!item.feature || !off.has(item.feature)) return item;
-  const alt = item.fallback?.find((f) => !off.has(f.feature));
-  return alt ? { ...item, href: alt.href } : null;
+  if (item.feature && off.has(item.feature)) return null;
+  if (!item.tabs) return item;
+  const tabs = item.tabs.filter((t) => !t.feature || !off.has(t.feature));
+  return tabs.length ? { ...item, tabs, href: tabs[0].href } : null;
 }
 
 /** The groups this account sees, without switched-off items or empty groups. */
@@ -109,13 +135,19 @@ export function visibleGroups(off: ReadonlySet<string>): NavGroup[] {
     .filter((g) => g.items.length > 0);
 }
 
+/** Every main page of an item: its own, its tabs' and their close relatives. */
+function pagesOf(item: NavItem | NavTab): string[] {
+  const tabs = "tabs" in item && item.tabs ? item.tabs.flatMap(pagesOf) : [];
+  return [item.href, ...(item.also ?? []), ...tabs];
+}
+
 const covers = (base: string, path: string) => path === base || path.startsWith(`${base}/`);
 
-/** Id of the menu item a page belongs to: the closest (longest) match wins. */
-export function activeItemId(pathname: string, items: NavItem[]): string | null {
+/** Id of the menu item (or tab) a page belongs to: the closest match wins. */
+export function activeItemId(pathname: string, items: (NavItem | NavTab)[]): string | null {
   let best: { id: string; length: number } | null = null;
   for (const item of items) {
-    for (const base of [item.href, ...(item.also ?? [])]) {
+    for (const base of pagesOf(item)) {
       const hit = base === "/dashboard" ? pathname === base : covers(base, pathname);
       if (hit && (!best || base.length > best.length)) best = { id: item.id, length: base.length };
     }
@@ -123,31 +155,26 @@ export function activeItemId(pathname: string, items: NavItem[]): string | null 
   return best?.id ?? null;
 }
 
-/** A main menu page (or one of its tabs): no Back button needed there. */
+/** A main menu page or one of its tabs: no Back button needed there. */
 export function isMenuPage(pathname: string, items: NavItem[]): boolean {
-  return items.some((i) => i.href === pathname || i.also?.includes(pathname));
+  return items.some((i) => pagesOf(i).includes(pathname));
 }
 
-export type OpsTab = "overview" | "tenancies" | "checklists" | "inbox" | "announcements" | "expenses" | "petty-cash" | "utilities" | "maintenance" | "reports";
+/** Tabs to show on a page. None inside a record (one contract, one chat). */
+export function tabsFor(pathname: string, off: ReadonlySet<string>): { label: string; tabs: NavTab[]; active: string | null } | null {
+  const items = visibleGroups(off).flatMap((g) => g.items);
+  const item = items.find((i) => i.tabs && pagesOf(i).includes(pathname));
+  if (!item?.tabs || item.tabs.length < 2) return null;
+  return { label: item.label, tabs: item.tabs, active: activeItemId(pathname, item.tabs) };
+}
 
-const OPS_TABS: { key: OpsTab; label: string; path: string }[][] = [
-  [
-    { key: "overview", label: "Overview", path: "/dashboard/operations" },
-    { key: "tenancies", label: "Tenancies", path: "/dashboard/operations/tenancies" },
-    { key: "checklists", label: "Checklists", path: "/dashboard/operations/checklists" },
-  ],
-  [
-    { key: "inbox", label: "Private messages", path: "/dashboard/operations/inbox" },
-    { key: "announcements", label: "Announcements", path: "/dashboard/operations/announcements" },
-  ],
-  [
-    { key: "expenses", label: "Expenses", path: "/dashboard/operations/expenses" },
-    { key: "petty-cash", label: "Petty cash", path: "/dashboard/operations/petty-cash" },
-    { key: "utilities", label: "Building utility bills", path: "/dashboard/operations/utilities" },
-  ],
+const MOVE_TABS = [
+  { key: "overview", label: "Overview", path: "/dashboard/operations" },
+  { key: "tenancies", label: "Tenancies", path: "/dashboard/operations/tenancies" },
+  { key: "checklists", label: "Checklists", path: "/dashboard/operations/checklists" },
 ];
 
-/** Tabs beside a page: only its close relatives. None for Repairs and Reports. */
+/** Smaller tabs inside Move-in / move-out. */
 export function opsTabs(active: string) {
-  return OPS_TABS.find((set) => set.some((t) => t.key === active)) ?? [];
+  return MOVE_TABS.some((t) => t.key === active) ? MOVE_TABS : [];
 }

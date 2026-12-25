@@ -59,7 +59,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       how: [
         "Everything follows one order: Property → rooms → tenants → bills → payments → reports.",
         "Home (this page) shows what needs your attention, then this month: collected, not due yet and overdue.",
-        "The menu is in groups: Manage, Rent & money, Communicate and Insights. Tap a group name to fold it away. On a phone, tap Menu at the bottom.",
+        "The menu is in groups: Manage, Money, Contact tenants and Insights. Pages that belong together, like payments and who hasn't paid, are tabs at the top. Tap a group name to fold it away. On a phone, tap Menu at the bottom.",
         "The \"Set up your rentals\" checklist on this page tracks your first setup steps and disappears once they're done.",
       ],
       tip: "Use Next and Back to move through the tour. The page behind this box changes to the part being explained.",
@@ -97,8 +97,8 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       id: "payments", title: "4. Bills and payments", href: "/dashboard/payments", icon: "payments",
       intro: "Every month each tenant gets a rent bill (plus electricity and water if you add them). This page shows what's paid, pending and overdue.",
       how: [
-        "When a tenant uploads proof of payment, it shows here with a red number on Payments. Open it, check the screenshot, then Approve or Reject.",
-        "Paid in cash? Open Who hasn't paid in the menu and tap \"Record payment\" beside the tenant.",
+        "When a tenant uploads proof of payment, it shows here with a red number on Collection. Open it, check the screenshot, then Approve or Reject.",
+        "Paid in cash? Open Collection › Who hasn't paid and tap \"Record payment\" beside the tenant.",
         "Once a bill is paid, the tenant is emailed a receipt automatically (you can turn this off in Settings).",
       ],
       tip: "Electricity and water can be approved separately from rent, so one late bill doesn't hold up the others.",
@@ -109,7 +109,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       how: [
         "Pick the property and click \"Set up billing for this property\", then choose your billing days and rates.",
         "On Statements, click \"Prepare drafts\", check them, then issue. Tenants are emailed and see them under Bills.",
-        "Water meters, VECO receipts and the electric bill each have their own tab.",
+        "Water readings and the electric bill are under Utilities in the menu.",
       ],
       tip: "Properties without this keep the simple monthly bills from Payments — you can mix both.",
     },
@@ -132,12 +132,12 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
     },
     on("operations") && {
       id: "operations", title: "Move-ins, repairs, expenses and reports", href: "/dashboard/operations", icon: "operations",
-      intro: "The day-to-day running of the building, each with its own place in the menu.",
+      intro: "The day-to-day running of the building, grouped by what you're doing.",
       how: [
-        "Manage › Move-ins & outs: household members, move-in checklists, deposits and move-outs.",
-        "Manage › Repairs: repair requests from tenants become work orders for your caretaker.",
-        "Rent & money › Expenses: record what you spend so reports show real profit.",
-        "Insights › Reports: income, collections, aging, expenses, cash flow — and \"Download all your data\" as Excel.",
+        "Maintenance › Move-in / move-out: household members, move-in checklists, deposits and move-outs.",
+        "Maintenance › Repairs: repair requests from tenants become work orders for your caretaker.",
+        "Utilities › Expenses: record what you spend so reports show real profit.",
+        "Reports: income, collections, aging, expenses, cash flow — and \"Download all your data\" as Excel.",
       ],
     },
     on("channels") && {
@@ -145,7 +145,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       intro: "Group chats with your tenants, and private messages with each one, inside the app.",
       how: [
         "Create a group (for example, everyone in one building) and post announcements.",
-        "For one tenant only, use Messages in the menu.",
+        "For one tenant only, use Communicate › Messages.",
         "Tenants reply from the Chat tab in their portal — no personal number needed.",
       ],
     },

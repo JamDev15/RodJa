@@ -1,55 +1,60 @@
-// Landlord menu: grouping, switched-off features and which item is lit up.
+// Landlord menu: grouping, tabs, switched-off features and what's lit up.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { activeItemId, BOTTOM_BAR, HOME, isMenuPage, NAV_FOOTER, NAV_GROUPS, opsTabs, visibleGroups } from "../lib/nav";
+import { activeItemId, BOTTOM_BAR, HOME, isMenuPage, NAV_FOOTER, NAV_GROUPS, opsTabs, tabsFor, visibleGroups } from "../lib/nav";
 
-const all = [HOME, ...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER];
+const none = new Set<string>();
+const all = [HOME, ...visibleGroups(none).flatMap((g) => g.items), ...NAV_FOOTER];
 const page = (href: string) => existsSync(`app${href}/page.tsx`);
+const item = (id: string, off: string[] = []) => visibleGroups(new Set(off)).flatMap((g) => g.items).find((i) => i.id === id);
 
 describe("menu", () => {
   test("every item and tab opens a page that exists", () => {
-    for (const i of all) for (const h of [i.href, ...(i.also ?? []), ...(i.fallback ?? []).map((f) => f.href)]) assert.ok(page(h), `${i.id}: ${h}`);
-    for (const k of ["overview", "inbox", "expenses"]) for (const t of opsTabs(k)) assert.ok(page(t.path), t.path);
+    for (const i of all) for (const x of [i, ...(i.tabs ?? [])]) for (const h of [x.href, ...(x.also ?? [])]) assert.ok(page(h), `${x.id}: ${h}`);
+    for (const t of opsTabs("overview")) assert.ok(page(t.path), t.path);
   });
-  test("ids are unique and the bottom bar only uses always-on pages", () => {
-    assert.equal(new Set(all.map((i) => i.id)).size, all.length);
-    for (const b of BOTTOM_BAR) {
-      const item = all.find((i) => i.id === b.id);
-      assert.ok(item && !item.feature, b.id);
-    }
+  test("related pages share one item", () => {
+    const tabs = (id: string) => item(id)?.tabs?.map((t) => t.id);
+    assert.deepEqual(tabs("collection"), ["unpaid", "payments", "statements"]);
+    assert.deepEqual(tabs("utilities"), ["water", "electric", "expenses", "petty-cash", "building-bills"]);
+    assert.deepEqual(tabs("maintenance"), ["moves", "contracts", "repairs"]);
+    assert.deepEqual(tabs("communicate"), ["messages", "chats", "announcements"]);
   });
-  test("the closest match is lit up, and only one", () => {
+  test("ids are unique and the bottom bar uses real items", () => {
+    const ids = [HOME, ...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].flatMap((i) => [i.id, ...(i.tabs ?? []).map((t) => t.id)]);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const b of BOTTOM_BAR) assert.ok(all.some((i) => i.id === b), b);
+  });
+  test("the closest match is lit up", () => {
     const at = (p: string) => activeItemId(p, all);
-    assert.equal(at("/dashboard"), "home");
-    assert.equal(at("/dashboard/units/abc"), "properties");
-    assert.equal(at("/dashboard/operations"), "moves");
-    assert.equal(at("/dashboard/operations/tenancies/t1"), "moves");
-    assert.equal(at("/dashboard/operations/moveouts/m1"), "moves");
-    assert.equal(at("/dashboard/operations/maintenance/r1"), "repairs");
-    assert.equal(at("/dashboard/operations/announcements"), "messages");
-    assert.equal(at("/dashboard/operations/petty-cash"), "expenses");
-    assert.equal(at("/dashboard/operations/reports"), "reports");
-    assert.equal(at("/dashboard/collections/statements"), "payments");
-    assert.equal(at("/dashboard/collections/electric-bill"), "utilities");
-    assert.equal(at("/dashboard/workflows/w1"), "reminders");
-    assert.equal(at("/dashboard/messages"), "settings");
+    const want: Record<string, string> = {
+      "/dashboard": "home", "/dashboard/units/abc": "properties", "/dashboard/contracts/c1": "maintenance",
+      "/dashboard/operations/moveouts/m1": "maintenance", "/dashboard/operations/maintenance/r1": "maintenance",
+      "/dashboard/operations/inbox/t1": "communicate", "/dashboard/channels/c1": "communicate",
+      "/dashboard/operations/petty-cash": "utilities", "/dashboard/collections/veco": "utilities",
+      "/dashboard/collections/tenants/t1": "collection", "/dashboard/payments": "collection",
+      "/dashboard/operations/reports": "reports", "/dashboard/workflows/w1": "reminders", "/dashboard/messages": "settings",
+    };
+    for (const [p, id] of Object.entries(want)) assert.equal(at(p), id, p);
   });
-  test("Back shows inside a section, not on menu pages", () => {
-    assert.equal(isMenuPage("/dashboard/operations/inbox", all), true);
-    assert.equal(isMenuPage("/dashboard/tenants/t1", all), false);
+  test("tabs show on main pages with the right one lit, not inside a record", () => {
+    assert.equal(tabsFor("/dashboard/collections/water", none)?.active, "water");
+    assert.equal(tabsFor("/dashboard/collections/settings", none)?.active, "statements");
+    assert.equal(tabsFor("/dashboard/operations/tenancies", none)?.active, "moves");
+    assert.equal(tabsFor("/dashboard/operations/maintenance", none)?.active, "repairs");
+    assert.equal(tabsFor("/dashboard/contracts/c1", none), null);
+    assert.equal(tabsFor("/dashboard/tenants", none), null);
   });
-  test("switched-off features leave the menu", () => {
-    const ids = (off: string[]) => visibleGroups(new Set(off)).flatMap((g) => g.items.map((i) => i.id));
-    const noOps = ids(["operations"]);
-    for (const id of ["moves", "repairs", "expenses", "messages", "reports"]) assert.ok(!noOps.includes(id), id);
-    assert.ok(!visibleGroups(new Set(["operations", "channels", "automations", "workflows", "reminders"])).some((g) => g.id === "communicate"));
+  test("Back shows inside a record, not on tabs", () => {
+    assert.equal(isMenuPage("/dashboard/operations/announcements", all), true);
+    assert.equal(isMenuPage("/dashboard/contracts/c1", all), false);
   });
-  test("Reminders opens the first page still switched on", () => {
-    const href = (off: string[]) => visibleGroups(new Set(off)).flatMap((g) => g.items).find((i) => i.id === "reminders")?.href;
-    assert.equal(href([]), "/dashboard/automations");
-    assert.equal(href(["automations"]), "/dashboard/workflows");
-    assert.equal(href(["automations", "workflows"]), "/dashboard/reminders");
-    assert.equal(href(["automations", "workflows", "reminders"]), undefined);
+  test("switched-off features drop their tabs; an item with none left goes away", () => {
+    assert.equal(item("maintenance", ["operations"])?.href, "/dashboard/contracts");
+    assert.equal(item("utilities", ["collections"])?.href, "/dashboard/operations/expenses");
+    assert.equal(item("utilities", ["collections", "operations"]), undefined);
+    assert.equal(item("reminders", ["automations"])?.href, "/dashboard/workflows");
+    assert.equal(item("collection", ["collections"])?.tabs?.length, 2);
   });
 });
