@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { billBalance, entryTotalBalance, entryTotalBilled } from "@/lib/ledger-balance";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Check, X, Zap, Droplets, Home, MoreHorizontal, Trash2, RefreshCw, AlertCircle, FileText, ReceiptText } from "lucide-react";
@@ -144,10 +144,12 @@ const emptyForm = {
 };
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export function TenantLedger({ tenantId, moveInDate, defaultRent }: {
+export function TenantLedger({ tenantId, moveInDate, defaultRent, payMonth }: {
   tenantId: string;
   moveInDate: Date;
   defaultRent: number;
+  /** Open this month's bill straight away (the "Record payment" links). */
+  payMonth?: string;
 }) {
   // Refreshes the server-rendered panels (receipts, message history) after
   // actions that can issue documents.
@@ -205,6 +207,28 @@ export function TenantLedger({ tenantId, moveInDate, defaultRent }: {
       autoLoadCarry(month, true);
     }
     setDialogMonth(month);
+  }
+
+  // Arrived from a "Record payment" link: open that month once bills are loaded.
+  const openedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || !payMonth || openedFor.current === payMonth) return;
+    openedFor.current = payMonth;
+    void openDialog(payMonth);
+    // Drop ?pay= so refreshing the page doesn't open it again.
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, payMonth]);
+
+  /** Copies each billed amount into "Amount paid"; nothing is saved yet. */
+  function fillAsPaid() {
+    setForm((f) => ({
+      ...f,
+      rentPaidAmount: f.rentAmount,
+      electricPaidAmount: f.electricAmount,
+      waterPaidAmount: f.waterAmount,
+      otherPaidAmount: f.otherAmount,
+    }));
   }
 
   async function autoLoadCarry(month: string, silent = false) {
@@ -498,6 +522,10 @@ export function TenantLedger({ tenantId, moveInDate, defaultRent }: {
           </DialogHeader>
 
           <div className="space-y-4">
+            <div className="flex flex-col gap-3 rounded-lg bg-th-brand-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-th-ink">Paid everything for this month? Fill it in with one tap, then Save.</p>
+              <Button type="button" variant="outline" onClick={fillAsPaid} className="min-h-11 shrink-0">Paid in full</Button>
+            </div>
             <BillSection
               icon={<Home className="h-4 w-4 text-th-accent" />} label="Rent"
               billed={form.rentAmount} onBilled={(v) => setForm({ ...form, rentAmount: v })}

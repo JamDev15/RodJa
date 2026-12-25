@@ -26,11 +26,11 @@ export default async function ChannelsPage() {
     <div className="max-w-3xl space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-th-ink">Channels</h1>
-          <p className="text-sm text-th-muted">Group chats with your tenants. Tenants see them in their portal under Chat.</p>
+          <h1 className="text-2xl font-bold text-th-ink">Group chats</h1>
+          <p className="text-sm text-th-muted">Talk to many tenants at once. They see them in their portal under Chat.</p>
         </div>
         <Link href="/dashboard/channels/new" className="inline-flex items-center justify-center gap-2 rounded-lg bg-th-brand px-4 py-2 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover">
-          <Plus className="h-4 w-4" /> New channel
+          <Plus className="h-4 w-4" /> New group chat
         </Link>
       </div>
       <RoomChannelsButton properties={properties} />
@@ -38,7 +38,7 @@ export default async function ChannelsPage() {
       {active.length === 0 ? (
         <div className="rounded-xl border border-dashed border-th-line p-10 text-center">
           <MessagesSquare className="mx-auto h-8 w-8 text-th-faint" />
-          <p className="mt-2 font-medium text-th-ink">No channels yet</p>
+          <p className="mt-2 font-medium text-th-ink">No group chats yet</p>
           <p className="mt-1 text-sm text-th-muted">Create one for a building, a floor, or all your tenants.</p>
         </div>
       ) : (
@@ -72,7 +72,7 @@ export default async function ChannelsPage() {
       )}
 
       <p className="text-xs text-th-faint">
-        For a private conversation with one tenant, use <Link href="/dashboard/operations/inbox" className="underline">Operations › Inbox</Link>.
+        For a private conversation with one tenant, use <Link href="/dashboard/operations/inbox" className="underline">Messages</Link>.
       </p>
     </div>
   );

@@ -5,7 +5,7 @@ import { DoorOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 
-/** "One channel per room": pick a property, create a channel for each occupied room. */
+/** "One group chat per room": pick a property, create a group chat for each occupied room. */
 export function RoomChannelsButton({ properties }: { properties: { id: string; name: string; rooms: number }[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -36,13 +36,13 @@ export function RoomChannelsButton({ properties }: { properties: { id: string; n
 
   if (!open) {
     return (
-      <Button variant="secondary" onClick={() => setOpen(true)}><DoorOpen className="h-4 w-4" /> One channel per room</Button>
+      <Button variant="secondary" onClick={() => setOpen(true)}><DoorOpen className="h-4 w-4" /> One group chat per room</Button>
     );
   }
   return (
     <div className="w-full space-y-3 rounded-xl border border-th-line bg-th-surface p-4">
       <p className="text-sm text-th-ink">
-        Creates a channel for each room (e.g. “Room 1”, “Room 2”) with whoever lives there. When tenants move in or out, the channel updates itself.
+        Creates a group chat for each room (e.g. “Room 1”, “Room 2”) with whoever lives there. When tenants move in or out, the channel updates itself.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Property" value={propertyId} onChange={(e) => setPropertyId(e.target.value)} className="rounded-lg border border-th-line bg-th-surface px-3 py-2 text-sm text-th-ink">

@@ -66,7 +66,7 @@ export function RequestDetail({ d, apiBase, viewer, people }: { d: Detail; apiBa
         {viewer === "ADMIN" && people && people.length === 0 && (
           <p className="basis-full text-xs text-th-faint">
             &quot;Assign&quot; hands a repair to a caretaker so they can see and update it from their own login. You don&apos;t have a caretaker yet, so just
-            handle it yourself: use Update to change the status and leave a note for the tenant. To add one, go to Payments › Collections › Settings › Caretakers.
+            handle it yourself: use Update to change the status and leave a note for the tenant. To add one, go to Payments › Statements &amp; billing › Setup.
           </p>
         )}
         {(viewer === "ADMIN" || viewer === "CARETAKER") && (

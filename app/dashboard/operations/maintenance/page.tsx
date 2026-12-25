@@ -23,7 +23,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-th-ink">Maintenance</h1>
+          <h1 className="text-2xl font-bold text-th-ink">Repairs</h1>
           <p className="text-sm text-th-muted">Tenant requests and work orders</p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />

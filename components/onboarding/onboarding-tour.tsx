@@ -28,8 +28,8 @@ export const RESTART_EVENT = "tenanthub:onboarding-restart";
 type Placement = "office" | "tenant" | "caretaker";
 
 const PLACE: Record<Placement, string> = {
-  // Beside the sidebar on desktop; full width at the bottom on phones. Left side so the chat assistant button stays reachable.
-  office: "inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:left-4 lg:left-[17rem] sm:w-[26rem]",
+  // Beside the sidebar on desktop; above the bottom bar on phones. Left side so the chat assistant button stays reachable.
+  office: "inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-3 sm:inset-x-auto sm:left-4 lg:left-[17rem] sm:w-[26rem]",
   // Above the tenant bottom navigation.
   tenant: "inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] mx-auto max-w-md",
   caretaker: "inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] mx-auto max-w-md",
@@ -99,7 +99,7 @@ export function OnboardingTour({ tours, placement = "office" }: { tours: Tour[];
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        className={`fixed z-50 flex w-auto items-center gap-2 rounded-full bg-th-brand px-4 py-2.5 text-sm font-medium text-th-on-brand shadow-lg ${placement === "office" ? "bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 lg:left-[17rem]" : placement === "tenant" ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-3" : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3"}`}
+        className={`fixed z-50 flex w-auto items-center gap-2 rounded-full bg-th-brand px-4 py-2.5 text-sm font-medium text-th-on-brand shadow-lg ${placement === "office" ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 lg:bottom-3 lg:left-[17rem]" : placement === "tenant" ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-3" : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3"}`}
         aria-label={L.open}
       >
         <Sparkles className="h-4 w-4" /> {tour.title} · {stepIndex + 1}/{tour.steps.length}

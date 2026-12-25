@@ -21,8 +21,9 @@ import { StatementDownloads } from "@/components/dashboard/statement-downloads";
 import { BackLink } from "@/components/back-link";
 import { tenantTotals } from "@/lib/money-summary";
 
-export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TenantDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pay?: string }> }) {
   const { id } = await params;
+  const { pay } = await searchParams;
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
 
@@ -144,6 +145,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           tenantId={tenant.id}
           moveInDate={tenant.moveInDate}
           defaultRent={tenant.unit.rentAmount}
+          payMonth={pay && /^\d{4}-(0[1-9]|1[0-2])$/.test(pay) ? pay : undefined}
         />
       </div>
 

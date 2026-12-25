@@ -49,7 +49,7 @@ export default async function AutomationsPage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-th-ink">Automations</h1>
+        <h1 className="text-2xl font-bold text-th-ink">Reminders</h1>
         <p className="text-th-muted text-sm mt-1">
           Build your own reminder rules for tenants and yourself — by email, SMS, tenant portal, or push.
           Everything sent is recorded in{" "}

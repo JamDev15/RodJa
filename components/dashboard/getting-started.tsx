@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Circle, PartyPopper } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 interface Step {
   label: string;
@@ -8,47 +8,46 @@ interface Step {
   done: boolean;
 }
 
+/** First-setup checklist. The next step is spelled out; finished ones are only counted. */
 export function GettingStarted({ steps }: { steps: Step[] }) {
   const doneCount = steps.filter((s) => s.done).length;
   if (doneCount === steps.length) return null;
+  const next = steps.findIndex((s) => !s.done);
 
   return (
-    <div className="rounded-xl border border-th-accent/30 bg-th-brand-soft p-6 space-y-4">
-      <div className="flex items-center gap-2">
-        <PartyPopper className="h-5 w-5 text-th-accent" />
-        <div>
-          <h2 className="font-semibold text-th-ink">Welcome to TenantHub!</h2>
-          <p className="text-sm text-th-muted">
-            A few steps to get familiar with the app ({doneCount}/{steps.length} done):
-          </p>
-        </div>
+    <section className="rounded-xl border border-th-line bg-th-surface p-5" aria-labelledby="setup-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="setup-title" className="text-lg font-semibold text-th-ink">Set up your rentals</h2>
+        <p className="text-sm text-th-muted">{doneCount} of {steps.length} done</p>
       </div>
-
-      <div className="space-y-2">
-        {steps.map((step) => (
-          <Link
-            key={step.label}
-            href={step.href}
-            className={`flex items-center gap-3 rounded-lg border p-3 transition-colors ${
-              step.done
-                ? "border-th-line bg-th-surface opacity-60"
-                : "border-th-line bg-th-surface hover:bg-th-raised"
-            }`}
-          >
-            {step.done ? (
-              <CheckCircle2 className="h-5 w-5 text-th-paid shrink-0" />
-            ) : (
-              <Circle className="h-5 w-5 text-th-faint shrink-0" />
-            )}
-            <div>
-              <p className={`text-sm font-medium ${step.done ? "text-th-muted line-through" : "text-th-ink"}`}>
-                {step.label}
-              </p>
-              <p className="text-xs text-th-faint">{step.description}</p>
-            </div>
-          </Link>
-        ))}
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-th-raised" aria-hidden>
+        <div className="h-full rounded-full bg-th-paid" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
       </div>
-    </div>
+      <ol className="mt-4 space-y-1">
+        {steps.map((step, i) =>
+          step.done ? null : i === next ? (
+            <li key={step.label} className="flex flex-col gap-3 rounded-lg bg-th-brand-soft p-4 sm:flex-row sm:items-center">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-th-brand text-sm font-semibold text-th-on-brand">{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-th-ink">{step.label}</p>
+                <p className="text-sm text-th-muted">{step.description}</p>
+              </div>
+              <Link href={step.href} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-th-brand px-4 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover">
+                Do this now <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </li>
+          ) : (
+            <li key={step.label}>
+              <Link href={step.href} className="flex min-h-11 items-center gap-3 rounded-lg px-4 text-sm hover:bg-th-raised">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-th-raised text-sm text-th-muted">
+                  {i + 1}
+                </span>
+                <span className="text-th-ink">{step.label}</span>
+              </Link>
+            </li>
+          ),
+        )}
+      </ol>
+    </section>
   );
 }

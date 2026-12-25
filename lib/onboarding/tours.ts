@@ -58,8 +58,9 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       intro: "TenantHub keeps your rooms, tenants, bills and payments in one place, and tells you who still owes you. This tour opens each part of the app and shows you how to use it. It takes about 3 minutes.",
       how: [
         "Everything follows one order: Property → rooms → tenants → bills → payments → reports.",
-        "Overview (this page) shows this month: collected, pending and overdue, and \"Who hasn't paid\".",
-        "The \"Welcome to TenantHub!\" checklist on this page tracks your first setup steps and disappears once they're done.",
+        "Home (this page) shows what needs your attention, then this month: collected, not due yet and overdue.",
+        "The menu is in groups: Manage, Rent & money, Communicate and Insights. Tap a group name to fold it away. On a phone, tap Menu at the bottom.",
+        "The \"Set up your rentals\" checklist on this page tracks your first setup steps and disappears once they're done.",
       ],
       tip: "Use Next and Back to move through the tour. The page behind this box changes to the part being explained.",
     },
@@ -97,7 +98,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       intro: "Every month each tenant gets a rent bill (plus electricity and water if you add them). This page shows what's paid, pending and overdue.",
       how: [
         "When a tenant uploads proof of payment, it shows here with a red number on Payments. Open it, check the screenshot, then Approve or Reject.",
-        "Paid in cash? Record the payment yourself on the tenant's bill.",
+        "Paid in cash? Open Who hasn't paid in the menu and tap \"Record payment\" beside the tenant.",
         "Once a bill is paid, the tenant is emailed a receipt automatically (you can turn this off in Settings).",
       ],
       tip: "Electricity and water can be approved separately from rent, so one late bill doesn't hold up the others.",
@@ -130,13 +131,13 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       ],
     },
     on("operations") && {
-      id: "operations", title: "Operations: move-ins, repairs and money out", href: "/dashboard/operations", icon: "operations",
-      intro: "The day-to-day running of the building, all in one menu.",
+      id: "operations", title: "Move-ins, repairs, expenses and reports", href: "/dashboard/operations", icon: "operations",
+      intro: "The day-to-day running of the building, each with its own place in the menu.",
       how: [
-        "Tenancies: household members, move-in checklists, deposits and move-outs.",
-        "Maintenance: repair requests from tenants become work orders for your caretaker.",
-        "Expenses and petty cash: record what you spend so reports show real profit.",
-        "Reports: income, collections, aging, expenses, cash flow — and \"Download all your data\" as Excel.",
+        "Manage › Move-ins & outs: household members, move-in checklists, deposits and move-outs.",
+        "Manage › Repairs: repair requests from tenants become work orders for your caretaker.",
+        "Rent & money › Expenses: record what you spend so reports show real profit.",
+        "Insights › Reports: income, collections, aging, expenses, cash flow — and \"Download all your data\" as Excel.",
       ],
     },
     on("channels") && {
@@ -144,6 +145,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       intro: "Group chats with your tenants, and private messages with each one, inside the app.",
       how: [
         "Create a group (for example, everyone in one building) and post announcements.",
+        "For one tenant only, use Messages in the menu.",
         "Tenants reply from the Chat tab in their portal — no personal number needed.",
       ],
     },
@@ -174,7 +176,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
         owner ? "Billing & plan: your TenantHub plan and renewals." : "Ask the owner for anything about the plan or billing.",
         "Help (bottom of the menu): send us a question any time.",
       ],
-      tip: "Want to see this tour again? Settings › Onboarding tour › Restart.",
+      tip: "Hard to read? Tap the AA button to make all the text bigger. Want to see this tour again? Settings › Onboarding tour › Restart.",
     },
   ];
   return { key: "owner", title: "Getting started", labels: EN, steps: steps.filter((s): s is TourStep => !!s) };

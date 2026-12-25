@@ -7,6 +7,7 @@ import { SettingsForm } from "./settings-form";
 import { AutoReceiptToggle } from "@/components/dashboard/auto-receipt-toggle";
 import { ChangePasswordForm } from "@/components/dashboard/change-password-form";
 import { HIDE_IN_APP } from "@/lib/android-app";
+import { TextSizeToggle } from "@/components/public/text-size-toggle";
 import { RestartTourButton } from "@/components/onboarding/restart-tour-button";
 
 interface Tile {
@@ -24,7 +25,7 @@ const TILES: Tile[] = [
   { href: "/dashboard/settings/payment-methods", title: "Payment methods", text: "GCash, Maya and bank QR codes tenants pay to", icon: QrCode },
   { href: "/dashboard/messages", title: "Message history", text: "Every email, SMS and notice sent to tenants and you", icon: MessageSquareText, feature: "messages" },
   { href: "/dashboard/settings/activity", title: "Activity history", text: "Who added, changed or removed what; download it", icon: History },
-  { href: "/dashboard/settings/features", title: "Features", text: "Switch menu items like Listings or Channels on or off", icon: ToggleRight },
+  { href: "/dashboard/settings/features", title: "Features", text: "Switch menu items like Listings or Group chats on or off", icon: ToggleRight },
 ];
 
 export default async function SettingsPage() {
@@ -54,6 +55,14 @@ export default async function SettingsPage() {
         ))}
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-th-line bg-th-surface p-4">
+        <div className="min-w-0">
+          <h2 className="font-medium text-th-ink">Text size</h2>
+          <p className="mt-1 text-sm text-th-muted">Make the words and buttons bigger on this device.</p>
+        </div>
+        <TextSizeToggle label />
+      </div>
+
       <div className="rounded-xl border border-th-line bg-th-surface p-4">
         <h2 className="font-medium text-th-ink">Onboarding tour</h2>
         <p className="mt-1 text-sm text-th-muted">A step-by-step walk through each part of the app and how to use it. Open it again any time.</p>
@@ -66,7 +75,7 @@ export default async function SettingsPage() {
       <AutoReceiptToggle initial={account?.autoSendReceipts ?? true} initialOwnerCopies={account?.emailOwnerCopies ?? true} initialPaidAfterUse={account?.rentPaidAfterUse ?? false} />
       <p className="text-sm text-th-muted">
         Rent, electricity and water reminders are set up in{" "}
-        <Link href="/dashboard/automations" className="text-th-accent hover:underline">Automations</Link>.
+        <Link href="/dashboard/automations" className="text-th-accent hover:underline">Reminders</Link>.
       </p>
 
       <SettingsForm account={account} />

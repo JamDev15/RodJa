@@ -26,11 +26,11 @@ export interface FeatureInfo {
 
 export const FEATURES: FeatureInfo[] = [
   {
-    key: "overview", label: "Overview", href: "/dashboard", optional: false,
+    key: "overview", label: "Home", href: "/dashboard", optional: false,
     summary: "This month at a glance.",
     details: [
       "Shows what you've collected this month, what's pending and what's overdue, plus your units and occupancy.",
-      "\"Who Hasn't Paid\" lists tenants with an unpaid balance so you know who to follow up.",
+      "\"Needs your attention\" lists what to do next. \"Who hasn't paid\" in the menu lists every tenant with an unpaid balance.",
     ],
   },
   {
@@ -58,23 +58,23 @@ export const FEATURES: FeatureInfo[] = [
     ],
   },
   {
-    key: "collections", label: "Collections", href: "/dashboard/collections", optional: true,
+    key: "collections", label: "Statements & billing", href: "/dashboard/collections", optional: true,
     summary: "Twice-monthly statements, verified payments, water and VECO tracking.",
     details: [
       "For properties that bill on the 1st and 16th: statements with rent, water by number of occupants, VECO (electricity) receipts, penalties and running balance.",
       "Tenants upload proof; the office verifies it and a receipt is issued. Statements and receipts download as PDF.",
       "Turned on per property with \"Set up billing for this property\". Other properties keep the normal monthly ledger.",
-      "Found under Payments › Statements & billing.",
+      "Found under Payments › Statements & billing, with Water & electric in the menu.",
     ],
     offNote: "Statements already set up for a property keep being prepared; only the menu and pages are hidden.",
   },
   {
-    key: "operations", label: "Operations", href: "/dashboard/operations", optional: true,
-    summary: "Move-ins, leases, deposits, repairs, expenses and reports.",
+    key: "operations", label: "Move-ins, repairs & expenses", href: "/dashboard/operations", optional: true,
+    summary: "Menu items: Move-ins & outs, Repairs, Expenses, Messages and Reports.",
     details: [
-      "Tenancies: household members, move-in checklists, deposits, lease terms and move-outs.",
-      "Maintenance and work orders for caretakers, private messages with tenants, and announcements.",
-      "Money out: expenses, petty cash and building utility bills, with 8 downloadable reports.",
+      "Move-ins & outs: household members, move-in checklists, deposits, lease terms and move-outs.",
+      "Repairs: requests and work orders for caretakers. Messages: private messages with tenants, and announcements.",
+      "Expenses: receipts, petty cash and building utility bills, with 8 downloadable reports.",
       "Reports also has \"Download all your data\": every record as Excel or CSV, for one month, one year or all time.",
     ],
   },
@@ -88,18 +88,18 @@ export const FEATURES: FeatureInfo[] = [
     ],
   },
   {
-    key: "channels", label: "Channels", href: "/dashboard/channels", optional: true,
+    key: "channels", label: "Group chats", href: "/dashboard/channels", optional: true,
     summary: "Group chats with your tenants.",
     details: [
-      "Create a channel with a name and photo (e.g. \"Building A\" or \"2nd floor\") and add the tenants who should be in it.",
-      "Everyone in the channel sees the messages. Tenants reply from their portal under Chat; you can make a channel announcement-only.",
+      "Create a group chat with a name and photo (e.g. \"Building A\" or \"2nd floor\") and add the tenants who should be in it.",
+      "Everyone in the group sees the messages. Tenants reply from their portal under Chat; you can make a group announcement-only.",
       "Schedule a message for later, set an automatic update that posts every week or month, and tick \"Also email everyone\" for important news.",
-      "For a private conversation with one tenant use Operations › Inbox instead.",
+      "For a private conversation with one tenant use Messages instead.",
     ],
-    offNote: "Tenants can't open channels while this is off; nothing is deleted.",
+    offNote: "Tenants can't open group chats while this is off; nothing is deleted.",
   },
   {
-    key: "reminders", label: "Reminders", href: "/dashboard/reminders", optional: true,
+    key: "reminders", label: "Built-in reminders", href: "/dashboard/reminders", optional: true,
     summary: "Automatic rent-due reminders.",
     details: [
       "Choose how many days before the due date tenants are reminded, and by email, SMS or the tenant portal.",
@@ -108,7 +108,7 @@ export const FEATURES: FeatureInfo[] = [
     offNote: "Rent reminders stop being sent while this is off.",
   },
   {
-    key: "automations", label: "Automations", href: "/dashboard/automations", optional: true,
+    key: "automations", label: "Reminders & automations", href: "/dashboard/automations", optional: true,
     summary: "Your own one-message rules.",
     details: [
       "Each rule sends one message on a schedule, e.g. \"3 days before rent is due, email and SMS the tenant\".",

@@ -128,6 +128,17 @@ export async function unreadCount(actor: Actor): Promise<number> {
   return rows.filter((r) => r.unread).length;
 }
 
+/** Unread private messages for the menu badge. Never throws. */
+export async function officeUnreadCount(accountId: string): Promise<number> {
+  try {
+    const rows = await prisma.messageThread.findMany({ where: { accountId }, orderBy: { lastMessageAt: "desc" }, take: 200 });
+    return rows.filter((t) => isUnread(t, "ADMIN")).length;
+  } catch (err) {
+    console.error("[messages] could not count unread messages:", err);
+    return 0;
+  }
+}
+
 /**
  * Email the other side about a new message: the tenant (if they have an
  * email) when the office writes; the account owner when a tenant writes,

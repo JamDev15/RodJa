@@ -6,8 +6,9 @@ import { Sidebar } from "@/components/dashboard/sidebar";
 import { AssistantWidget } from "@/components/dashboard/assistant-widget";
 import { getAccessState } from "@/lib/access";
 import { createSignedToken } from "@/lib/tokens";
-import { disabledFeatures, FEATURES } from "@/lib/features";
+import { disabledFeatures } from "@/lib/features";
 import { currentActor } from "@/lib/collections/actor";
+import { officeUnreadCount } from "@/lib/operations/messages";
 import { channelUnreadCount } from "@/lib/channels";
 import { ownerAttention } from "@/lib/owner-notifications";
 import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
@@ -40,23 +41,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   const off = await disabledFeatures(user.accountId);
-  const hiddenHrefs = FEATURES.filter((f) => off.has(f.key)).map((f) => f.href);
   const badges: Record<string, number> = {};
-  // Tenant payments waiting for approval and new repair requests.
+  // Counts by menu item (lib/nav.ts): payments waiting for approval, new
+  // repair requests, unread private messages and group chats.
   if (user.accountId) {
     const a = await ownerAttention(user.accountId);
-    badges["/dashboard/payments"] = a.payments;
-    badges["/dashboard/operations"] = a.repairs;
+    badges.payments = a.payments;
+    badges.repairs = a.repairs;
+    if (!off.has("operations")) badges.messages = await officeUnreadCount(user.accountId);
   }
-  if (!off.has("channels")) badges["/dashboard/channels"] = await channelUnreadCount(await currentActor());
+  if (!off.has("channels")) badges.chats = await channelUnreadCount(await currentActor());
   // First sign-in tour (and the advanced billing tour); restartable from Settings.
   const tours = await pendingOfficeTours(user);
 
   return (
     <div className="flex h-dvh bg-th-canvas overflow-x-hidden">
-      <Sidebar accountName={user?.accountName} hiddenHrefs={hiddenHrefs} badges={badges} />
+      <Sidebar accountName={user?.accountName} off={[...off]} badges={badges} />
       <main className="flex-1 min-w-0 pt-appbar lg:pt-0 lg:ml-64 overflow-y-auto overflow-x-hidden">
-        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:p-8">
+        <div className="p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:p-8">
           {children}
         </div>
       </main>

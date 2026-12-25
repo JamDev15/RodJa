@@ -30,7 +30,7 @@ export function NewChannelForm({ tenants }: { tenants: ChannelTenantOption[] }) 
   }
 
   async function create() {
-    if (!name.trim()) return toast({ title: "Give the channel a name", variant: "destructive" });
+    if (!name.trim()) return toast({ title: "Give the group a name", variant: "destructive" });
     setBusy(true);
     try {
       const fd = new FormData();
@@ -42,7 +42,7 @@ export function NewChannelForm({ tenants }: { tenants: ChannelTenantOption[] }) 
       const res = await fetch("/api/channels", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Couldn't create the channel");
-      toast({ title: "Channel created", variant: "success" });
+      toast({ title: "Group chat created", variant: "success" });
       router.push(`/dashboard/channels/${data.id}`);
     } catch (err) {
       toast({ title: err instanceof Error ? err.message : "Couldn't create the channel", variant: "destructive" });
@@ -53,13 +53,13 @@ export function NewChannelForm({ tenants }: { tenants: ChannelTenantOption[] }) 
   return (
     <div className="space-y-5 rounded-xl border border-th-line bg-th-surface p-5">
       <div className="flex items-center gap-4">
-        <button type="button" onClick={() => photoInput.current?.click()} className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-th-line text-th-muted hover:bg-th-raised" aria-label="Add a channel photo">
+        <button type="button" onClick={() => photoInput.current?.click()} className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-th-line text-th-muted hover:bg-th-raised" aria-label="Add a group photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <ImagePlus className="h-6 w-6" />}
         </button>
         <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="min-w-0 flex-1 space-y-2">
-          <Label htmlFor="ch-name">Channel name</Label>
+          <Label htmlFor="ch-name">Group name</Label>
           <Input id="ch-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Building A, 2nd floor, All tenants" />
         </div>
         {photo && (
@@ -68,10 +68,10 @@ export function NewChannelForm({ tenants }: { tenants: ChannelTenantOption[] }) 
       </div>
       <div className="space-y-2">
         <Label htmlFor="ch-desc">Description (optional)</Label>
-        <Input id="ch-desc" value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} placeholder="What this channel is for" />
+        <Input id="ch-desc" value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} placeholder="What this group is for" />
       </div>
       <div className="space-y-2">
-        <Label>Tenants in this channel</Label>
+        <Label>Tenants in this group</Label>
         <TenantPicker tenants={tenants} selected={selected} onChange={setSelected} />
       </div>
       <fieldset className="space-y-2">

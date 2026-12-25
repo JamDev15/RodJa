@@ -165,6 +165,10 @@ html[data-theme="dark"] {
 /* Page background behind public pages (overscroll, short pages). */
 html:has(.th-public) body { background: var(--th-page); }
 
+/* "Larger text" (components/public/text-size-toggle.tsx): sizes and spacing are
+   in rem, so growing the root size makes the whole app bigger together. */
+html[data-th-text="large"] { font-size: 118.75%; }
+
 .tabular { font-variant-numeric: tabular-nums; }
 
 /* Safe areas: the installed app draws under the iPhone status bar

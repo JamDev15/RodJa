@@ -1,12 +1,6 @@
-import { FeatureHelp } from "@/components/dashboard/feature-help";
 import { requireFeature } from "@/lib/require-feature";
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   await requireFeature("operations");
-  return (
-    <>
-      <FeatureHelp feature="operations" />
-      {children}
-    </>
-  );
+  return <>{children}</>;
 }

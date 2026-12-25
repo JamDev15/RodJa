@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import { Home, CreditCard, Wrench, Bell, LogOut, ArrowLeft, FileText, MessagesSquare, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/public/theme-toggle";
+import { TextSizeToggle } from "@/components/public/text-size-toggle";
 import { useSmartBack } from "@/components/smart-back";
 
 const navItems = [
@@ -63,7 +64,8 @@ export function TenantNav({
             <span className="min-w-0 truncate text-sm font-medium text-th-ink">{tenantName}</span>
           </Link>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
+          <TextSizeToggle />
           <ThemeToggle />
           <button
             onClick={() => signOut({ callbackUrl: "/tenant/login" })}
