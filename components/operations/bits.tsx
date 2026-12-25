@@ -1,25 +1,15 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { opsTabs } from "@/lib/nav";
 import { STATUS_LABEL, type MaintenanceStatus } from "@/lib/operations/maintenance-status";
 
 export function OpsNav({ propertyId, active }: { propertyId: string; active: string }) {
-  const q = `?propertyId=${propertyId}`;
-  const items: [string, string, string][] = [
-    ["overview", "Overview", `/dashboard/operations${q}`],
-    ["tenancies", "Tenancies", `/dashboard/operations/tenancies${q}`],
-    ["maintenance", "Maintenance", `/dashboard/operations/maintenance${q}`],
-    ["inbox", "Inbox", `/dashboard/operations/inbox${q}`],
-    ["announcements", "Announcements", `/dashboard/operations/announcements${q}`],
-    ["checklists", "Checklists", `/dashboard/operations/checklists${q}`],
-    ["expenses", "Expenses", `/dashboard/operations/expenses${q}`],
-    ["petty-cash", "Petty cash", `/dashboard/operations/petty-cash${q}`],
-    ["utilities", "Utilities", `/dashboard/operations/utilities${q}`],
-    ["reports", "Reports", `/dashboard/operations/reports${q}`],
-  ];
+  const tabs = opsTabs(active);
+  if (tabs.length < 2) return null;
   return (
-    <nav className="-mx-1 flex gap-1 overflow-x-auto pb-1" aria-label="Operations">
-      {items.map(([key, label, href]) => (
-        <Link key={key} href={href} className={cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-sm", active === key ? "bg-th-brand text-th-on-brand" : "text-th-muted hover:bg-th-raised hover:text-th-ink")}>
+    <nav className="-mx-1 flex gap-1 overflow-x-auto pb-1" aria-label="Pages in this section">
+      {tabs.map(({ key, label, path }) => (
+        <Link key={key} href={`${path}?propertyId=${propertyId}`} aria-current={active === key ? "page" : undefined} className={cn("flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm sm:min-h-9", active === key ? "bg-th-brand text-th-on-brand" : "text-th-muted hover:bg-th-raised hover:text-th-ink")}>
           {label}
         </Link>
       ))}

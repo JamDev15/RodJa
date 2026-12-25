@@ -178,7 +178,32 @@ export async function BillsByRoom({ accountId, month, now }: { accountId: string
         </form>
       </div>
 
-      <div className="rounded-xl border border-th-line overflow-x-auto">
+      {/* Phones: one card per room instead of a ten-column table. */}
+      <ul className="divide-y divide-th-line overflow-hidden rounded-xl border border-th-line bg-th-surface md:hidden">
+        {rows.length === 0 && <li className="px-4 py-8 text-center text-sm text-th-muted">No tenants in {getMonthLabel(month)}</li>}
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link href={`/dashboard/tenants/${r.id}`} className="block px-4 py-3 hover:bg-th-raised">
+              <span className="flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block font-medium text-th-ink">{r.name}</span>
+                  <span className="block text-xs text-th-muted">{r.room} · due {r.due.toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className={`tabular block font-semibold ${r.owe > 0.004 ? "text-th-ink" : "text-th-paid"}`}>{formatCurrency(r.owe > 0.004 ? r.owe : r.total)}</span>
+                  <span className={`mt-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+                </span>
+              </span>
+              <span className="mt-1.5 block text-xs text-th-muted">
+                {["Rent", "Electric", "Water", "Other"].flatMap((label, i) => (r.lines[i].amount > 0 ? [`${label} ${formatCurrency(r.lines[i].amount)}${r.lines[i].unpaid <= 0.004 ? " ✓" : ""}`] : [])).join(" · ")}
+                {r.earlier > 0.004 && <span className="block text-th-danger">Unpaid before: {formatCurrency(r.earlier)}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-xl border border-th-line md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-th-line bg-th-surface">

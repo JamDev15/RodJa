@@ -57,17 +57,21 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 export async function SubNav({ propertyId, active }: { propertyId: string; active: string }) {
   const profile = await getProfile(propertyId);
   const provider = profile?.electricProvider ?? "VECO";
-  const items = [
+  // Water and Electric are their own tabs under Utilities (lib/nav.ts).
+  const billing = [
     ["overview", "Overview", `/dashboard/collections?propertyId=${propertyId}`],
     ["statements", "Statements", `/dashboard/collections/statements?propertyId=${propertyId}`],
-    ["water", "Water meters", `/dashboard/collections/water?propertyId=${propertyId}`],
+    ["settings", "Setup", `/dashboard/collections/settings?propertyId=${propertyId}`],
+  ];
+  const electric = [
     ["electric-bill", "Electric bill", `/dashboard/collections/electric-bill?propertyId=${propertyId}`],
     ...(profile?.electricSubmeterEnabled ? [["electricity", "Sub-meter readings", `/dashboard/collections/electricity?propertyId=${propertyId}`]] : []),
     ...(profile?.vecoEnabled || provider === "VECO" ? [["veco", `${provider} receipts`, `/dashboard/collections/veco?propertyId=${propertyId}`]] : []),
-    ["settings", "Setup", `/dashboard/collections/settings?propertyId=${propertyId}`],
   ];
+  const items = [billing, electric].find((set) => set.some(([key]) => key === active)) ?? [];
+  if (items.length < 2) return null;
   return (
-    <nav className="-mx-1 flex gap-1 overflow-x-auto pb-1" aria-label="Collections">
+    <nav className="-mx-1 flex gap-1 overflow-x-auto pb-1" aria-label="Pages in this section">
       {items.map(([key, label, href]) => (
         <Link
           key={key}

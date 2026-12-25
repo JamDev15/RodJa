@@ -1,48 +1,30 @@
+"use client";
 import Link from "next/link";
-import { auth } from "@/lib/auth";
-import { disabledFeatures, type FeatureKey } from "@/lib/features";
+import { usePathname, useSearchParams } from "next/navigation";
+import { tabsFor } from "@/lib/nav";
+import { cn } from "@/lib/utils";
 
-export interface SectionTab {
-  href: string;
-  label: string;
-  hint: string;
-  /** Hidden when this feature is switched off. */
-  feature?: FeatureKey;
-}
-
-/**
- * Two related pages under one menu item (e.g. Payments + Collections),
- * shown as a switch at the top. Tabs for switched-off features are hidden;
- * with only one left, nothing is shown.
- */
-export async function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: string }) {
-  const session = await auth();
-  const off = await disabledFeatures((session?.user as { accountId?: string } | undefined)?.accountId);
-  const shown = tabs.filter((t) => !t.feature || !off.has(t.feature));
-  if (shown.length < 2) return null;
+/** Tabs for menu items that hold several pages (see lib/nav.ts). */
+export function SectionTabs({ off, badges }: { off: string[]; badges: Record<string, number> }) {
+  const pathname = usePathname();
+  const propertyId = useSearchParams().get("propertyId");
+  const section = tabsFor(pathname, new Set(off));
+  if (!section) return null;
+  // Keep the chosen property when moving between pages that are per property.
+  const link = (href: string) => (propertyId && /^\/dashboard\/(operations|collections)/.test(href) ? `${href}?propertyId=${encodeURIComponent(propertyId)}` : href);
   return (
-    <nav className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-th-line bg-th-surface p-1 sm:inline-grid sm:w-auto sm:min-w-[26rem]" aria-label="Section">
-      {shown.map((t) => {
-        const on = t.href === active;
+    <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-th-line" aria-label={section.label}>
+      {section.tabs.map((t) => {
+        const on = t.id === section.active;
+        const count = badges[t.id] ?? 0;
         return (
-          <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined}
-            className={`rounded-lg px-3 py-2 text-center ${on ? "bg-th-brand text-th-on-brand" : "text-th-muted hover:bg-th-raised hover:text-th-ink"}`}>
-            <span className="block text-sm font-medium">{t.label}</span>
-            <span className={`block text-[11px] ${on ? "opacity-80" : "text-th-faint"}`}>{t.hint}</span>
+          <Link key={t.id} href={link(t.href)} aria-current={on ? "page" : undefined}
+            className={cn("flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm", on ? "border-th-brand font-semibold text-th-brand" : "border-transparent text-th-muted hover:text-th-ink")}>
+            {t.label}
+            {count > 0 && <span className="rounded-full bg-th-danger px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white dark:text-th-on-brand">{count > 99 ? "99+" : count}</span>}
           </Link>
         );
       })}
     </nav>
   );
 }
-
-export const PAYMENT_TABS: SectionTab[] = [
-  { href: "/dashboard/payments", label: "Monthly payments", hint: "Rent paid each month, proofs, receipts" },
-  { href: "/dashboard/collections", label: "Statements & billing", hint: "Statements, water, electric", feature: "collections" },
-];
-
-export const AUTOMATION_TABS: SectionTab[] = [
-  { href: "/dashboard/automations", label: "Single messages", hint: "One message on a schedule", feature: "automations" },
-  { href: "/dashboard/workflows", label: "Multi-step follow-ups", hint: "Several steps with waits", feature: "workflows" },
-  { href: "/dashboard/reminders", label: "Built-in reminders", hint: "Ready-made reminders, statements, receipts", feature: "reminders" },
-];

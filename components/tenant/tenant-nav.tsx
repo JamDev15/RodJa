@@ -1,10 +1,13 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Home, CreditCard, Wrench, Bell, LogOut, ArrowLeft, FileText, MessagesSquare, History } from "lucide-react";
+import { Home, CreditCard, Wrench, Bell, LogOut, ArrowLeft, FileText, MessagesSquare, History, Ellipsis } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PillNav } from "@/components/public/pill-nav";
 import { ThemeToggle } from "@/components/public/theme-toggle";
+import { TextSizeToggle } from "@/components/public/text-size-toggle";
 import { useSmartBack } from "@/components/smart-back";
 
 const navItems = [
@@ -39,6 +42,19 @@ export function TenantNav({
   // Back only on pages inside a tab (a bill, a chat, a repair), not on the tabs themselves.
   const isTopLevel = items.some((i) => i.href === pathname) || pathname === "/tenant/pay";
   const goBack = useSmartBack("/tenant/dashboard");
+  const [more, setMore] = useState(false);
+  // Four everyday pages on the bar; Notices takes Chat's place when chat is off.
+  const onBar = ["/tenant/dashboard", "/tenant/pay", "/tenant/billing", "/tenant/maintenance", chatEnabled ? "/tenant/chat" : "/tenant/notices"];
+  const barItems = items.filter((i) => onBar.includes(i.href));
+  const moreItems = items.filter((i) => !onBar.includes(i.href));
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMore(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [more]);
 
   return (
     <>
@@ -63,7 +79,8 @@ export function TenantNav({
             <span className="min-w-0 truncate text-sm font-medium text-th-ink">{tenantName}</span>
           </Link>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
+          <TextSizeToggle />
           <ThemeToggle />
           <button
             onClick={() => signOut({ callbackUrl: "/tenant/login" })}
@@ -75,34 +92,28 @@ export function TenantNav({
         </div>
       </header>
 
-      {/* Bottom nav */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-th-line bg-th-surface pb-safe">
-        <div className="max-w-lg mx-auto flex">
-          {items.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || ((href === "/tenant/billing" || href === "/tenant/chat") && pathname.startsWith(href));
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={cn(
-                  "flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] min-[360px]:text-xs transition-colors",
-                  active ? "text-th-brand font-medium" : "text-th-faint hover:text-th-ink"
-                )}
-              >
-                <span className="relative">
-                  <Icon className="h-5 w-5" />
-                  {href === "/tenant/chat" && chatUnread > 0 && !pathname.startsWith("/tenant/chat") && (
-                    <span className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-th-danger px-1 text-[10px] font-semibold leading-4 text-white" aria-label={`${chatUnread} unread`}>
-                      {chatUnread > 9 ? "9+" : chatUnread}
-                    </span>
-                  )}
-                </span>
-                {label}
+      {/* More: the pages that don't fit on the bar */}
+      {more && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/40" onClick={() => setMore(false)} aria-hidden="true" />
+          <div id="tenant-more" className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md overflow-hidden rounded-3xl border border-th-line bg-th-surface p-2 th-shadow">
+            {moreItems.map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} onClick={() => setMore(false)} aria-current={isActive(href) ? "page" : undefined}
+                className={cn("flex min-h-12 items-center gap-3 rounded-2xl px-4 text-sm", isActive(href) ? "bg-th-brand-soft font-semibold text-th-brand" : "text-th-ink hover:bg-th-raised")}>
+                <Icon className="h-5 w-5 shrink-0 text-th-muted" aria-hidden /> {label}
               </Link>
-            );
-          })}
-        </div>
-      </nav>
+            ))}
+          </div>
+        </>
+      )}
+
+      <PillNav
+        label="Main pages"
+        items={[
+          ...barItems.map((i) => ({ key: i.href, label: i.label, icon: i.icon, href: i.href, active: !more && isActive(i.href), count: i.href === "/tenant/chat" && !pathname.startsWith("/tenant/chat") ? chatUnread : 0 })),
+          { key: "more", label: "More", icon: Ellipsis, onClick: () => setMore((m) => !m), expanded: more, controls: "tenant-more", active: more || moreItems.some((i) => isActive(i.href)) },
+        ]}
+      />
     </>
   );
 }

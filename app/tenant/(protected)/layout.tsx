@@ -34,7 +34,7 @@ export default async function TenantProtectedLayout({ children }: { children: Re
   return (
     <div className="min-h-screen bg-th-canvas">
       <TenantNav tenantName={user?.name} billingEnabled={!!billing} chatEnabled={chatEnabled} chatUnread={chatUnread} />
-      <main className="max-w-lg mx-auto px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <main className="max-w-lg mx-auto px-4 pt-6 pb-[calc(6.75rem+env(safe-area-inset-bottom))]">
         {children}
       </main>
       <OnboardingTour tours={tours} placement="tenant" />

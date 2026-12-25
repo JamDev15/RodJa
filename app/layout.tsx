@@ -100,7 +100,7 @@ const newsreaderExt = localFont({
 });
 
 // Runs before paint: apply the saved or device theme so there's no flash.
-const themeScript = `(function(){try{var t=localStorage.getItem("th-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}})();`;
+const themeScript = `(function(){try{var t=localStorage.getItem("th-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t;if(localStorage.getItem("th-text")==="large"){document.documentElement.dataset.thText="large"}}catch(e){}})();`;
 
 export const viewport: Viewport = {
   width: "device-width",

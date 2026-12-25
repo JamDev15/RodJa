@@ -13,7 +13,7 @@ export default async function NewChannelPage() {
       <div className="flex items-center gap-3">
         <BackLink href="/dashboard/channels" />
         <div>
-          <h1 className="text-2xl font-bold text-th-ink">New channel</h1>
+          <h1 className="text-2xl font-bold text-th-ink">New group chat</h1>
           <p className="text-sm text-th-muted">A group chat for some or all of your tenants.</p>
         </div>
       </div>

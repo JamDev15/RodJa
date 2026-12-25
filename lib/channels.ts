@@ -100,7 +100,7 @@ export function senderIdOf(actor: Actor): string {
 /** Channels switched off in Settings › Features: no access for anyone in the account. */
 export async function requireChannelsOn(actor: Actor): Promise<void> {
   const { disabledFeatures } = await import("@/lib/features");
-  if ((await disabledFeatures(actor.accountId)).has("channels")) throw forbidden("Channels are turned off for this account");
+  if ((await disabledFeatures(actor.accountId)).has("channels")) throw forbidden("Group chats are turned off for this account");
 }
 
 async function loadChannel(actor: Actor | null, channelId: string) {
@@ -492,7 +492,7 @@ export async function postMessage(
 ) {
   const { channel } = await loadChannel(actor, channelId);
   const a = actor!;
-  if (channel.archivedAt) throw invalid("This channel is archived");
+  if (channel.archivedAt) throw invalid("This group chat is archived");
   if (a.kind === "TENANT" && !channel.tenantsCanPost) throw forbidden("Only the office can post in this channel");
 
   const body = requireText(input.body, "Message", MAX_MESSAGE_CHARS);

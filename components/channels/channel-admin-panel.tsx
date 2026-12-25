@@ -123,7 +123,7 @@ export function ChannelAdminPanel({ channel, memberIds, memberNames = [], tenant
 
       {tab === "members" && channel.roomChannel && (
         <section className="space-y-2 rounded-xl border border-th-line bg-th-surface p-4">
-          <p className="text-sm text-th-muted">This is a room channel: it always has whoever lives in the room. Household members with their own login see it too.</p>
+          <p className="text-sm text-th-muted">This is a room group chat: it always has whoever lives in the room. Household members with their own login see it too.</p>
           <ul className="list-disc pl-5 text-sm text-th-ink">{memberNames.map((n) => <li key={n}>{n}</li>)}</ul>
           {memberNames.length === 0 && <p className="text-sm text-th-faint">No one lives in this room right now.</p>}
         </section>
@@ -131,7 +131,7 @@ export function ChannelAdminPanel({ channel, memberIds, memberNames = [], tenant
 
       {tab === "members" && !channel.roomChannel && (
         <section className="space-y-3 rounded-xl border border-th-line bg-th-surface p-4">
-          <p className="flex items-center gap-1.5 text-sm text-th-muted"><Users className="h-4 w-4" /> Tick who should be in this channel.</p>
+          <p className="flex items-center gap-1.5 text-sm text-th-muted"><Users className="h-4 w-4" /> Tick who should be in this group.</p>
           <TenantPicker tenants={tenants} selected={selected} onChange={setSelected} />
           <Button onClick={saveMembers} disabled={!dirty}>Save members</Button>
         </section>
@@ -237,7 +237,7 @@ export function ChannelAdminPanel({ channel, memberIds, memberNames = [], tenant
               <Trash2 className="h-4 w-4" />Delete channel
             </Button>
           </div>
-          <p className="text-xs text-th-faint">Archiving hides the channel from tenants and stops automatic updates, but keeps the messages.</p>
+          <p className="text-xs text-th-faint">Archiving hides the group chat from tenants and stops automatic updates, but keeps the messages.</p>
         </section>
       )}
     </aside>

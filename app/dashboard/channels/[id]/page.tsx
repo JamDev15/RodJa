@@ -41,7 +41,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
           viewerId={actor.id}
           initial={d.messages.map(iso)}
           canPost={d.canPost}
-          readOnlyNote="This channel is archived. Unarchive it in Settings to post again."
+          readOnlyNote="This group chat is archived. Unarchive it in Settings to post again."
         />
         <ChannelAdminPanel
           channel={d.channel}
