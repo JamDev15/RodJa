@@ -7,7 +7,6 @@ import { manilaMonth, moneyReceived, monthStart } from "@/lib/money-received";
 import { shiftMonthKey } from "@/lib/due-dates";
 import { computeUnpaidRows } from "@/lib/unpaid";
 import { statementTenantIds, statementUnpaidRows } from "@/lib/unified-bills";
-import { MenuMovedNote } from "@/components/dashboard/menu-moved-note";
 import { disabledFeatures } from "@/lib/features";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { GettingStarted } from "@/components/dashboard/getting-started";
@@ -40,7 +39,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     }),
     prisma.account.findUnique({
       where: { id: accountId },
-      select: { gcashNumber: true, mayaNumber: true, bankDetails: true, createdAt: true },
+      select: { gcashNumber: true, mayaNumber: true, bankDetails: true },
     }),
     prisma.reminderConfig.findUnique({ where: { accountId } }),
   ]);
@@ -70,7 +69,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const monthLedgers = ledgerRows.filter((l) => l.month === currentMonth);
   // A tenant whose rent is marked paid in the tracker isn't pending or overdue.
   const settled = new Set(monthLedgers.filter((l) => ledgerRentSettled(l)).map((l) => l.tenantId));
-  const openRows = unpaidRows.filter((r) => !settled.has(r.tenantId));
+  const openRows = unpaidRows.filter((r) => onStatements.has(r.tenantId) || !settled.has(r.tenantId));
 
   const pendingRows = openRows.filter((r) => r.status === "pending" || r.status === "submitted");
   const overdueRows = openRows.filter((r) => r.status === "late");
@@ -88,6 +87,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, 8);
 
+  const off = await disabledFeatures(accountId);
   const gettingStartedSteps = [
     {
       label: "Add your first property",
@@ -110,7 +110,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     {
       label: "Set up your payment info",
       description: "Add your GCash/Maya number or bank details so tenants know where to pay.",
-      href: "/dashboard/settings",
+      href: "/dashboard/settings/payment-methods",
       done: !!(account?.gcashNumber || account?.mayaNumber || account?.bankDetails),
     },
     {
@@ -119,26 +119,24 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       href: "/dashboard/reminders",
       done: !!reminderConfig,
     },
-  ];
+  ].filter((s) => s.href !== "/dashboard/reminders" || !off.has("reminders"));
 
   const { payments: awaiting, repairs: newRepairs, statementPayments } = accountId ? await ownerAttention(accountId) : { payments: 0, repairs: 0, statementPayments: 0 };
   // Statements & billing proofs are reviewed on that page.
   const reviewHref = statementPayments > 0 && statementPayments === awaiting ? "/dashboard/collections" : "/dashboard/payments?status=submitted";
 
   const setupDone = gettingStartedSteps.every((s) => s.done);
-  const off = await disabledFeatures(accountId);
   // Everything that needs the landlord today, most urgent first.
   const attention = [
     awaiting > 0 && { key: "approve", href: reviewHref, text: `${awaiting} payment${awaiting > 1 ? "s" : ""} waiting for your approval`, action: "Review" },
-    overdueRows.length > 0 && { key: "late", href: "/dashboard/unpaid?status=late", text: `${overdueRows.length} tenant${overdueRows.length > 1 ? "s are" : " is"} late with rent (${formatCurrency(overdue)})`, action: "See who" },
+    overdueRows.length > 0 && { key: "late", href: "/dashboard/unpaid?status=late", text: `${overdueRows.length} tenant${overdueRows.length > 1 ? "s are" : " is"} overdue (${formatCurrency(overdue)})`, action: "See who" },
     newRepairs > 0 && !off.has("operations") && { key: "repairs", href: "/dashboard/operations/maintenance", text: `${newRepairs} new repair request${newRepairs > 1 ? "s" : ""} from tenants`, action: "Open" },
   ].filter((a): a is { key: string; href: string; text: string; action: string } => !!a);
   const toCollect = pending + overdue;
-  const collectedShare = collected + toCollect > 0 ? Math.round((collected / (collected + toCollect)) * 100) : 0;
   const quickActions = [
-    { href: "/dashboard/unpaid", label: "Record a payment", icon: Banknote },
+    { href: "/dashboard/unpaid", label: "Collect payments", icon: Banknote },
     { href: "/dashboard/tenants/new", label: "Add a tenant", icon: UserPlus },
-    { href: "/dashboard/properties", label: "Add a room", icon: Building2 },
+    { href: properties.length === 1 ? `/dashboard/properties/${properties[0].id}/units/new` : "/dashboard/properties", label: "Add a room", icon: Building2 },
     ...(off.has("operations") ? [] : [{ href: "/dashboard/operations/maintenance", label: "Repairs", icon: Wrench }]),
   ];
 
@@ -148,9 +146,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <h1 className="text-2xl font-bold text-th-ink">Home</h1>
         <p className="mt-1 text-sm text-th-muted">{getMonthLabel(currentMonth)}</p>
       </div>
-
-      {/* People who joined before the menu was regrouped (Dec 2026). */}
-      {account && account.createdAt < new Date("2026-12-25T00:00:00+08:00") && <MenuMovedNote operations={!off.has("operations")} />}
 
       {(attention.length > 0 || setupDone) && (
         <section aria-labelledby="attention-title">
@@ -187,13 +182,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </nav>
 
       <section aria-labelledby="money-title">
-        <h2 id="money-title" className="mb-3 text-lg font-semibold text-th-ink">This month</h2>
+        <h2 id="money-title" className="mb-3 text-lg font-semibold text-th-ink">Money overview</h2>
         <div className="overflow-hidden rounded-xl border border-th-line bg-th-surface">
           <div className="grid divide-y divide-th-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             {[
-              { label: "Collected", value: collected, note: `${collectedCount} payment${collectedCount === 1 ? "" : "s"}`, href: "/dashboard/analytics", tone: "text-th-paid" },
-              { label: "Not late yet", value: pending, note: `${pendingRows.length} tenant${pendingRows.length === 1 ? "" : "s"}`, href: "/dashboard/unpaid?status=pending", tone: "text-th-ink" },
-              { label: "Late", value: overdue, note: `${overdueRows.length} tenant${overdueRows.length === 1 ? "" : "s"}`, href: "/dashboard/unpaid?status=late", tone: overdue > 0 ? "text-th-danger" : "text-th-ink" },
+              { label: "Cash received", value: collected, note: `${collectedCount} payment${collectedCount === 1 ? "" : "s"}`, href: "/dashboard/analytics", tone: "text-th-paid" },
+              { label: "Upcoming / review", value: pending, note: `${pendingRows.length} tenant${pendingRows.length === 1 ? "" : "s"}`, href: "/dashboard/unpaid?status=pending", tone: "text-th-ink" },
+              { label: "Overdue", value: overdue, note: `${overdueRows.length} tenant${overdueRows.length === 1 ? "" : "s"}`, href: "/dashboard/unpaid?status=late", tone: overdue > 0 ? "text-th-danger" : "text-th-ink" },
             ].map((m) => (
               <Link key={m.label} href={m.href} className="flex items-center justify-between gap-3 p-4 hover:bg-th-raised sm:block sm:p-5">
                 <span className="block text-sm text-th-muted">{m.label}<span className="block text-xs sm:hidden">{m.note}</span></span>
@@ -202,12 +197,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </Link>
             ))}
           </div>
-          {collected + toCollect > 0 && (
-            <div className="border-t border-th-line px-4 py-3 sm:px-5">
-              <div className="h-2 overflow-hidden rounded-full bg-th-raised" aria-hidden><div className="h-full rounded-full bg-th-paid" style={{ width: `${collectedShare}%` }} /></div>
-              <p className="mt-2 text-xs text-th-muted">{collectedShare}% collected, {formatCurrency(toCollect)} still to come in</p>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-th-line px-4 py-3 sm:px-5 text-sm">
+            <p className="text-th-muted"><strong className="text-th-ink">{formatCurrency(toCollect)}</strong> outstanding rent and statement balances</p>
+            <Link href="/dashboard/unpaid" className="font-medium text-th-accent hover:underline">View collections</Link>
+          </div>
+          <p className="border-t border-th-line px-4 py-2.5 text-xs text-th-muted sm:px-5">Cash received includes all payments received this calendar month, even for earlier bills. Outstanding reflects rent for {getMonthLabel(currentMonth)} and open statement balances, including any carried balance.</p>
         </div>
         <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-th-muted">
           <Link href="/dashboard/units" className="py-1 hover:text-th-ink"><strong className="text-th-ink">{totalUnits}</strong> room{totalUnits === 1 ? "" : "s"}</Link>
@@ -257,3 +251,4 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     </div>
   );
 }
+

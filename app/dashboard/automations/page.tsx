@@ -52,19 +52,19 @@ export default async function AutomationsPage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-th-ink">Reminders</h1>
+        <h1 className="text-2xl font-bold text-th-ink">Custom reminders</h1>
         <p className="text-th-muted text-sm mt-1">
           Build your own reminder rules for tenants and yourself — by email, SMS, tenant portal, or push.
           Everything sent is recorded in{" "}
           <Link href="/dashboard/messages" className="text-th-accent hover:text-th-accent">Message History</Link>.
           For multi-step sequences (wait, follow up, stop when paid), use{" "}
-          <Link href="/dashboard/workflows" className="text-th-accent hover:text-th-accent">Workflows</Link>.
+          <Link href="/dashboard/workflows" className="text-th-accent hover:text-th-accent">Follow-up sequences</Link>.
         </p>
       </div>
       {overlap && (
         <div className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-ink" role="status">
           Built-in and custom bill reminders are both active. Tenants may receive overlapping reminders. Review{" "}
-          <Link href="/dashboard/reminders" className="font-medium underline">Built-in reminders</Link> before enabling more rules.
+          <Link href="/dashboard/reminders" className="font-medium underline">Built-in schedules</Link> before enabling more rules.
         </div>
       )}
       <BillReminderSetup smsConfigured={smsConfigured} builtInOn={builtInOn} />
@@ -72,3 +72,4 @@ export default async function AutomationsPage() {
     </div>
   );
 }
+

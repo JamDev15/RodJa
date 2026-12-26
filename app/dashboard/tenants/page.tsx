@@ -43,7 +43,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Prom
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Tenants</h1>
-          <p className="text-th-muted text-sm mt-1">{active.length} active · {inactive.length} moved out</p>
+          <p className="text-th-muted text-sm mt-1">{active.length} active · {inactive.length} moved out · Select a tenant to view bills, payments and details.</p>
         </div>
         <Link
           href="/dashboard/tenants/new"
@@ -155,3 +155,4 @@ export default async function TenantsPage({ searchParams }: { searchParams: Prom
     </div>
   );
 }
+

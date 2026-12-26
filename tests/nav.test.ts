@@ -19,6 +19,7 @@ describe("menu", () => {
     assert.deepEqual(tabs("collection"), ["unpaid", "payments", "statements"]);
     assert.deepEqual(tabs("utilities"), ["water", "electric", "expenses", "petty-cash", "building-bills"]);
     assert.deepEqual(tabs("maintenance"), ["moves", "contracts", "repairs"]);
+    assert.deepEqual(tabs("reports"), ["income-overview", "report-exports"]);
     assert.deepEqual(tabs("communicate"), ["messages", "chats", "announcements"]);
   });
   test("ids are unique and the bottom bar uses real items", () => {
@@ -34,7 +35,7 @@ describe("menu", () => {
       "/dashboard/operations/inbox/t1": "communicate", "/dashboard/channels/c1": "communicate",
       "/dashboard/operations/petty-cash": "utilities", "/dashboard/collections/veco": "utilities",
       "/dashboard/collections/tenants/t1": "collection", "/dashboard/payments": "collection",
-      "/dashboard/operations/reports": "reports", "/dashboard/workflows/w1": "reminders", "/dashboard/messages": "settings",
+      "/dashboard/analytics": "reports", "/dashboard/analytics/rent": "reports", "/dashboard/operations/reports": "reports", "/dashboard/workflows/w1": "reminders", "/dashboard/messages": "settings",
     };
     for (const [p, id] of Object.entries(want)) assert.equal(at(p), id, p);
   });
@@ -43,6 +44,8 @@ describe("menu", () => {
     assert.equal(tabsFor("/dashboard/collections/settings", none)?.active, "statements");
     assert.equal(tabsFor("/dashboard/operations/tenancies", none)?.active, "moves");
     assert.equal(tabsFor("/dashboard/operations/maintenance", none)?.active, "repairs");
+    assert.equal(tabsFor("/dashboard/analytics", none)?.active, "income-overview");
+    assert.equal(tabsFor("/dashboard/operations/reports", none)?.active, "report-exports");
     assert.equal(tabsFor("/dashboard/contracts/c1", none), null);
     assert.equal(tabsFor("/dashboard/tenants", none), null);
   });
@@ -56,5 +59,8 @@ describe("menu", () => {
     assert.equal(item("utilities", ["collections", "operations"]), undefined);
     assert.equal(item("reminders", ["automations"])?.href, "/dashboard/workflows");
     assert.equal(item("collection", ["collections"])?.tabs?.length, 2);
+    assert.equal(item("reports", ["operations"])?.href, "/dashboard/analytics");
+    assert.equal(tabsFor("/dashboard/analytics", new Set(["operations"])), null);
   });
 });
+

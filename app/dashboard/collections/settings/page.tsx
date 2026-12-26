@@ -68,7 +68,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
           <p className="text-sm text-th-muted">Changes apply to statements generated from now on. Issued statements keep their amounts.</p>
           <p className="mt-1 text-sm text-th-muted">
             Only billing is set here. Reminders, when statements are emailed, and electricity-receipt reminders are in{" "}
-            <Link href="/dashboard/reminders" className="text-th-accent hover:underline">Reminders › Built-in reminders</Link>.
+            <Link href="/dashboard/reminders" className="text-th-accent hover:underline">Reminders › Built-in schedules</Link>.
           </p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />
@@ -270,3 +270,4 @@ function ordinal(n: number) {
   const v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
+
