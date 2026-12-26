@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { statementBillingVisibility, STATEMENT_BILLING_FEATURE } from "@/lib/statement-billing-visibility";
 
 /**
  * Dashboard features: what each one is for (shown under "What is this?") and
@@ -8,7 +9,7 @@ import { prisma } from "@/lib/prisma";
  */
 export type FeatureKey =
   | "overview" | "properties" | "tenants" | "payments" | "billing" | "settings"
-  | "collections" | "operations" | "contracts" | "reminders"
+  | "collections" | "statement-billing" | "operations" | "contracts" | "reminders"
   | "automations" | "workflows" | "messages" | "listings" | "channels";
 
 export interface FeatureInfo {
@@ -58,13 +59,11 @@ export const FEATURES: FeatureInfo[] = [
     ],
   },
   {
-    key: "collections", label: "Statements & billing", href: "/dashboard/collections", optional: true,
-    summary: "Twice-monthly statements, verified payments, water and VECO tracking.",
+    key: "collections", label: "Utility & billing tools", href: "/dashboard/collections/water", optional: true,
+    summary: "Water and electricity tracking, plus statement billing where available.",
     details: [
-      "For properties that bill on the 1st and 16th: statements with rent, water by number of occupants, VECO (electricity) receipts, penalties and running balance.",
-      "Tenants upload proof; the office verifies it and a receipt is issued. Statements and receipts download as PDF.",
-      "Turned on per property with \"Set up billing for this property\". Other properties keep the normal monthly ledger.",
-      "Found under Collection › Statements & billing. Water and electric readings are under Utilities.",
+      "Water and electricity readings are under Utilities. Normal monthly bills remain in the Monthly Bill Tracker.",
+      "If your platform administrator has enabled statement billing, the Statements & billing tab is also available.",
     ],
     offNote: "Statements already set up for a property keep being prepared; only the menu and pages are hidden.",
   },
@@ -176,8 +175,13 @@ export function isOptionalFeature(key: string): key is FeatureKey {
 export async function disabledFeatures(accountId: string | undefined | null): Promise<Set<FeatureKey>> {
   if (!accountId) return new Set();
   try {
-    const rows = await prisma.accountFeature.findMany({ where: { accountId, enabled: false }, select: { feature: true } });
-    return new Set(rows.map((r) => r.feature).filter(isOptionalFeature));
+    const [rows, statement] = await Promise.all([
+      prisma.accountFeature.findMany({ where: { accountId, enabled: false }, select: { feature: true } }),
+      statementBillingVisibility(accountId),
+    ]);
+    const off = new Set<FeatureKey>(rows.map((r) => r.feature).filter(isOptionalFeature));
+    if (!statement.visible) off.add(STATEMENT_BILLING_FEATURE);
+    return off;
   } catch (err) {
     console.error("[features] could not read feature settings; treating all as on:", err);
     return new Set();
@@ -202,3 +206,4 @@ export async function setFeature(accountId: string, feature: FeatureKey, enabled
     update: { enabled },
   });
 }
+

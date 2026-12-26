@@ -39,6 +39,36 @@ function run() {
     await prisma?.$disconnect();
   });
 
+  describe("statement billing menu", () => {
+    test("ordinary accounts hide statements; advanced accounts show them, with utilities unaffected", async () => {
+      const { statementBillingVisibility, STATEMENT_BILLING_FEATURE } = await import("@/lib/statement-billing-visibility");
+      const { disabledFeatures, isOptionalFeature } = await import("@/lib/features");
+      const ordinary = await account(paidPlanId);
+      const advanced = await account(paidPlanId, { advancedBilling: true });
+      assert.deepEqual(await statementBillingVisibility(ordinary), { visible: false, activeBilling: false });
+      assert.deepEqual(await statementBillingVisibility(advanced), { visible: true, activeBilling: false });
+      const off = await disabledFeatures(ordinary);
+      assert.ok(off.has(STATEMENT_BILLING_FEATURE));
+      assert.ok(!off.has("collections"), "normal water/electricity tools remain available");
+      assert.equal(isOptionalFeature(STATEMENT_BILLING_FEATURE), false, "owners cannot change admin visibility");
+      await prisma.accountFeature.create({ data: { accountId: ordinary, feature: STATEMENT_BILLING_FEATURE, enabled: true } });
+      assert.equal((await statementBillingVisibility(ordinary)).visible, true);
+      await prisma.accountFeature.create({ data: { accountId: advanced, feature: STATEMENT_BILLING_FEATURE, enabled: false } });
+      assert.equal((await statementBillingVisibility(advanced)).visible, false);
+      assert.equal((await prisma.account.findUniqueOrThrow({ where: { id: advanced } })).advancedBilling, true, "visibility does not alter advanced billing rules");
+    });
+
+    test("active statement billing cannot be hidden by an override", async () => {
+      const { statementBillingVisibility, STATEMENT_BILLING_FEATURE } = await import("@/lib/statement-billing-visibility");
+      const id = await account(paidPlanId);
+      const property = await prisma.property.create({ data: { accountId: id, name: "Test active property", address: "Test", type: "apartment" } });
+      await prisma.billingProfile.create({ data: { accountId: id, propertyId: property.id, enabled: true, cycles: [{ key: "A", day: 15 }, { key: "B", day: 30 }] } });
+      await prisma.accountFeature.create({ data: { accountId: id, feature: STATEMENT_BILLING_FEATURE, enabled: false } });
+      assert.deepEqual(await statementBillingVisibility(id), { visible: true, activeBilling: true });
+      assert.equal((await prisma.billingProfile.findUniqueOrThrow({ where: { propertyId: property.id } })).enabled, true);
+    });
+  });
+
   describe("grant access", () => {
     test("a suspended account with an overdue bill is reopened for one month", async () => {
       const now = new Date("2026-12-02T04:00:00Z");
@@ -108,3 +138,4 @@ function run() {
     });
   });
 }
+

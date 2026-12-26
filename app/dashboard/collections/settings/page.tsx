@@ -1,3 +1,4 @@
+import { requireStatementBilling } from "@/lib/require-feature";
 import Link from "next/link";
 import { ActionForm, type Field } from "@/components/collections/action-form";
 import { LogoUpload } from "@/components/collections/logo-upload";
@@ -16,6 +17,7 @@ import { waterTiersToText } from "@/lib/collections/advanced-rules";
 const FREQ: Record<string, string> = { EVERY_CYCLE: "every cycle", MONTHLY: "monthly", EVERY_N_MONTHS: "every few months" };
 
 export default async function CollectionsSettingsPage({ searchParams }: { searchParams: Promise<{ propertyId?: string }> }) {
+  await requireStatementBilling();
   const sp = await searchParams;
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");

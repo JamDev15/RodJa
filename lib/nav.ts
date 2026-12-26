@@ -19,6 +19,8 @@ export interface NavTab {
   href: string;
   /** Hidden when this feature is switched off in Settings › Features. */
   feature?: FeatureKey;
+  /** Additional permission, separate from the owner feature switch. */
+  requires?: FeatureKey;
   /** Other main pages that belong to this tab. */
   also?: string[];
 }
@@ -67,7 +69,7 @@ export const NAV_GROUPS: NavGroup[] = [
         tabs: [
           { id: "unpaid", label: "Outstanding", href: "/dashboard/unpaid" },
           { id: "payments", label: "Payment history", href: "/dashboard/payments" },
-          { id: "statements", label: "Statements & billing", href: "/dashboard/collections", feature: "collections", also: ["/dashboard/collections/statements", "/dashboard/collections/settings"] },
+          { id: "statements", label: "Statements & billing", href: "/dashboard/collections", feature: "collections", requires: "statement-billing", also: ["/dashboard/collections/statements", "/dashboard/collections/settings"] },
         ],
       },
       {
@@ -129,7 +131,7 @@ export const BOTTOM_BAR = ["home", "tenants", "collection", "communicate"];
 function resolve(item: NavItem, off: ReadonlySet<string>): NavItem | null {
   if (item.feature && off.has(item.feature)) return null;
   if (!item.tabs) return item;
-  const tabs = item.tabs.filter((t) => !t.feature || !off.has(t.feature));
+  const tabs = item.tabs.filter((t) => (!t.feature || !off.has(t.feature)) && (!t.requires || !off.has(t.requires)));
   return tabs.length ? { ...item, tabs, href: tabs[0].href } : null;
 }
 

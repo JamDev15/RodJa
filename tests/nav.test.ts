@@ -59,6 +59,9 @@ describe("menu", () => {
     assert.equal(item("utilities", ["collections", "operations"]), undefined);
     assert.equal(item("reminders", ["automations"])?.href, "/dashboard/workflows");
     assert.equal(item("collection", ["collections"])?.tabs?.length, 2);
+    assert.deepEqual(item("collection", ["statement-billing"])?.tabs?.map((t) => t.id), ["unpaid", "payments"]);
+    assert.deepEqual(item("utilities", ["statement-billing"])?.tabs?.map((t) => t.id), ["water", "electric", "expenses", "petty-cash", "building-bills"]);
+    assert.equal(tabsFor("/dashboard/collections", new Set(["statement-billing"])), null);
     assert.equal(item("reports", ["operations"])?.href, "/dashboard/analytics");
     assert.equal(tabsFor("/dashboard/analytics", new Set(["operations"])), null);
   });

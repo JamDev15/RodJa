@@ -59,7 +59,7 @@ export async function pendingOfficeTours(u: TourUser): Promise<Tour[]> {
   const role = u.role;
   const tours: Tour[] = [];
   if (!done.has("owner")) tours.push(ownerTour({ role, off, advancedBilling: !!account?.advancedBilling }));
-  if (account?.advancedBilling && !done.has("advanced-billing")) tours.push(advancedBillingTour({ role }));
+  if (account?.advancedBilling && !off.has("statement-billing") && !off.has("collections") && !done.has("advanced-billing")) tours.push(advancedBillingTour({ role }));
   return tours;
 }
 

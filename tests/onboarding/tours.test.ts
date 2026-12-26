@@ -24,6 +24,12 @@ describe("owner tour", () => {
     const t = ownerTour({ role: "LANDLORD", off: new Set(["listings", "channels", "contracts", "collections"]), advancedBilling: false });
     for (const id of ["listings", "channels", "contracts", "collections", "team"]) assert.ok(!ids(t).includes(id), id);
   });
+  test("statement visibility hides its onboarding steps but retains payments", () => {
+    const t = ownerTour({ role: "LANDLORD", off: new Set(["statement-billing"]), advancedBilling: false });
+    assert.ok(!ids(t).includes("collections"));
+    assert.ok(!ids(t).includes("team"));
+    assert.ok(ids(t).includes("payments"));
+  });
   test("staff aren't told to add caretakers or manage the plan", () => {
     const t = ownerTour({ role: "STAFF", off: none, advancedBilling: false });
     assert.ok(!ids(t).includes("team"));
@@ -79,3 +85,4 @@ describe("who gets which tour", () => {
     assert.deepEqual(tourKeysFor("TENANT", true), ["tenant"]);
   });
 });
+

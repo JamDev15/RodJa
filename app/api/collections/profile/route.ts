@@ -1,6 +1,7 @@
-import { invalid } from "@/lib/collections/errors";
+import { forbidden, invalid } from "@/lib/collections/errors";
 import { handle, jsonBody, str } from "@/lib/collections/http";
 import { upsertProfile, type ProfileUpdate } from "@/lib/collections/profile";
+import { statementBillingVisibility } from "@/lib/statement-billing-visibility";
 import { waterTiersFromText } from "@/lib/collections/advanced-rules";
 
 // Settings that may be cleared (set to null) from the form. Anything else
@@ -10,6 +11,7 @@ const NULLABLE = new Set(["penaltyRateBps", "penaltyGraceDays", "penaltyMaxRepea
 export async function POST(req: Request) {
   return handle(async (actor) => {
     const body = await jsonBody(req);
+    if (body.enabled === true && !(await statementBillingVisibility(actor.accountId)).visible) throw forbidden("Statement billing is not available for this account");
     const { propertyId, cycleDays, penaltyPercent, waterTiersText, commissionPercent, ...rest } = body;
     const update: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(rest)) {

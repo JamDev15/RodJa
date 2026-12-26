@@ -9,3 +9,10 @@ export async function requireFeature(feature: FeatureKey): Promise<void> {
   const off = await disabledFeatures(accountId);
   if (off.has(feature)) redirect(`/dashboard/settings/features?off=${feature}`);
 }
+
+/** Hide statement setup and overview from accounts without the admin entitlement. */
+export async function requireStatementBilling(): Promise<void> {
+  const session = await auth();
+  const accountId = (session?.user as any)?.accountId;
+  if (!accountId || (await disabledFeatures(accountId)).has("statement-billing")) redirect("/dashboard/unpaid");
+}
