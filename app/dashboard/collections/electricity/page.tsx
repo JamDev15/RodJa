@@ -17,7 +17,7 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");
   const profile = await getProfile(propertyId);
-  if (!profile) redirect(`/dashboard/collections?propertyId=${propertyId}`);
+  if (!profile) redirect(`/dashboard/collections/electric-bill?propertyId=${encodeURIComponent(propertyId)}`);
   const unit = profile.electricUnitLabel;
   const today = todayIn(profile.timezone);
   const [y, mo] = today.split("-").map(Number);
@@ -25,7 +25,8 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
   // The main Electric bill page is the single place for the shared bill
   // sheet when it supports this property. Keep the legacy meter tools for
   // individual readings and approval, and preserve special billing modes.
-  const useMainElectricPage = profile.enabled && !profile.vecoEnabled && !usesPerRoomElectric(actor.accountId);
+  // The canonical sheet supports both statement and Monthly Bill Tracker billing.
+  const useMainElectricPage = !profile.vecoEnabled && !usesPerRoomElectric(actor.accountId);
   const [view, sheet, charges, bills] = await Promise.all([
     electricEntryView(actor, propertyId),
     useMainElectricPage ? Promise.resolve([]) : billSheetView(actor, propertyId),
