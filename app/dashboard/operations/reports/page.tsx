@@ -48,7 +48,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-th-ink">Reports</h1>
+          <h1 className="text-2xl font-bold text-th-ink">Reports &amp; exports</h1>
           <p className="text-sm text-th-muted">Income, collections, receivables, utilities, expenses, cash flow, occupancy and deposits</p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />
@@ -135,3 +135,4 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     </div>
   );
 }
+

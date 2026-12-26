@@ -96,7 +96,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           { name: "unitId", label: "Room (optional)", type: "select", options: [{ value: "", label: "Whole building" }, ...units.map((u) => ({ value: u.id, label: `Room ${u.unitNumber}` }))] },
         ]}
       />
-      <p className="text-xs text-th-faint">Spending from petty cash is recorded on the Petty cash page; paying a building water or electricity bill is done on the Building bills tab. Both appear here automatically.</p>
+      <p className="text-xs text-th-faint">Spending from petty cash is recorded on the Petty cash page; paying a building water or electricity bill is done on the Property bills tab. Both appear here automatically.</p>
 
       {rows.length === 0 ? (
         <Empty>No expenses for {month}.</Empty>
@@ -138,3 +138,4 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     </div>
   );
 }
+

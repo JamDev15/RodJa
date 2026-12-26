@@ -55,6 +55,21 @@ function rules(b: ReminderBill, s: BillReminderSetup) {
   return out;
 }
 
+/** Recognize only names/trigger combinations made by the quick setup. */
+function isSetupRule(bill: ReminderBill, rule: { name: string; trigger: string; offsetDays: number }): boolean {
+  const prefix = NAME[bill] + " — ";
+  if (!rule.name.startsWith(prefix)) return false;
+  const days = `${rule.offsetDays} day${rule.offsetDays === 1 ? "" : "s"}`;
+  const suffix = rule.name.slice(prefix.length);
+  switch (rule.trigger) {
+    case "before_due": return suffix === `${days} before due`;
+    case "on_due": return suffix === "due today";
+    case "every_after_due": return suffix === `every ${days} overdue until paid`;
+    case "after_due": return suffix === `${days} overdue` || suffix === `${days} after due` || suffix === `${days} late`;
+    default: return false;
+  }
+}
+
 export async function setupBillReminders(accountId: string, s: BillReminderSetup) {
   if (s.bills.length === 0) throw new Error("Pick at least one bill");
   if (s.daysBefore <= 0 && !s.onDue && s.daysAfter <= 0) throw new Error("Pick when to remind: before the due date, on it, or after");
@@ -62,35 +77,57 @@ export async function setupBillReminders(accountId: string, s: BillReminderSetup
   const ids = await ownTenantIds(accountId, s.tenantIds);
   if (Array.isArray(ids) && ids.length === 0) throw new Error("Pick at least one of your tenants");
 
-  const saved: string[] = [];
-  for (const bill of s.bills) {
-    // Overdue reminders now repeat until paid: retire this bill's older
-    // one-time and repeating overdue reminders so tenants don't get two.
-    if (s.daysAfter > 0) {
-      await prisma.automation.updateMany({
-        where: { accountId, billType: bill, trigger: { in: ["after_due", "every_after_due"] }, name: { startsWith: `${NAME[bill]} — ` }, isActive: true },
-        data: { isActive: false },
+  // A setup replaces the schedule for the selected bill types, not just
+  // rules with the same display name. Keep old records and delivery history.
+  // Serialize competing saves so they can't both create an active rule.
+  return prisma.$transaction(async (tx) => {
+    const saved: string[] = [];
+    for (const bill of new Set(s.bills)) {
+      const desired = rules(bill, s);
+      // The wizard has always used these names. Limit retirement to its own
+      // naming convention; separately authored automations stay untouched.
+      const existing = await tx.automation.findMany({
+        where: {
+          accountId, billType: bill,
+          trigger: { in: ["before_due", "on_due", "after_due", "every_after_due"] },
+          name: { startsWith: `${NAME[bill]} — ` },
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      const managed = existing.filter((r) => isSetupRule(bill, r));
+      const kept: string[] = [];
+      for (const r of desired) {
+        const data = {
+          name: r.name, trigger: r.trigger, offsetDays: r.offsetDays, subject: r.subject, message: r.message,
+          audience: s.alsoOwner ? "both" : "tenant", channels: s.alsoOwner ? [...s.channels, "push"] : s.channels,
+          billType: bill, onlyUnpaid: true, isActive: true,
+          tenantIds: ids === undefined ? Prisma.DbNull : ids,
+        };
+        const match = managed.find((old) => old.name === r.name && old.trigger === r.trigger);
+        if (match) {
+          await tx.automation.update({ where: { id: match.id }, data });
+          kept.push(match.id);
+        } else {
+          const created = await tx.automation.create({ data: { accountId, ...data } });
+          kept.push(created.id);
+        }
+        saved.push(r.name);
+      }
+      const obsolete = managed.filter((r) => !kept.includes(r.id) && r.isActive).map((r) => r.id);
+      if (obsolete.length) {
+        await tx.automation.updateMany({
+          where: { accountId, id: { in: obsolete } },
+          data: { isActive: false },
+        });
+      }
+    }
+    if (s.turnOffBuiltIn) {
+      await tx.reminderConfig.upsert({
+        where: { accountId },
+        update: { enabled: false, billRemindersEnabled: false },
+        create: { accountId, enabled: false, billRemindersEnabled: false },
       });
     }
-    for (const r of rules(bill, s)) {
-      const data = {
-        name: r.name, trigger: r.trigger, offsetDays: r.offsetDays, subject: r.subject, message: r.message,
-        audience: s.alsoOwner ? "both" : "tenant", channels: s.alsoOwner ? [...s.channels, "push"] : s.channels,
-        billType: bill, onlyUnpaid: true, isActive: true,
-        tenantIds: ids === undefined ? Prisma.DbNull : ids,
-      };
-      const existing = await prisma.automation.findFirst({ where: { accountId, name: r.name } });
-      if (existing) await prisma.automation.update({ where: { id: existing.id }, data });
-      else await prisma.automation.create({ data: { accountId, ...data } });
-      saved.push(r.name);
-    }
-  }
-  if (s.turnOffBuiltIn) {
-    await prisma.reminderConfig.upsert({
-      where: { accountId },
-      update: { enabled: false, billRemindersEnabled: false },
-      create: { accountId, enabled: false, billRemindersEnabled: false },
-    });
-  }
-  return { saved };
+    return { saved };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }

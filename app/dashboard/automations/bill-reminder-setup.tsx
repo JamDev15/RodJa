@@ -80,6 +80,7 @@ export function BillReminderSetup({ smsConfigured, builtInOn }: { smsConfigured:
         <div className="mt-4 space-y-4">
           <div className="space-y-2">
             <Label>Which bills</Label>
+            <p className="text-xs text-th-muted">Saving replaces the previous quick-setup schedule for these bills. Older rules are switched off, not deleted. Manually created rules with different names stay unchanged.</p>
             <div className="flex flex-wrap gap-2">
               {BILLS.map((b) => <button key={b.key} type="button" className={chip(bills.includes(b.key))} onClick={() => flip(bills, setBills, b.key)}>{b.label}</button>)}
             </div>
@@ -126,7 +127,7 @@ export function BillReminderSetup({ smsConfigured, builtInOn }: { smsConfigured:
           {builtInOn && (
             <label className="flex items-start gap-2 rounded-lg border border-th-line bg-th-surface p-3 text-sm text-th-ink">
               <input type="checkbox" className="mt-0.5" checked={turnOff} onChange={(e) => setTurnOff(e.target.checked)} />
-              <span>Turn off the built-in reminders so tenants don&apos;t get the same reminder twice <span className="block text-xs text-th-muted">You can turn them back on in the “Built-in reminders” tab.</span></span>
+              <span>Turn off the built-in reminders so tenants don&apos;t get the same reminder twice <span className="block text-xs text-th-muted">You can turn them back on in the “Built-in schedules” tab.</span></span>
             </label>
           )}
 
@@ -139,3 +140,4 @@ export function BillReminderSetup({ smsConfigured, builtInOn }: { smsConfigured:
     </section>
   );
 }
+
