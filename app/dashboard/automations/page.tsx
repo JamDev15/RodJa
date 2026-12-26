@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSmsConfiguredFor } from "@/lib/sms";
+import { disabledFeatures } from "@/lib/features";
 import { BillReminderSetup } from "./bill-reminder-setup";
 import { AutomationsManager, type AutomationRow } from "./automations-manager";
 
@@ -25,7 +26,9 @@ export default async function AutomationsPage() {
   ).map((t) => ({ id: t.id, name: t.name, unit: t.unit.unitNumber, property: t.unit.property.name }));
 
   const cfg = await prisma.reminderConfig.findUnique({ where: { accountId }, select: { enabled: true, billRemindersEnabled: true } });
-  const builtInOn = !cfg || cfg.enabled || cfg.billRemindersEnabled;
+  const off = await disabledFeatures(accountId);
+  const builtInOn = !off.has("reminders") && (!cfg || cfg.enabled || cfg.billRemindersEnabled);
+  const overlap = builtInOn && automations.some((a) => a.isActive && a.audience !== "owner" && ["before_due", "on_due", "after_due", "every_after_due"].includes(a.trigger));
 
   const rows: AutomationRow[] = automations.map((a) => ({
     id: a.id,
@@ -58,6 +61,12 @@ export default async function AutomationsPage() {
           <Link href="/dashboard/workflows" className="text-th-accent hover:text-th-accent">Workflows</Link>.
         </p>
       </div>
+      {overlap && (
+        <div className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-ink" role="status">
+          Built-in and custom bill reminders are both active. Tenants may receive overlapping reminders. Review{" "}
+          <Link href="/dashboard/reminders" className="font-medium underline">Built-in reminders</Link> before enabling more rules.
+        </div>
+      )}
       <BillReminderSetup smsConfigured={smsConfigured} builtInOn={builtInOn} />
       <AutomationsManager automations={rows} smsConfigured={smsConfigured} tenants={tenants} />
     </div>

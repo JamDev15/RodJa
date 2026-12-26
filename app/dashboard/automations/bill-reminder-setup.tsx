@@ -80,6 +80,7 @@ export function BillReminderSetup({ smsConfigured, builtInOn }: { smsConfigured:
         <div className="mt-4 space-y-4">
           <div className="space-y-2">
             <Label>Which bills</Label>
+            <p className="text-xs text-th-muted">Saving replaces the previous quick-setup schedule for these bills. Older rules are switched off, not deleted. Manually created rules with different names stay unchanged.</p>
             <div className="flex flex-wrap gap-2">
               {BILLS.map((b) => <button key={b.key} type="button" className={chip(bills.includes(b.key))} onClick={() => flip(bills, setBills, b.key)}>{b.label}</button>)}
             </div>
