@@ -10,6 +10,7 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import type { Actor } from "./actor";
 import { invalid } from "./errors";
+import { shrinkPhoto, SMALL_ENOUGH_BYTES } from "@/lib/image-shrink";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
@@ -63,6 +64,9 @@ export type FilePurpose =
 /** Purposes a tenant may read when the file belongs to their tenancy. IDs, inspection and checklist photos are office-only. */
 const TENANT_READABLE = new Set(["PAYMENT_PROOF", "VECO_RECEIPT", "LEASE_DOCUMENT", "MAINTENANCE_PHOTO", "MESSAGE_ATTACHMENT"]);
 
+/** Stored exactly as uploaded: QR codes must stay sharp enough to scan, and logos are printed on PDFs. */
+const KEEP_AS_UPLOADED: FilePurpose[] = ["PAYMENT_QR", "PROPERTY_LOGO"];
+
 export interface StoreFileInput {
   actor: Actor;
   accountId: string;
@@ -83,23 +87,36 @@ export async function readUpload(file: File | null | undefined, opts: { word?: b
   return { bytes, kind, sha256, name };
 }
 
+async function putObject(path: string, bytes: Uint8Array, mime: string) {
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": mime, "x-upsert": "false" },
+    body: new Uint8Array(bytes),
+  });
+  if (!res.ok) {
+    console.error("Private upload failed:", res.status, await res.text().catch(() => ""));
+    throw new Error("Could not store the file. Please try again.");
+  }
+}
+
+const asJpgName = (name: string) => `${name.replace(/\.\w{1,5}$/, "")}.jpg`;
+
+/**
+ * Stores an upload. Photos are made smaller first (lib/image-shrink.ts).
+ * sha256 stays the hash of what was uploaded, so sending the same receipt
+ * twice is still caught.
+ */
 export async function storeFile(input: StoreFileInput, upload?: Awaited<ReturnType<typeof readUpload>>) {
-  const u = upload ?? (await readUpload(input.file));
+  const original = upload ?? (await readUpload(input.file));
+  const small = KEEP_AS_UPLOADED.includes(input.purpose) ? null : await shrinkPhoto(original.bytes, original.kind);
+  const u = small ? { ...original, ...small, name: asJpgName(original.name) } : original;
   const id = crypto.randomUUID();
   let storage: "SUPABASE_PRIVATE" | "DATABASE" = "DATABASE";
   let objectPath: string | null = null;
 
   if (SUPABASE_URL && SUPABASE_KEY) {
     objectPath = `${input.accountId}/${input.purpose.toLowerCase()}/${id}.${u.kind.ext}`;
-    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${objectPath}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": u.kind.mime, "x-upsert": "false" },
-      body: new Uint8Array(u.bytes),
-    });
-    if (!res.ok) {
-      console.error("Private upload failed:", res.status, await res.text().catch(() => ""));
-      throw new Error("Could not store the file. Please try again.");
-    }
+    await putObject(objectPath, u.bytes, u.kind.mime);
     storage = "SUPABASE_PRIVATE";
   }
 
@@ -176,4 +193,51 @@ export async function readFileBytes(file: { storage: string; objectPath: string 
   });
   if (!res.ok) return null;
   return new Uint8Array(await res.arrayBuffer());
+}
+
+/** Photos stored before uploads were made smaller. Anything uploaded later has already been through shrinkPhoto. */
+const SHRINK_UPLOADED_BEFORE = new Date("2027-01-31T00:00:00Z");
+
+/**
+ * Daily job: replaces a few old, large photos with smaller copies. The
+ * full-size original stays in the bucket; only the record points to the copy.
+ */
+export async function shrinkOldPhotos(limit = 5): Promise<{ shrunk: number; failed: number }> {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return { shrunk: 0, failed: 0 };
+  const files = await prisma.storedFile.findMany({
+    where: {
+      storage: "SUPABASE_PRIVATE",
+      mimeType: { startsWith: "image/" },
+      sizeBytes: { gt: SMALL_ENOUGH_BYTES * 5 },
+      purpose: { notIn: KEEP_AS_UPLOADED },
+      createdAt: { lt: SHRINK_UPLOADED_BEFORE },
+      objectPath: { not: null },
+    },
+    orderBy: { sizeBytes: "desc" },
+    take: limit,
+    select: { id: true, storage: true, objectPath: true, data: true, mimeType: true, fileName: true },
+  });
+  let shrunk = 0;
+  let failed = 0;
+  for (const f of files) {
+    try {
+      const bytes = await readFileBytes(f);
+      const small = bytes && (await shrinkPhoto(bytes, { mime: f.mimeType, ext: "" }));
+      if (!small) {
+        failed++;
+        continue;
+      }
+      const objectPath = `${f.objectPath!.replace(/\.\w+$/, "")}-${crypto.randomUUID().slice(0, 8)}.jpg`;
+      await putObject(objectPath, small.bytes, small.kind.mime);
+      await prisma.storedFile.update({
+        where: { id: f.id },
+        data: { objectPath, sizeBytes: small.bytes.length, mimeType: small.kind.mime, fileName: asJpgName(f.fileName) },
+      });
+      shrunk++;
+    } catch (err) {
+      failed++;
+      console.error(`Could not shrink stored photo ${f.id}:`, err);
+    }
+  }
+  return { shrunk, failed };
 }
