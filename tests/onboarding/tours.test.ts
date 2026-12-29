@@ -17,8 +17,12 @@ function pageExists(href: string) {
 
 describe("owner tour", () => {
   test("covers every main area for an owner with everything on", () => {
-    const t = ownerTour({ role: "LANDLORD", off: none, advancedBilling: false });
+    const t = ownerTour({ role: "LANDLORD", off: none, advancedBilling: true });
     assert.deepEqual(ids(t), ["welcome", "properties", "tenants", "payment-methods", "payments", "collections", "automations", "contracts", "operations", "channels", "listings", "analytics", "team", "settings"]);
+  });
+  test("the Setup step (caretaker logins) is only for accounts with advanced billing", () => {
+    const t = ownerTour({ role: "LANDLORD", off: none, advancedBilling: false });
+    assert.ok(!ids(t).includes("team"));
   });
   test("leaves out features switched off in Settings › Features", () => {
     const t = ownerTour({ role: "LANDLORD", off: new Set(["listings", "channels", "contracts", "collections"]), advancedBilling: false });
