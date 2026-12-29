@@ -149,7 +149,7 @@ export default async function TenantDetailPage({ params, searchParams }: { param
         />
       </div>
 
-      <StatementDownloads tenantId={tenant.id} />
+      <StatementDownloads tenantId={tenant.id} tenantName={tenant.name} email={tenant.email} />
 
       {/* Contracts + invoices/receipts */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

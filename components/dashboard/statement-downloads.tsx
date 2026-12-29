@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { SendStatementButton } from "@/app/dashboard/tenant-reports/send-statement-button";
 
 const FORMATS = [
   { format: "pdf", label: "PDF statement" },
@@ -7,7 +8,7 @@ const FORMATS = [
 ];
 
 /** Download a tenant's statement of account, all their records, or a backup with every file. */
-export function StatementDownloads({ tenantId }: { tenantId: string }) {
+export function StatementDownloads({ tenantId, tenantName, email }: { tenantId: string; tenantName?: string; email?: string | null }) {
   return (
     <section id="statement-of-account" className="rounded-xl border border-th-line bg-th-surface p-5">
       <h2 className="font-semibold text-th-ink">Statement of account</h2>
@@ -21,6 +22,7 @@ export function StatementDownloads({ tenantId }: { tenantId: string }) {
             <Download className="h-4 w-4" /> {f.label}
           </a>
         ))}
+        {tenantName !== undefined && <SendStatementButton tenantId={tenantId} tenantName={tenantName} email={email ?? null} />}
       </div>
       <p className="mt-2 text-xs text-th-faint">The full backup is a ZIP with signed contracts, payment proofs, IDs and photos. Keep it private.</p>
     </section>
