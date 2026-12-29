@@ -1,11 +1,8 @@
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
-import { formatCurrency, formatDate, getCurrentMonth, getMonthLabel } from "@/lib/utils";
-import { computeUnpaidRows } from "@/lib/unpaid";
-import { statementTenantIds, statementUnpaidRows } from "@/lib/unified-bills";
-import { ledgerRentSettled } from "@/lib/money-summary";
+import { formatCurrency, formatDate, getMonthLabel } from "@/lib/utils";
+import { outstandingForAccount } from "@/lib/outstanding";
 import { collectionFilters, collectionsHref, matchingCollectionTenants } from "@/lib/collection-filters";
 
 export default async function UnpaidPage({
@@ -16,30 +13,10 @@ export default async function UnpaidPage({
   const { q, propertyId, view } = collectionFilters(await searchParams);
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
-  const currentMonth = getCurrentMonth();
-  const now = new Date();
-
-  const [tenants, currentMonthPayments] = await Promise.all([
-    prisma.tenant.findMany({
-      where: { isActive: true, unit: { property: { accountId } } },
-      include: { unit: { include: { property: true } } },
-    }),
-    prisma.payment.findMany({
-      where: { month: currentMonth, tenant: { unit: { property: { accountId } } } },
-    }),
-  ]);
-
-  // Same rules as the Dashboard cards: rent marked paid in the Monthly Bill
-  // Tracker isn't unpaid, and Statements & billing tenants come from their statements.
-  const onStatements = await statementTenantIds(accountId);
-  const ledgers = await prisma.monthlyLedger.findMany({ where: { tenantId: { in: tenants.map((t) => t.id) }, month: currentMonth } });
-  const settled = new Set(ledgers.filter((l) => ledgerRentSettled(l)).map((l) => l.tenantId));
+  const { currentMonth, tenants, onStatements, rows: everyone } = await outstandingForAccount(accountId);
   const matching = matchingCollectionTenants(tenants, q, propertyId);
   const properties = Array.from(new Map(tenants.map((t) => [t.unit.property.id, t.unit.property])).values()).sort((a, b) => a.name.localeCompare(b.name));
-  const allRows = [
-    ...computeUnpaidRows(tenants.filter((t) => !onStatements.has(t.id)), currentMonthPayments, currentMonth, now).filter((r) => !settled.has(r.tenantId)),
-    ...(await statementUnpaidRows(tenants.filter((t) => onStatements.has(t.id)), currentMonth, now)),
-  ].filter((r) => matching.has(r.tenantId)).sort((a, b) => b.daysOverdue - a.daysOverdue);
+  const allRows = everyone.filter((r) => matching.has(r.tenantId));
   // "pending" also covers proofs sent and waiting for review, like the Home totals.
   const late = allRows.filter((r) => r.status === "late");
   const pending = allRows.filter((r) => r.status !== "late");
