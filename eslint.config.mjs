@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // The Android app has its own config (mobile/).
+    "mobile/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

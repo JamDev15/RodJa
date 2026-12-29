@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "TenantHub",
+    "slug": "tenanthub",
+    "scheme": "tenanthub",
+    "version": "1.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f6f8fc",
+    "android": {
+      "package": "app.tenanthub.twa",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#13244a"
+      },
+      "permissions": ["android.permission.CAMERA"],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "ios": {
+      "bundleIdentifier": "app.tenanthub.ios",
+      "supportsTablet": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#f6f8fc"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "TenantHub uses your photos so you can attach proof of payment and repair photos.",
+          "cameraPermission": "TenantHub uses the camera so you can take a photo of your proof of payment or a repair."
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "https://www.tenant-hub.app"
+    }
+  }
+}
