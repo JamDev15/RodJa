@@ -8,6 +8,7 @@ import { runWorkflowSweep } from "@/lib/workflows";
 import { runOwnerWorkflowSweep } from "@/lib/owner-workflows";
 import { runCollectionsSweep } from "@/lib/collections/sweep";
 import { sendLeaseExpiryNotices } from "@/lib/operations/summary";
+import { shrinkOldPhotos } from "@/lib/collections/files";
 import { runDueSchedules, sendDueNotifications } from "@/lib/channels";
 
 export async function GET(req: Request) {
@@ -43,5 +44,6 @@ export async function GET(req: Request) {
   // Owner email 30 days before a recorded lease term ends (Phase 2 lease terms only).
   const leaseExpiry = await run("leaseExpiry", () => sendLeaseExpiryNotices());
   const channelUpdates = await run("channelUpdates", async () => ({ posted: await runDueSchedules(), emailed: await sendDueNotifications() }));
-  return NextResponse.json({ reminders, billReminders, automations, ownerWorkflows, billing, freeTrials, workflows, monthlyReports, collections, leaseExpiry, channelUpdates });
+  const oldPhotos = await run("oldPhotos", () => shrinkOldPhotos());
+  return NextResponse.json({ reminders, billReminders, automations, ownerWorkflows, billing, freeTrials, workflows, monthlyReports, collections, leaseExpiry, channelUpdates, oldPhotos });
 }

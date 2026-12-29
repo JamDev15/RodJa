@@ -18,7 +18,7 @@ export function ProofPreview({ url, label = "Proof" }: { url: string | null; lab
     <Dialog>
       <DialogTrigger asChild>
         <button type="button" className="block rounded-lg border border-th-line overflow-hidden hover:border-th-accent/50 transition-colors">
-          <img src={url} alt="Proof thumbnail" className="h-12 w-12 object-cover bg-white" />
+          <img src={url} alt="Proof thumbnail" loading="lazy" className="h-12 w-12 object-cover bg-white" />
         </button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">

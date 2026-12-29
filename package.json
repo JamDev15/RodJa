@@ -8,8 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test tests/collections/rules.test.ts tests/collections/advanced-rules.test.ts tests/contracts/pdf.test.ts tests/billing/periods-and-totals.test.ts tests/billing/analytics.test.ts tests/tenant-search.test.ts tests/nav.test.ts tests/automations-repeat.test.ts tests/onboarding/tours.test.ts tests/sms/routing.test.ts tests/public/blog-and-tools.test.ts tests/public/property-type.test.ts",
-    "test:integration": "node --import tsx --test --test-concurrency=1 tests/collections/integration.test.ts tests/collections/advanced.integration.test.ts tests/collections/utilities.test.ts tests/collections/monthly-electric.test.ts tests/collections/electric-provider.test.ts tests/operations/integration.test.ts tests/export/export.test.ts tests/finance/integration.test.ts tests/channels/channels.test.ts tests/household/household.test.ts tests/activity/activity.test.ts tests/payments/payment-methods.test.ts tests/payments/tenant-payments.test.ts tests/payments/tenant-bills.test.ts tests/pricing/plans.test.ts tests/pricing/custom-plan.test.ts tests/units/units.test.ts tests/tenants/purge.test.ts tests/billing/money-received.test.ts tests/automations/pick-tenants.test.ts tests/automations/bill-reminders.test.ts tests/admin/grant-access.test.ts",
+    "test": "node --import tsx --test tests/collections/rules.test.ts tests/collections/advanced-rules.test.ts tests/contracts/pdf.test.ts tests/billing/periods-and-totals.test.ts tests/billing/analytics.test.ts tests/tenant-search.test.ts tests/nav.test.ts tests/automations-repeat.test.ts tests/onboarding/tours.test.ts tests/sms/routing.test.ts tests/public/blog-and-tools.test.ts tests/public/property-type.test.ts tests/files/image-shrink.test.ts",
+    "test:integration": "node --import tsx --test --test-concurrency=1 tests/collections/integration.test.ts tests/collections/advanced.integration.test.ts tests/collections/utilities.test.ts tests/collections/monthly-electric.test.ts tests/collections/electric-provider.test.ts tests/operations/integration.test.ts tests/export/export.test.ts tests/finance/integration.test.ts tests/channels/channels.test.ts tests/household/household.test.ts tests/activity/activity.test.ts tests/payments/payment-methods.test.ts tests/payments/tenant-payments.test.ts tests/payments/tenant-bills.test.ts tests/pricing/plans.test.ts tests/pricing/custom-plan.test.ts tests/units/units.test.ts tests/tenants/purge.test.ts tests/billing/money-received.test.ts tests/automations/pick-tenants.test.ts tests/automations/bill-reminders.test.ts tests/admin/grant-access.test.ts tests/files/stored-photos.test.ts",
     "seed": "dotenv -e .env -- npx tsx prisma/seed.ts",
     "hash-pins": "dotenv -e .env -- npx tsx prisma/hash-pins.ts",
     "db:migrate": "prisma migrate dev",
@@ -61,6 +61,7 @@
     "react-dom": "19.2.4",
     "react-hook-form": "^7.80.0",
     "resend": "^6.16.0",
+    "sharp": "^0.34.5",
     "tailwind-merge": "^3.6.0",
     "web-push": "^3.6.7",
     "zod": "^4.4.3"
