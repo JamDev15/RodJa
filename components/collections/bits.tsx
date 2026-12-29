@@ -3,6 +3,7 @@ import { formatCentavos } from "@/lib/collections/money";
 import { formatDateOnly, formatMonth, parsePeriodKey } from "@/lib/collections/calendar";
 import { cn } from "@/lib/utils";
 import { getProfile } from "@/lib/collections/profile";
+import { accountHasAdvancedBilling } from "@/lib/collections/advanced";
 
 export function Money({ c, className }: { c: number | null | undefined; className?: string }) {
   return <span className={cn("tabular-nums", className)}>{formatCentavos(c ?? 0)}</span>;
@@ -57,11 +58,13 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 export async function SubNav({ propertyId, active }: { propertyId: string; active: string }) {
   const profile = await getProfile(propertyId);
   const provider = profile?.electricProvider ?? "VECO";
+  // Setup is only for accounts with advanced billing turned on (by the platform admin).
+  const showSetup = profile ? await accountHasAdvancedBilling(profile.accountId) : false;
   // Water and Electric are their own tabs under Utilities (lib/nav.ts).
   const billing = [
     ["overview", "Overview", `/dashboard/collections?propertyId=${propertyId}`],
     ["statements", "Statements", `/dashboard/collections/statements?propertyId=${propertyId}`],
-    ["settings", "Setup", `/dashboard/collections/settings?propertyId=${propertyId}`],
+    ...(showSetup ? [["settings", "Setup", `/dashboard/collections/settings?propertyId=${propertyId}`]] : []),
   ];
   const electric = [
     ["electric-bill", "Electric bill", `/dashboard/collections/electric-bill?propertyId=${propertyId}`],

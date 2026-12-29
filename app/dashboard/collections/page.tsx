@@ -9,6 +9,7 @@ import { adminPageContext } from "@/lib/collections/page-context";
 import { scheduleOf } from "@/lib/collections/profile";
 import { prisma } from "@/lib/prisma";
 import { collectionsOverview } from "@/lib/collections/views";
+import { accountHasAdvancedBilling } from "@/lib/collections/advanced";
 
 type Search = { propertyId?: string; month?: string; periodKey?: string; unitId?: string; tenantId?: string; paymentStatus?: string };
 
@@ -23,6 +24,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
   }
   const data = await collectionsOverview(actor, propertyId, sp);
   if (!data.profile) {
+    const canSetUp = await accountHasAdvancedBilling(actor.accountId);
     return (
       <div className="space-y-6">
         <Header properties={properties} propertyId={propertyId} name={data.property.name} />
@@ -31,7 +33,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
           <p className="text-sm text-th-muted">
             Twice-monthly statements, verified payments, and water and electricity billing: use the standard setup or set up your own. Other properties keep using the monthly ledger as they do now.
           </p>
-          <ActionForm url="/api/collections/profile" body={{ propertyId }} submitLabel="Set up billing for this property" successMessage="Billing set up — review the settings next" redirectTo={`/dashboard/collections/settings?propertyId=${propertyId}`} />
+          <ActionForm url="/api/collections/profile" body={{ propertyId }} submitLabel="Set up billing for this property" successMessage={canSetUp ? "Billing set up — review the settings next" : "Billing set up"} redirectTo={canSetUp ? `/dashboard/collections/settings?propertyId=${propertyId}` : `/dashboard/collections?propertyId=${propertyId}`} />
         </div>
       </div>
     );
