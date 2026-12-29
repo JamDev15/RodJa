@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/seo";
+import { CHECKED_ON } from "@/lib/compare";
 import { TOOLS } from "@/lib/tools";
 import { publishTime, publishedPosts } from "@/lib/blog";
 
@@ -16,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/pricing`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/boarding-house-management`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/apartment-management`, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${SITE_URL}/best-rental-management-apps-philippines`, lastModified: CHECKED_ON, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/tools`, changeFrequency: "monthly", priority: 0.8 },
     ...TOOLS.map((t) => ({ url: `${SITE_URL}/tools/${t.slug}`, changeFrequency: "yearly" as const, priority: 0.7 })),
     { url: `${SITE_URL}/blog`, changeFrequency: "weekly", priority: 0.8 },

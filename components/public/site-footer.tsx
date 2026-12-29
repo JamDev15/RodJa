@@ -11,6 +11,7 @@ const COLUMNS: { title: string; links: { href: string; label: string; hideInApp?
       { href: "/pricing", label: "Pricing", hideInApp: true },
       { href: "/boarding-house-management", label: "For boarding houses" },
       { href: "/apartment-management", label: "For apartments" },
+      { href: "/best-rental-management-apps-philippines", label: "Compare rental apps", hideInApp: true },
       { href: "/tools", label: "Free tools" },
       { href: "/#faq", label: "Questions" },
       { href: "/signup", label: "Start a free trial" },

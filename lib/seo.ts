@@ -10,7 +10,7 @@ export const SITE_NAME = "TenantHub";
 export const PRICE_PHP = STARTER.price;
 export const TRIAL_DAYS_LABEL = "3-day";
 
-export const DEFAULT_TITLE = "TenantHub – Rental Management App for Landlords in the Philippines";
+export const DEFAULT_TITLE = "TenantHub Philippines – Rental Management App for Landlords";
 export const DEFAULT_DESCRIPTION =
   `Track rent, collect via GCash or Maya, send automatic reminders, e-sign lease contracts, and issue receipts — all in one app for Philippine landlords, apartments, and boarding houses. Free 3-day trial, then from ${peso(PRICE_PHP)}/month.`;
 
@@ -81,6 +81,7 @@ export function organizationJsonLd() {
     "@type": "Organization",
     "@id": `${SITE_URL}/#organization`,
     name: SITE_NAME,
+    alternateName: "TenantHub Philippines",
     url: SITE_URL,
     logo: `${SITE_URL}/icon-512.png`,
     areaServed: { "@type": "Country", name: "Philippines" },
@@ -94,6 +95,7 @@ export function websiteJsonLd() {
     "@id": `${SITE_URL}/#website`,
     url: SITE_URL,
     name: SITE_NAME,
+    alternateName: ["TenantHub Philippines", "tenant-hub.app"],
     inLanguage: "en-PH",
     publisher: { "@id": `${SITE_URL}/#organization` },
   };
