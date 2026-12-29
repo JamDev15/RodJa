@@ -12,7 +12,7 @@ import { meterEntryView } from "@/lib/collections/meters";
 import { adminPageContext } from "@/lib/collections/page-context";
 import { getProfile } from "@/lib/collections/profile";
 import { prisma } from "@/lib/prisma";
-import { rulesFor } from "@/lib/collections/advanced";
+import { accountHasAdvancedBilling, rulesFor } from "@/lib/collections/advanced";
 import { baselineOverview } from "@/lib/collections/baselines";
 import { FileLink } from "@/components/collections/bits";
 import { UploadForm } from "@/components/collections/upload-form";
@@ -22,6 +22,7 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");
   const profile = await getProfile(propertyId);
+  const canSetUp = profile ? await accountHasAdvancedBilling(profile.accountId) : false;
   const view = await meterEntryView(actor, propertyId);
   const rules = await rulesFor(profile);
   const thisMonth = todayIn(profile?.timezone ?? "Asia/Manila").slice(0, 7);
@@ -106,7 +107,7 @@ export default async function WaterPage({ searchParams }: { searchParams: Promis
                             { name: "readingTime", label: "Time (HH:MM)", type: "text" },
                           ]}
                         />
-                      ) : <span className="text-th-faint">Add a meter ID in Setup first</span>}
+                      ) : <span className="text-th-faint">{canSetUp ? "Add a meter ID in Setup first" : "No meter ID yet"}</span>}
                     </td>
                     <td className="px-3 py-2">
                       {b.thisMonth ? <span className="text-th-ink">{b.thisMonth.value}{b.thisMonth.usage ? ` (used ${b.thisMonth.usage})` : ""}</span>

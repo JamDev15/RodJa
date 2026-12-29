@@ -43,6 +43,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
   const months = [addMonths(data.month, -2), addMonths(data.month, -1), data.month, addMonths(data.month, 1)];
   const cycles = cyclesForMonth(scheduleOf(data.profile), data.month);
   const provider = data.profile.electricProvider;
+  const canSetUpBilling = await accountHasAdvancedBilling(actor.accountId);
   const electricPending = data.profile.electricSubmeterEnabled ? await prisma.electricCharge.count({ where: { propertyId, status: "PENDING" } }) : 0;
   const filterLabel = data.periodKey ? periodLabel(data.periodKey, cycles.find((c) => c.periodKey === data.periodKey)?.cycleDate) : formatMonth(data.month);
 
@@ -51,7 +52,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
       <Header properties={properties} propertyId={propertyId} name={data.property.name} />
       <SubNav propertyId={propertyId} active="overview" />
       {!data.profile.enabled && (
-        <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">Billing is turned off for this property. Turn it on in Setup when you&apos;re ready.</p>
+        <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">Billing is turned off for this property.{canSetUpBilling ? " Turn it on in Setup when you're ready." : ""}</p>
       )}
 
       <form className="flex flex-wrap gap-2" aria-label="Filters">

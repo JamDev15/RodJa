@@ -776,3 +776,38 @@ export async function sendOwnerDocumentCopy(opts: {
       "You can turn owner copies off in Reminders → Owner copies."),
   });
 }
+
+
+/** A tenant's statement of account (all bills and payments), sent by the office with the PDF attached. */
+export async function sendTenantStatementEmail(opts: {
+  to: string;
+  tenantName: string;
+  ownerName: string;
+  propertyName: string;
+  owed: number;
+  note?: string | null;
+  pdf: Buffer;
+  filename: string;
+  /** The owner's email, so a reply goes to them. */
+  replyTo?: string | null;
+  log?: LogContext;
+}): Promise<boolean> {
+  const note = opts.note?.trim()
+    ? `<p style="white-space:pre-line;border-left:3px solid #e5e7eb;padding-left:10px;color:#374151">${escapeHtml(opts.note.trim())}</p>`
+    : "";
+  const inner = `
+    <h2 style="margin:0 0 12px">Your statement of account</h2>
+    <p>Hi <strong>${escapeHtml(opts.tenantName)}</strong>,</p>
+    <p>Attached is your statement of account for ${escapeHtml(opts.propertyName)}: every bill and payment on record since you moved in.</p>
+    <p>${opts.owed > 0 ? `Balance still due: <strong>${peso(opts.owed)}</strong>.` : "You have no balance due. Thank you!"}</p>
+    ${note}
+    <p>If anything looks wrong, just reply to this email or message us in your tenant portal.</p>`;
+  return sendEmail({
+    to: opts.to,
+    subject: `Statement of account – ${opts.propertyName}`,
+    ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
+    log: opts.log,
+    attachments: [{ filename: opts.filename, content: opts.pdf }],
+    html: emailLayout(inner, `Sent on behalf of ${escapeHtml(opts.ownerName)} via TenantHub`),
+  });
+}

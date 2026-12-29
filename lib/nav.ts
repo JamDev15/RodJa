@@ -69,6 +69,7 @@ export const NAV_GROUPS: NavGroup[] = [
         tabs: [
           { id: "unpaid", label: "Outstanding", href: "/dashboard/unpaid" },
           { id: "payments", label: "Payment history", href: "/dashboard/payments" },
+          { id: "tenant-reports", label: "Tenant reports", href: "/dashboard/tenant-reports" },
           { id: "statements", label: "Statements & billing", href: "/dashboard/collections", feature: "collections", requires: "statement-billing", also: ["/dashboard/collections/statements", "/dashboard/collections/settings"] },
         ],
       },

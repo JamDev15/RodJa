@@ -10,6 +10,7 @@ import { billSheetView, electricEntryView } from "@/lib/collections/electric";
 import { ElectricBillSheet } from "@/components/collections/electric-bill-sheet";
 import { adminPageContext } from "@/lib/collections/page-context";
 import { getProfile } from "@/lib/collections/profile";
+import { accountHasAdvancedBilling } from "@/lib/collections/advanced";
 import { prisma } from "@/lib/prisma";
 
 export default async function ElectricityPage({ searchParams }: { searchParams: Promise<{ propertyId?: string }> }) {
@@ -17,6 +18,7 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");
   const profile = await getProfile(propertyId);
+  const canSetUp = profile ? await accountHasAdvancedBilling(profile.accountId) : false;
   if (!profile) redirect(`/dashboard/collections/electric-bill?propertyId=${encodeURIComponent(propertyId)}`);
   const unit = profile.electricUnitLabel;
   const today = todayIn(profile.timezone);
@@ -58,7 +60,7 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
       </div>
       <SubNav propertyId={propertyId} active="electricity" />
       {!profile.electricSubmeterEnabled && (
-        <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">Electricity sub-meter billing is off. Turn it on in Setup (Custom setup style).</p>
+        <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">Electricity sub-meter billing is off.{canSetUp ? " Turn it on in Setup (Custom setup style)." : ""}</p>
       )}
 
       {useMainElectricPage ? (
@@ -128,7 +130,7 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
 
       <Section title="Enter a single reading">
         <MeterEntry view={view} today={today} utility="ELECTRICITY" />
-        <p className="text-xs text-th-faint">Add each room&apos;s electric sub-meter ID in Setup → Rooms first. Caretakers can enter readings too.</p>
+        <p className="text-xs text-th-faint">{canSetUp ? "Add each room's electric sub-meter ID in Setup → Rooms first. " : ""}Caretakers can enter readings too.</p>
       </Section>
 
       <Section title="History">

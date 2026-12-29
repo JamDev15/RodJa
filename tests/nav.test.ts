@@ -16,7 +16,7 @@ describe("menu", () => {
   });
   test("related pages share one item", () => {
     const tabs = (id: string) => item(id)?.tabs?.map((t) => t.id);
-    assert.deepEqual(tabs("collection"), ["unpaid", "payments", "statements"]);
+    assert.deepEqual(tabs("collection"), ["unpaid", "payments", "tenant-reports", "statements"]);
     assert.deepEqual(tabs("utilities"), ["water", "electric", "expenses", "petty-cash", "building-bills"]);
     assert.deepEqual(tabs("maintenance"), ["moves", "contracts", "repairs"]);
     assert.deepEqual(tabs("reports"), ["income-overview", "report-exports"]);
@@ -34,7 +34,7 @@ describe("menu", () => {
       "/dashboard/operations/moveouts/m1": "maintenance", "/dashboard/operations/maintenance/r1": "maintenance",
       "/dashboard/operations/inbox/t1": "communicate", "/dashboard/channels/c1": "communicate",
       "/dashboard/operations/petty-cash": "utilities", "/dashboard/collections/veco": "utilities",
-      "/dashboard/collections/tenants/t1": "collection", "/dashboard/payments": "collection",
+      "/dashboard/collections/tenants/t1": "collection", "/dashboard/payments": "collection", "/dashboard/tenant-reports": "collection",
       "/dashboard/analytics": "reports", "/dashboard/analytics/rent": "reports", "/dashboard/operations/reports": "reports", "/dashboard/workflows/w1": "reminders", "/dashboard/messages": "settings",
     };
     for (const [p, id] of Object.entries(want)) assert.equal(at(p), id, p);
@@ -58,8 +58,8 @@ describe("menu", () => {
     assert.equal(item("utilities", ["collections"])?.href, "/dashboard/operations/expenses");
     assert.equal(item("utilities", ["collections", "operations"]), undefined);
     assert.equal(item("reminders", ["automations"])?.href, "/dashboard/workflows");
-    assert.equal(item("collection", ["collections"])?.tabs?.length, 2);
-    assert.deepEqual(item("collection", ["statement-billing"])?.tabs?.map((t) => t.id), ["unpaid", "payments"]);
+    assert.equal(item("collection", ["collections"])?.tabs?.length, 3);
+    assert.deepEqual(item("collection", ["statement-billing"])?.tabs?.map((t) => t.id), ["unpaid", "payments", "tenant-reports"]);
     assert.deepEqual(item("utilities", ["statement-billing"])?.tabs?.map((t) => t.id), ["water", "electric", "expenses", "petty-cash", "building-bills"]);
     assert.equal(tabsFor("/dashboard/collections", new Set(["statement-billing"])), null);
     assert.equal(item("reports", ["operations"])?.href, "/dashboard/analytics");
