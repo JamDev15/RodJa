@@ -6,6 +6,7 @@ import { PropertyPicker } from "@/components/collections/property-picker";
 import { formatMonth } from "@/lib/collections/calendar";
 import { adminPageContext } from "@/lib/collections/page-context";
 import { getProfile } from "@/lib/collections/profile";
+import { accountHasAdvancedBilling } from "@/lib/collections/advanced";
 import { missingVecoReceipts } from "@/lib/collections/veco";
 import { prisma } from "@/lib/prisma";
 
@@ -14,6 +15,7 @@ export default async function VecoPage({ searchParams }: { searchParams: Promise
   const { properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");
   const profile = await getProfile(propertyId);
+  const canSetUp = profile ? await accountHasAdvancedBilling(profile.accountId) : false;
   if (!profile) redirect(`/dashboard/collections?propertyId=${propertyId}`);
   const [receipts, missing] = await Promise.all([
     prisma.vecoReceipt.findMany({ where: { propertyId }, include: { tenant: { select: { name: true, unit: { select: { unitNumber: true } } } } }, orderBy: [{ status: "asc" }, { createdAt: "desc" }], take: 100 }),
@@ -30,7 +32,7 @@ export default async function VecoPage({ searchParams }: { searchParams: Promise
         <PropertyPicker properties={properties} value={propertyId} />
       </div>
       <SubNav propertyId={propertyId} active="veco" />
-      {!profile.vecoEnabled && <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">{profile.electricProvider} receipt tracking is off. Turn it on in Setup.</p>}
+      {!profile.vecoEnabled && <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">{profile.electricProvider} receipt tracking is off.{canSetUp ? " Turn it on in Setup." : ""}</p>}
 
       <Section title="Missing receipts">
         <ul className="space-y-2 text-sm">
