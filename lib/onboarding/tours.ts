@@ -103,7 +103,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       ],
       tip: "Electricity and water can be approved separately from rent, so one late bill doesn't hold up the others.",
     },
-    on("collections") && {
+    on("collections") && on("statement-billing") && {
       id: "collections", title: "5. Statements & billing (optional)", href: "/dashboard/collections", icon: "statements",
       intro: "For buildings that send one statement of account per tenant: rent, water by number of occupants, electricity, penalties and the running balance, as a PDF.",
       how: [
@@ -159,7 +159,7 @@ export function ownerTour(ctx: OwnerTourContext): Tour {
       intro: "Charts of what you collected, what's still owed and how full your rooms are, month by month.",
       how: ["Open a chart to see the tenants and payments behind each number."],
     },
-    owner && on("collections") && ctx.advancedBilling && {
+    owner && on("collections") && on("statement-billing") && ctx.advancedBilling && {
       id: "team", title: "Give your caretaker a login", href: "/dashboard/collections/settings", icon: "team",
       intro: "Your caretaker can have their own simple login to read water meters and see repair work orders — without seeing any money.",
       how: [

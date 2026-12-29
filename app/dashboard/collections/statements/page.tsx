@@ -1,3 +1,4 @@
+import { requireStatementBilling } from "@/lib/require-feature";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/collections/action-form";
@@ -14,6 +15,7 @@ import { cycleGroupLabel, rulesFor, singleCycleSchedule } from "@/lib/collection
 import { draftProblems, tenanciesForPeriod } from "@/lib/collections/statements";
 
 export default async function StatementsPage({ searchParams }: { searchParams: Promise<{ propertyId?: string; period?: string }> }) {
+  await requireStatementBilling();
   const sp = await searchParams;
   const { properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");

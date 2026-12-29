@@ -24,10 +24,10 @@ export default async function RemindersPage() {
   return (
     <div className="space-y-8 max-w-2xl">
       <div>
-        <h1 className="text-2xl font-bold text-th-ink">Built-in reminders</h1>
+        <h1 className="text-2xl font-bold text-th-ink">Built-in schedules</h1>
         <p className="mt-1 text-sm text-th-muted">
           Ready-made reminders that come with TenantHub. For your own schedule (e.g. rent 3 days before and on the due date), use{" "}
-          <Link href="/dashboard/automations" className="text-th-accent hover:underline">Single messages › Bill reminders</Link>; then turn these off so tenants
+          <Link href="/dashboard/automations" className="text-th-accent hover:underline">Custom reminders › Bill reminders</Link>; then turn these off so tenants
           don&apos;t get two reminders.
         </p>
       </div>
@@ -71,3 +71,4 @@ export default async function RemindersPage() {
     </div>
   );
 }
+

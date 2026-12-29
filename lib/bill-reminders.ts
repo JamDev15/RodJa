@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { accountsWithFeatureOff } from "@/lib/features";
 import type { MonthlyLedger } from "@prisma/client";
 import { sendOwnerBillReminder, sendTenantBillReminder } from "@/lib/email";
 import { sendPushToAccount } from "@/lib/push";
@@ -73,7 +74,10 @@ export async function runBillReminderSweep(now: Date = new Date()): Promise<Bill
   });
 
   // Owners who turned the built-in bill reminders off (Automations › Built-in reminders).
-  const off = new Set((await prisma.reminderConfig.findMany({ where: { billRemindersEnabled: false }, select: { accountId: true } })).map((c) => c.accountId));
+  const off = new Set([
+    ...(await prisma.reminderConfig.findMany({ where: { billRemindersEnabled: false }, select: { accountId: true } })).map((c) => c.accountId),
+    ...(await accountsWithFeatureOff("reminders")),
+  ]);
 
   for (const account of accounts) {
     if (off.has(account.id)) continue;

@@ -55,7 +55,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
       </nav>
 
       {rows.length === 0 ? (
-        <Empty>No requests here.</Empty>
+        <Empty>No requests match this status. Tenant repair requests appear here automatically, or log one yourself.</Empty>
       ) : (
         <ul className="divide-y divide-th-line rounded-xl border border-th-line bg-th-surface">
           {rows.map((r) => (
@@ -79,3 +79,4 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
     </div>
   );
 }
+

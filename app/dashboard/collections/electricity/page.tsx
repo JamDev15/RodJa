@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { usesPerRoomElectric } from "@/lib/collections/electric-per-room";
 import { ActionForm } from "@/components/collections/action-form";
 import { Money, Pill, Section, SubNav } from "@/components/collections/bits";
 import { PropertyPicker } from "@/components/collections/property-picker";
@@ -15,21 +17,26 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");
   const profile = await getProfile(propertyId);
-  if (!profile) redirect(`/dashboard/collections?propertyId=${propertyId}`);
+  if (!profile) redirect(`/dashboard/collections/electric-bill?propertyId=${encodeURIComponent(propertyId)}`);
   const unit = profile.electricUnitLabel;
   const today = todayIn(profile.timezone);
   const [y, mo] = today.split("-").map(Number);
   const lastMonth = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+  // The main Electric bill page is the single place for the shared bill
+  // sheet when it supports this property. Keep the legacy meter tools for
+  // individual readings and approval, and preserve special billing modes.
+  // The canonical sheet supports both statement and Monthly Bill Tracker billing.
+  const useMainElectricPage = !profile.vecoEnabled && !usesPerRoomElectric(actor.accountId);
   const [view, sheet, charges, bills] = await Promise.all([
     electricEntryView(actor, propertyId),
-    billSheetView(actor, propertyId),
+    useMainElectricPage ? Promise.resolve([]) : billSheetView(actor, propertyId),
     prisma.electricCharge.findMany({
       where: { propertyId },
       include: { reading: { include: { unit: { select: { unitNumber: true } } } } },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       take: 80,
     }),
-    prisma.electricBill.findMany({ where: { propertyId }, orderBy: { createdAt: "desc" }, take: 6, include: { charges: { select: { status: true, amountCentavos: true, emailedAt: true } } } }),
+    useMainElectricPage ? Promise.resolve([]) : prisma.electricBill.findMany({ where: { propertyId }, orderBy: { createdAt: "desc" }, take: 6, include: { charges: { select: { status: true, amountCentavos: true, emailedAt: true } } } }),
   ]);
   const tenantNames = new Map(
     (await prisma.tenant.findMany({ where: { id: { in: charges.map((c) => c.tenantId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]),
@@ -54,6 +61,12 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
         <p className="rounded-lg border border-th-due/30 bg-th-due-soft p-3 text-sm text-th-due">Electricity sub-meter billing is off. Turn it on in Setup (Custom setup style).</p>
       )}
 
+      {useMainElectricPage ? (
+        <Section title="Monthly electric bill">
+          <p className="text-sm text-th-muted">Enter the building bill, split it by room and review saved bills in one place.</p>
+          <Link href={`/dashboard/collections/electric-bill?propertyId=${encodeURIComponent(propertyId)}`} className="inline-block text-sm font-medium text-th-accent hover:underline">Open Electric bill →</Link>
+        </Section>
+      ) : (
       <Section title="This month's bill">
         <p className="text-sm text-th-muted">Type the main bill and each room&apos;s new reading. Rate = bill ÷ {unit}; each room pays its usage × rate, exact to the centavo.</p>
         <ElectricBillSheet propertyId={propertyId} rooms={sheet} unit={unit} defaultMonth={lastMonth} today={today} statementEnabled key={propertyId} />
@@ -75,6 +88,7 @@ export default async function ElectricityPage({ searchParams }: { searchParams: 
           </ul>
         )}
       </Section>
+      )}
 
       <Section title="Other readings to approve">
         {pending.length === 0 ? (

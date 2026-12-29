@@ -1,3 +1,4 @@
+import { requireStatementBilling } from "@/lib/require-feature";
 import Link from "next/link";
 import { ActionForm, type Field } from "@/components/collections/action-form";
 import { LogoUpload } from "@/components/collections/logo-upload";
@@ -16,6 +17,7 @@ import { waterTiersToText } from "@/lib/collections/advanced-rules";
 const FREQ: Record<string, string> = { EVERY_CYCLE: "every cycle", MONTHLY: "monthly", EVERY_N_MONTHS: "every few months" };
 
 export default async function CollectionsSettingsPage({ searchParams }: { searchParams: Promise<{ propertyId?: string }> }) {
+  await requireStatementBilling();
   const sp = await searchParams;
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) redirect("/dashboard/collections");
@@ -70,7 +72,7 @@ export default async function CollectionsSettingsPage({ searchParams }: { search
           <p className="text-sm text-th-muted">Changes apply to statements generated from now on. Issued statements keep their amounts.</p>
           <p className="mt-1 text-sm text-th-muted">
             Only billing is set here. Reminders, when statements are emailed, and electricity-receipt reminders are in{" "}
-            <Link href="/dashboard/reminders" className="text-th-accent hover:underline">Reminders › Built-in reminders</Link>.
+            <Link href="/dashboard/reminders" className="text-th-accent hover:underline">Reminders › Built-in schedules</Link>.
           </p>
         </div>
         <PropertyPicker properties={properties} value={propertyId} />
@@ -272,3 +274,4 @@ function ordinal(n: number) {
   const v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
+

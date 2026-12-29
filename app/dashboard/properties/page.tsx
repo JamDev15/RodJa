@@ -26,7 +26,7 @@ export default async function PropertiesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Properties</h1>
-          <p className="text-th-muted text-sm mt-1">{properties.length} properties</p>
+          <p className="text-th-muted text-sm mt-1">{properties.length} properties · Select a property to manage rooms, occupancy and billing.</p>
         </div>
         <Link
           href="/dashboard/properties/new"
@@ -111,3 +111,4 @@ export default async function PropertiesPage() {
     </div>
   );
 }
+

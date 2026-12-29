@@ -113,6 +113,22 @@ function run() {
       await prisma.reminderConfig.update({ where: { accountId }, data: { enabled: false } });
     });
 
+    test("changing quick setup retires duplicate and obsolete schedules while preserving other rules", async () => {
+      const input = { bills: ["rent"] as const, daysBefore: 5, onDue: false, daysAfter: 4, channels: ["in_app" as const], alsoOwner: false, tenantIds: null, turnOffBuiltIn: false };
+      const custom = await prisma.automation.create({ data: { accountId, name: "Rent — personal follow-up", trigger: "before_due", offsetDays: 2, channels: ["in_app"], subject: "Custom", message: "Custom", billType: "rent", isActive: true } });
+      const duplicate = await prisma.automation.create({ data: { accountId, name: "Rent — 3 days before due", trigger: "before_due", offsetDays: 3, channels: ["in_app"], subject: "Old", message: "Old", billType: "rent", isActive: true } });
+      const oldIds = (await prisma.automation.findMany({ where: { accountId, billType: "rent", name: { in: ["Rent — 3 days before due", "Rent — due today"] } }, select: { id: true } })).map((r) => r.id);
+      await setup.setupBillReminders(accountId, { ...input, bills: [...input.bills] });
+      await setup.setupBillReminders(accountId, { ...input, bills: [...input.bills] });
+      const activeRent = await prisma.automation.findMany({ where: { accountId, billType: "rent", isActive: true }, select: { name: true } });
+      assert.deepEqual(activeRent.map((r) => r.name).sort(), ["Rent — 5 days before due", "Rent — every 4 days overdue until paid", custom.name].sort());
+      assert.equal(await prisma.automation.count({ where: { id: { in: oldIds } } }), oldIds.length, "history preserved");
+      assert.equal((await prisma.automation.findUniqueOrThrow({ where: { id: duplicate.id } })).isActive, false);
+      assert.equal(await prisma.automation.count({ where: { accountId, billType: "electric", isActive: true } }), 2, "unselected bills are unchanged");
+      await setup.setupBillReminders(accountId, { ...input, bills: [...input.bills], daysBefore: 0, onDue: true, daysAfter: 0 });
+      assert.deepEqual((await prisma.automation.findMany({ where: { accountId, billType: "rent", isActive: true }, select: { name: true } })).map((r) => r.name).sort(), ["Rent — due today", custom.name].sort());
+    });
+
     test("built-in itemized reminders stay off for this account", async () => {
       await billRem.runBillReminderSweep(new Date(dueIn3.getTime() - 8 * 3600_000));
       assert.equal(await prisma.billReminder.count({ where: { ledger: { tenantId: withElectric } } }), 0);

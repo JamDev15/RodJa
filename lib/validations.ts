@@ -176,6 +176,7 @@ export const adminAccountUpdateSchema = z.object({
   isActive: z.boolean().optional(),
   lifetimeAccess: z.boolean().optional(),
   advancedBilling: z.boolean().optional(),
+  statementBillingVisible: z.boolean().optional(),
 });
 
 export const adminAccountDeleteSchema = z.object({

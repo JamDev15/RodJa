@@ -23,16 +23,16 @@ export default async function OwnerWorkflowsPage() {
     <div className="space-y-6 max-w-4xl">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-th-ink">Workflows</h1>
+          <h1 className="text-2xl font-bold text-th-ink">Follow-up sequences</h1>
           <p className="text-th-muted text-sm mt-1">
             Multi-step sequences for your tenants — e.g. invoice on the 1st → SMS before due → follow-up if unpaid → alert you.
-            Need just one message? Use <Link href="/dashboard/automations" className="text-th-accent hover:text-th-accent">Automations</Link>.
+            Need just one message? Use <Link href="/dashboard/automations" className="text-th-accent hover:text-th-accent">Custom reminders</Link>.
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
           {workflows.length > 0 && <RunWorkflowsButton />}
           <Link href="/dashboard/workflows/new" className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-th-brand px-4 py-2 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover">
-            <Plus className="h-4 w-4" /> New workflow
+            <Plus className="h-4 w-4" /> New sequence
           </Link>
         </div>
       </div>
@@ -78,3 +78,4 @@ export default async function OwnerWorkflowsPage() {
     </div>
   );
 }
+

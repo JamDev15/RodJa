@@ -1,3 +1,4 @@
+import { requireStatementBilling } from "@/lib/require-feature";
 import Link from "next/link";
 import { AlertTriangle, Droplets, FileText, Zap } from "lucide-react";
 import { ActionForm } from "@/components/collections/action-form";
@@ -15,6 +16,7 @@ type Search = { propertyId?: string; month?: string; periodKey?: string; unitId?
 const selectClass = "min-w-0 rounded-lg border border-th-line bg-th-surface px-3 py-2 text-base sm:text-sm text-th-ink focus:border-th-accent focus:outline-none";
 
 export default async function CollectionsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireStatementBilling();
   const sp = await searchParams;
   const { actor, properties, propertyId } = await adminPageContext(sp.propertyId);
   if (!propertyId) {

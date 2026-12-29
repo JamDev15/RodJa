@@ -22,9 +22,11 @@ interface Props {
   isActive: boolean;
   lifetimeAccess: boolean;
   advancedBilling?: boolean;
+  statementBillingVisible?: boolean;
+  activeStatementBilling?: boolean;
 }
 
-export function AccountActions({ accountId, accountName, accountEmail, isActive, lifetimeAccess, advancedBilling = false }: Props) {
+export function AccountActions({ accountId, accountName, accountEmail, isActive, lifetimeAccess, advancedBilling = false, statementBillingVisible, activeStatementBilling }: Props) {
   const [emailOpen, setEmailOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");
 
@@ -100,11 +102,11 @@ export function AccountActions({ accountId, accountName, accountEmail, isActive,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || "Failed"); }
       toast({ title: successMessage, variant });
       window.location.reload();
-    } catch {
-      toast({ title: "Something went wrong", variant: "destructive" });
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -157,6 +159,16 @@ export function AccountActions({ accountId, accountName, accountEmail, isActive,
       >
         {advancedBilling ? "Turn off advanced billing" : "Turn on advanced billing"}
       </Button>
+
+      {statementBillingVisible !== undefined && <Button
+        size="sm"
+        variant="outline"
+        onClick={() => update({ statementBillingVisible: !statementBillingVisible }, statementBillingVisible ? "Statements & billing hidden" : "Statements & billing visible", "success")}
+        disabled={loading || (statementBillingVisible && activeStatementBilling)}
+        title={activeStatementBilling ? "Active statement billing must be reconciled before hiding" : "Only changes menu visibility; does not change billing rules or records"}
+      >
+        {statementBillingVisible ? "Hide statements & billing" : "Show statements & billing"}
+      </Button>}
 
       <CustomPlanDialog accountId={accountId} accountName={accountName} />
 

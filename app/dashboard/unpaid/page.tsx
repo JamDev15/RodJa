@@ -6,13 +6,14 @@ import { formatCurrency, formatDate, getCurrentMonth, getMonthLabel } from "@/li
 import { computeUnpaidRows } from "@/lib/unpaid";
 import { statementTenantIds, statementUnpaidRows } from "@/lib/unified-bills";
 import { ledgerRentSettled } from "@/lib/money-summary";
+import { collectionFilters, collectionsHref, matchingCollectionTenants } from "@/lib/collection-filters";
 
 export default async function UnpaidPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string | string[]; q?: string | string[]; propertyId?: string | string[] }>;
 }) {
-  const { status } = await searchParams;
+  const { q, propertyId, view } = collectionFilters(await searchParams);
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
   const currentMonth = getCurrentMonth();
@@ -33,20 +34,21 @@ export default async function UnpaidPage({
   const onStatements = await statementTenantIds(accountId);
   const ledgers = await prisma.monthlyLedger.findMany({ where: { tenantId: { in: tenants.map((t) => t.id) }, month: currentMonth } });
   const settled = new Set(ledgers.filter((l) => ledgerRentSettled(l)).map((l) => l.tenantId));
+  const matching = matchingCollectionTenants(tenants, q, propertyId);
+  const properties = Array.from(new Map(tenants.map((t) => [t.unit.property.id, t.unit.property])).values()).sort((a, b) => a.name.localeCompare(b.name));
   const allRows = [
     ...computeUnpaidRows(tenants.filter((t) => !onStatements.has(t.id)), currentMonthPayments, currentMonth, now).filter((r) => !settled.has(r.tenantId)),
     ...(await statementUnpaidRows(tenants.filter((t) => onStatements.has(t.id)), currentMonth, now)),
-  ].sort((a, b) => b.daysOverdue - a.daysOverdue);
+  ].filter((r) => matching.has(r.tenantId)).sort((a, b) => b.daysOverdue - a.daysOverdue);
   // "pending" also covers proofs sent and waiting for review, like the Home totals.
   const late = allRows.filter((r) => r.status === "late");
   const pending = allRows.filter((r) => r.status !== "late");
-  const view = status === "late" || status === "pending" ? status : "all";
   const rows = view === "late" ? late : view === "pending" ? pending : allRows;
   const total = rows.reduce((s, r) => s + r.amount, 0);
   const tabs = [
-    { key: "all", label: "Everyone", count: allRows.length, href: "/dashboard/unpaid" },
-    { key: "late", label: "Late", count: late.length, href: "/dashboard/unpaid?status=late" },
-    { key: "pending", label: "Not late yet", count: pending.length, href: "/dashboard/unpaid?status=pending" },
+    { key: "all", label: "All unpaid", count: allRows.length, href: collectionsHref("all", q, propertyId) },
+    { key: "late", label: "Overdue", count: late.length, href: collectionsHref("late", q, propertyId) },
+    { key: "pending", label: "Upcoming / review", count: pending.length, href: collectionsHref("pending", q, propertyId) },
   ];
   // Where a payment is recorded: the tenant's bill tracker, or their
   // Statements & billing page.
@@ -55,11 +57,32 @@ export default async function UnpaidPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-th-ink">Who hasn&apos;t paid</h1>
-        <p className="text-th-muted text-sm mt-1">{getMonthLabel(currentMonth)}. {rows.length} tenant{rows.length === 1 ? "" : "s"}, {formatCurrency(total)} to collect. Tap &quot;Record payment&quot; when someone pays you.</p>
+        <h1 className="text-2xl font-bold text-th-ink">Outstanding payments</h1>
+        <p className="text-th-muted text-sm mt-1">Track unpaid rent and statement balances for {getMonthLabel(currentMonth)}. Record a payment after the tenant pays you, or review their submitted proof. This does not transfer money.</p>
+      </div>
+      <form action="/dashboard/unpaid" method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter outstanding payments">
+        {view !== "all" && <input type="hidden" name="status" value={view} />}
+        <div className="min-w-0 flex-1 basis-48">
+          <label htmlFor="collection-search" className="mb-1 block text-sm font-medium text-th-ink">Search tenant or room</label>
+          <input id="collection-search" name="q" defaultValue={q} maxLength={100} placeholder="Name, room or phone" className="min-h-11 w-full rounded-lg border border-th-line bg-th-surface px-3 text-sm text-th-ink" />
+        </div>
+        <div className="min-w-0 flex-1 basis-40">
+          <label htmlFor="collection-property" className="mb-1 block text-sm font-medium text-th-ink">Property</label>
+          <select id="collection-property" name="propertyId" defaultValue={propertyId} className="min-h-11 w-full rounded-lg border border-th-line bg-th-surface px-3 text-sm text-th-ink">
+            <option value="">All properties</option>
+            {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {propertyId && !properties.some((p) => p.id === propertyId) && <option value={propertyId}>Unavailable property</option>}
+          </select>
+        </div>
+        <button type="submit" className="min-h-11 rounded-lg bg-th-brand px-4 text-sm font-medium text-th-on-brand hover:bg-th-brand-hover">Apply filters</button>
+        {(q || propertyId) && <Link href={collectionsHref(view, "", "")} className="min-h-11 inline-flex items-center px-2 text-sm text-th-accent hover:underline">Clear filters</Link>}
+      </form>
+      <div className="rounded-xl border border-th-line bg-th-surface p-4">
+        <p className="text-sm text-th-muted">{rows.length} tenant{rows.length === 1 ? "" : "s"} · {tabs.find((t) => t.key === view)?.label}</p>
+        <p className="mt-1 text-2xl font-bold tabular text-th-ink">{formatCurrency(total)}</p>
       </div>
 
-      <nav className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-th-line bg-th-surface p-1 text-sm" aria-label="Which tenants">
+      <nav className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-th-line bg-th-surface p-1 text-sm" aria-label="Payment status">
         {tabs.map((t) => (
           <Link key={t.key} href={t.href} aria-current={t.key === view ? "page" : undefined}
             className={`flex min-h-10 items-center whitespace-nowrap rounded-md px-3 font-medium ${t.key === view ? "bg-th-brand text-th-on-brand" : "text-th-muted hover:text-th-ink"}`}>
@@ -71,8 +94,8 @@ export default async function UnpaidPage({
       {rows.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-th-line py-16 text-center">
           <CircleCheck className="mb-3 h-10 w-10 text-th-paid" aria-hidden />
-          <p className="font-medium text-th-ink">{tenants.length === 0 ? "No tenants yet" : "No one here"}</p>
-          <p className="text-sm text-th-muted">{tenants.length === 0 ? <Link href="/dashboard/tenants/new" className="text-th-accent hover:underline">Add your first tenant</Link> : view === "late" ? "No one is late." : "Everyone on this list is paid up."}</p>
+          <p className="font-medium text-th-ink">{tenants.length === 0 ? "No tenants yet" : q || propertyId ? "No matching outstanding payments" : "No outstanding payments in this view"}</p>
+          <p className="text-sm text-th-muted">{tenants.length === 0 ? <Link href="/dashboard/tenants/new" className="text-th-accent hover:underline">Add your first tenant</Link> : q || propertyId ? "Change or clear the filters to see other tenants." : view === "late" ? "No overdue payments." : view === "pending" ? "No upcoming payments or proofs waiting for review." : "Everyone on this list is paid up."}</p>
         </div>
       ) : (
         <ul className="divide-y divide-th-line overflow-hidden rounded-xl border border-th-line bg-th-surface">
@@ -99,3 +122,4 @@ export default async function UnpaidPage({
     </div>
   );
 }
+

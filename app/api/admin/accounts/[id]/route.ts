@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { STATEMENT_BILLING_FEATURE, statementBillingVisibility } from "@/lib/statement-billing-visibility";
 import { adminAccountUpdateSchema, adminAccountDeleteSchema, formatZodError } from "@/lib/validations";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,17 +26,27 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const account = await prisma.account.findUnique({ where: { id } });
   if (!account) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const updated = await prisma.account.update({
-    where: { id },
-    data: {
-      isActive: parsed.data.isActive,
-      lifetimeAccess: parsed.data.lifetimeAccess,
-      // Advanced billing rules: off for every account unless switched on here.
-      advancedBilling: parsed.data.advancedBilling,
-      // Granting lifetime access also clears the trial clock — it no
-      // longer means anything once the account is exempt from it.
-      trialEndsAt: parsed.data.lifetimeAccess ? null : undefined,
-    },
+  if (parsed.data.statementBillingVisible === false && (await statementBillingVisibility(id)).activeBilling) {
+    return NextResponse.json({ error: "This account has active statement billing. Reconcile and switch its property billing mode before hiding the menu." }, { status: 409 });
+  }
+  const updated = await prisma.$transaction(async (tx) => {
+    if (parsed.data.statementBillingVisible !== undefined) await tx.accountFeature.upsert({
+      where: { accountId_feature: { accountId: id, feature: STATEMENT_BILLING_FEATURE } },
+      create: { accountId: id, feature: STATEMENT_BILLING_FEATURE, enabled: parsed.data.statementBillingVisible },
+      update: { enabled: parsed.data.statementBillingVisible },
+    });
+    return tx.account.update({
+      where: { id },
+      data: {
+        isActive: parsed.data.isActive,
+        lifetimeAccess: parsed.data.lifetimeAccess,
+        // Advanced billing rules: off for every account unless switched on here.
+        advancedBilling: parsed.data.advancedBilling,
+        // Granting lifetime access also clears the trial clock — it no
+        // longer means anything once the account is exempt from it.
+        trialEndsAt: parsed.data.lifetimeAccess ? null : undefined,
+      },
+    });
   });
   return NextResponse.json(updated);
 }

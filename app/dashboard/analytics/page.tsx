@@ -38,7 +38,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-th-ink">Analytics</h1>
+          <h1 className="text-2xl font-bold text-th-ink">Income overview</h1>
           <p className="mt-1 text-sm text-th-muted">Money received by bill type, counted in the month you received it · {rangeLabel}</p>
         </div>
         <DownloadButtons kind="all" from={from} to={to} />
@@ -100,3 +100,4 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     </div>
   );
 }
+

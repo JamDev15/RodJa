@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { statementBillingVisibility } from "@/lib/statement-billing-visibility";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { addMonths } from "@/lib/billing";
 import { AccountActions } from "../account-actions";
@@ -34,6 +35,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
   const ownGateway = await prisma.smsGateway
     .findUnique({ where: { accountId: id }, select: { apiKeyLast4: true, senderName: true } })
     .catch(() => null);
+  const statementBilling = await statementBillingVisibility(id);
   const custom = customDetails(account.plan);
   const lastPaid = bills.find((b) => b.status === "paid");
   const paidUntil = lastPaid ? addMonths(lastPaid.dueDate, 1) : null;
@@ -50,7 +52,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
           <h1 className="text-2xl font-bold text-th-ink">{account.name}</h1>
           <p className="mt-1 text-sm text-th-muted">{account.email}{account.phone ? ` · ${account.phone}` : ""}</p>
         </div>
-        <AccountActions accountId={account.id} accountName={account.name} accountEmail={account.email} isActive={account.isActive} lifetimeAccess={account.lifetimeAccess} advancedBilling={account.advancedBilling} />
+        <AccountActions accountId={account.id} accountName={account.name} accountEmail={account.email} isActive={account.isActive} lifetimeAccess={account.lifetimeAccess} advancedBilling={account.advancedBilling} statementBillingVisible={statementBilling.visible} activeStatementBilling={statementBilling.activeBilling} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -63,6 +65,8 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
           {custom && row("Texts agreed a month", custom.monthlyTexts?.toLocaleString("en-PH") ?? "Not set")}
           {row("Paid until", account.lifetimeAccess ? "Lifetime" : paidUntil ? formatDate(paidUntil) : account.trialEndsAt ? `Trial to ${formatDate(account.trialEndsAt)}` : "—")}
           {row("Advanced billing rules", account.advancedBilling ? "On" : "Off")}
+          {row("Statements & billing menu", statementBilling.visible ? "Visible" : "Hidden")}
+          {statementBilling.activeBilling && row("Statement billing", "Active property — menu protected")}
           {row("Joined", formatDate(account.createdAt))}
         </section>
         <section className="divide-y divide-th-line rounded-xl border border-th-line bg-th-surface px-4">

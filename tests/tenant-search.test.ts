@@ -23,3 +23,23 @@ test("name, property and phone", () => {
   assert.equal(m("maria", jamilah), false);
   assert.equal(m("", jamilah), true);
 });
+
+
+import { collectionFilters, collectionsHref, matchingCollectionTenants } from "../lib/collection-filters";
+
+test("collection tabs preserve search and property filters", () => {
+  assert.equal(collectionsHref("late", "Room 1", "p&1"), "/dashboard/unpaid?status=late&q=Room+1&propertyId=p%261");
+  assert.equal(collectionsHref("all", "", ""), "/dashboard/unpaid");
+  assert.deepEqual(collectionFilters({ q: ["invalid"], status: "other", propertyId: ["invalid"] }), { q: "", view: "all", propertyId: "" });
+});
+test("collection filters combine property and exact room search", () => {
+  const tenants = [
+    { id: "a", name: "Alex", phone: "09123456789", unit: { unitNumber: "1", property: { id: "p1", name: "North" } } },
+    { id: "b", name: "Alex", unit: { unitNumber: "10", property: { id: "p1", name: "North" } } },
+    { id: "c", name: "Sam", unit: { unitNumber: "1", property: { id: "p2", name: "South" } } },
+  ];
+  assert.deepEqual([...matchingCollectionTenants(tenants, "room 1", "p1")], ["a"]);
+  assert.deepEqual([...matchingCollectionTenants(tenants, "room 1", "")], ["a", "c"]);
+  assert.deepEqual([...matchingCollectionTenants(tenants, "4567", "p1")], ["a"]);
+  assert.deepEqual([...matchingCollectionTenants(tenants, "", "unknown")], []);
+});

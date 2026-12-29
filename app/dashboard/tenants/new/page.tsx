@@ -78,13 +78,14 @@ export default function NewTenantPage() {
         <BackLink href="/dashboard/tenants" />
         <div>
           <h1 className="text-2xl font-bold text-th-ink">Add Tenant</h1>
-          <p className="text-th-muted text-sm">Create a new tenant and assign to a unit</p>
+          <p className="text-th-muted text-sm">Choose a room, enter the tenant’s details, then set up their portal login.</p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="rounded-xl border border-th-line bg-th-surface p-6 space-y-5">
+        <h2 className="text-base font-semibold text-th-ink">Room assignment</h2>
         <div className="space-y-2">
-          <Label>Assign to Unit *</Label>
+          <Label>Room or unit *</Label>
           <Select value={form.unitId} onValueChange={(v) => setForm({ ...form, unitId: v })}>
             <SelectTrigger><SelectValue placeholder="Select a unit" /></SelectTrigger>
             <SelectContent>
@@ -111,6 +112,7 @@ export default function NewTenantPage() {
           })()}
         </div>
 
+        <h2 className="border-t border-th-line pt-4 text-base font-semibold text-th-ink">Tenant and rent details</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4" suppressHydrationWarning>
           <div className="space-y-2" suppressHydrationWarning>
             <Label htmlFor="name">Full Name *</Label>
@@ -154,7 +156,7 @@ export default function NewTenantPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="depositAmount">Deposit Amount (₱)</Label>
+            <Label htmlFor="depositAmount">Deposit amount (₱, optional)</Label>
             <Input id="depositAmount" type="number" placeholder="5000" value={form.depositAmount}
               onChange={(e) => setForm({ ...form, depositAmount: e.target.value })} min="0" />
           </div>
@@ -165,9 +167,13 @@ export default function NewTenantPage() {
                 onChange={(e) => setForm({ ...form, portalPin: e.target.value })} required maxLength={6} />
               <Button type="button" variant="secondary" onClick={generatePin} className="shrink-0">Generate</Button>
             </div>
+            <p className="text-xs text-th-muted">The tenant uses this PIN to access their bills. Generate one if needed.</p>
           </div>
         </div>
 
+        <details className="rounded-lg border border-th-line p-3">
+          <summary className="cursor-pointer text-sm font-medium text-th-ink">Additional details (optional)</summary>
+          <div className="mt-3 space-y-4">
         <div className="space-y-2">
           <Label htmlFor="emergencyContact">Emergency Contact (optional)</Label>
           <Input id="emergencyContact" placeholder="Name – 09xx..." value={form.emergencyContact}
@@ -180,6 +186,9 @@ export default function NewTenantPage() {
             onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2} />
         </div>
 
+          </div>
+        </details>
+
         <div className="flex gap-3 pt-2">
           <Button type="submit" disabled={loading || !form.unitId}>{loading ? "Adding..." : "Add Tenant"}</Button>
           <Link href="/dashboard/tenants"><Button type="button" variant="outline">Cancel</Button></Link>
@@ -188,3 +197,4 @@ export default function NewTenantPage() {
     </div>
   );
 }
+

@@ -48,7 +48,7 @@ export default async function PaymentsPage({
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-th-ink">Payments</h1>
+          <h1 className="text-2xl font-bold text-th-ink">Payment history</h1>
           <p className="text-th-muted text-sm mt-1">{payments.length} records · {month ? getMonthLabel(month) : "all months"}{q ? ` · matching "${q}"` : ""}</p>
         </div>
         {/* Filters */}
@@ -157,3 +157,4 @@ export default async function PaymentsPage({
     </div>
   );
 }
+
