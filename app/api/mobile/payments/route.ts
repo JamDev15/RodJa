@@ -5,16 +5,18 @@ import { paymentLines } from "@/lib/payment-bills";
 
 /**
  * Payments for the Android app. ?status=submitted (default) = proofs waiting
- * for review; ?status=all = the latest 100. Approve or reject with
+ * for review; ?status=all = the latest 100; ?id=… = that one payment. Approve or reject with
  * PATCH /api/payments/[id], the same as the website.
  */
 export async function GET(req: Request) {
   const accountId = await currentAccountId();
   if (!accountId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const status = new URL(req.url).searchParams.get("status") ?? "submitted";
+  const params = new URL(req.url).searchParams;
+  const id = params.get("id");
+  const status = params.get("status") ?? "submitted";
   const rows = await prisma.payment.findMany({
-    where: { tenant: { unit: { property: { accountId } } }, ...(status === "all" ? {} : { status: "submitted" }) },
+    where: { tenant: { unit: { property: { accountId } } }, ...(id ? { id } : status === "all" ? {} : { status: "submitted" }) },
     include: { tenant: { select: { id: true, name: true, phone: true, unit: { select: { unitNumber: true, property: { select: { name: true } } } } } } },
     orderBy: { createdAt: "desc" },
     take: 100,
